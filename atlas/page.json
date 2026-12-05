@@ -101,10 +101,11 @@
         "policy",
         "registry",
         "repomesh-cli",
+        "scripts",
         "tools"
       ],
       "target": "ledger/events/events.jsonl",
-      "tests": 6,
+      "tests": 8,
       "writers": [
         ".github",
         "attestor",
@@ -121,6 +122,7 @@
         "verifiers"
       ],
       "target": "registry/trust.json",
+      "tests": 1,
       "writers": [
         "verifiers"
       ]
@@ -128,24 +130,64 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 0,
-      "changed": 8,
+      "added": 5,
+      "assigned": 0,
+      "changed": 23,
       "moved": 0,
-      "parts": 2,
-      "removed": 0
+      "parts": 10,
+      "removed": 0,
+      "unassigned": 0
     },
     "items": [
       {
+        "kind": "door",
+        "sentence": "ledger-ci now also runs scripts/tests/.",
+        "subjects": [
+          ".github/workflows/ledger-ci.yml",
+          "scripts/tests/"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": ".github/CODEOWNERS is now read by scripts/tests/event-path-guard.test.mjs.",
+        "subjects": [
+          ".github/CODEOWNERS",
+          "scripts/tests/event-path-guard.test.mjs"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": ".github/workflows/ledger-ci.yml is now read by scripts/tests/event-path-guard.test.mjs.",
+        "subjects": [
+          ".github/workflows/ledger-ci.yml",
+          "scripts/tests/event-path-guard.test.mjs"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": ".github/workflows/repomesh-broadcast.yml is now also read by ledger/tests/broadcast-event-manifest.test.mjs and scripts/tests/event-path-guard.test.mjs.",
+        "subjects": [
+          ".github/workflows/repomesh-broadcast.yml",
+          "ledger/tests/broadcast-event-manifest.test.mjs",
+          "scripts/tests/event-path-guard.test.mjs"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": "And 15 more new writers and readers of places.",
+        "subjects": []
+      },
+      {
         "kind": "counts",
-        "sentence": "Nothing structural changed since 2026-11-07; 8 files changed content.",
+        "sentence": "5 files added and 23 changed content, across 10 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "d1b1b87c74287aa8e438c1564d6334e18515dbe6",
-      "generatedAt": "2026-11-07T16:05:37.662Z"
+      "commit": "3c04d9625571a3b7f9192b47a6eaa7ea57c1d395",
+      "generatedAt": "2026-11-11T22:33:59.166Z"
     },
-    "unchanged": true
+    "unchanged": false
   },
   "changesTogether": [
     {
@@ -229,9 +271,9 @@
     "Window: 180 days; a pair counts from 3 shared commits, since 0 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "3c04d9625571a3b7f9192b47a6eaa7ea57c1d395",
+  "commit": "f9911b939320a1c84e049e6ceb7161cff615b73a",
   "defaultBranch": "main",
-  "derived": "18 parts, mostly JavaScript (180 files), CSS (3), TypeScript (2), Astro (1) and shell (1). Work enters through 11 doors; the busiest is ledger-ci, which reaches 9 parts. It publishes @mcptoolshop/repomesh to npm and a container image. It deploys a site to GitHub Pages. People run repomesh. People import @mcptoolshop/repomesh. Other repositories use the RepoMesh verify-release action.",
+  "derived": "18 parts, mostly JavaScript (183 files), CSS (3), TypeScript (2), Astro (1) and shell (1). Work enters through 11 doors; the busiest is ledger-ci, which reaches 10 parts. It publishes @mcptoolshop/repomesh to npm and a container image. It deploys a site to GitHub Pages. People run repomesh. People import @mcptoolshop/repomesh. Other repositories use the RepoMesh verify-release action.",
   "doors": [
     {
       "checks": [],
@@ -260,7 +302,7 @@
         {
           "boundary": "ledger",
           "depth": 0,
-          "files": 8
+          "files": 9
         },
         {
           "boundary": "pages",
@@ -283,6 +325,11 @@
           "files": 53
         },
         {
+          "boundary": "scripts",
+          "depth": 0,
+          "files": 2
+        },
+        {
           "boundary": "tools",
           "depth": 0,
           "files": 15
@@ -303,11 +350,12 @@
         "pages/tests/",
         "policy/tests/",
         "registry/tests/",
+        "scripts/tests/",
         "tools/tests/",
         "verifiers/tests/"
       ],
-      "runsCount": 11,
-      "runsMore": 102,
+      "runsCount": 12,
+      "runsMore": 104,
       "sends": [],
       "stages": [],
       "triggers": [
@@ -750,7 +798,7 @@
       "runsMore": 0,
       "sends": [
         "commits into a clone of mcp-tool-shop-org/repomesh and pushes there",
-        "uploads provenance.json and sbom.json to the release",
+        "uploads provenance.json, sbom.json and files named at run time to the release",
         "opens a pull request"
       ],
       "stages": [],
@@ -794,7 +842,7 @@
       "runsCount": 0,
       "runsMore": 0,
       "sends": [
-        "scans code with CodeQL"
+        "uploads a SARIF report to code scanning"
       ],
       "stages": [],
       "triggers": []
@@ -947,7 +995,7 @@
       "to": "verifiers"
     }
   ],
-  "engine": "1.26.0",
+  "engine": "1.28.0",
   "generated": [
     {
       "place": "anchor/xrpl/manifests/",
@@ -1023,16 +1071,16 @@
       ]
     }
   ],
-  "generatedAt": "2026-11-11T22:33:59.166Z",
+  "generatedAt": "2026-12-05T18:41:32.818Z",
   "limits": [
     "108 imports could not be resolved: `attestor/tests/emit-key-event.test.mjs` imports a path built at run time, twice; `packages/repomesh-cli/tests/anchor-leaf-window.test.mjs` imports a path built at run time; `packages/repomesh-cli/tests/anchor-prev-chain.test.mjs` imports a path built at run time, twice; and 103 more.",
     "6 reads use paths built at run time and are not named here.",
     "23 writes go to places this repository does not track, so they are not listed as generated.",
-    "38 writes and 153 reads go to a path their caller passes, not to this repository.",
+    "38 writes and 154 reads go to a path their caller passes, not to this repository.",
     "7 writes and 13 reads go to the directory the command is run in (.repomesh-tmp/, anchor/ and ledger/) or a path their caller passes, not to this repository.",
     "12 reads go to the directory the command is run in (anchor/, ledger/ and verifiers/), not to this repository.",
     "1 read goes to a temporary directory, not to this repository.",
-    "13 commands are built at run time and not followed, all of them in tests.",
+    "16 commands are built at run time and not followed, all of them in tests.",
     "Readers marked (found by text) come from scanning unparsed files.",
     "Statistics confidence is low: fewer than 25 source files reach 10 revisions in the window."
   ],
@@ -1069,15 +1117,17 @@
         "tools/verify-release.mjs"
       ],
       "target": "ledger/nodes/",
-      "tests": 5
+      "tests": 6
     },
     {
       "readers": [
         "packages/repomesh-cli/src/verify/verify-all.mjs",
         "pages (5 files)",
+        "scripts/ci/event-path-guard.mjs",
         "scripts/verify.sh (found by text)"
       ],
-      "target": "registry/"
+      "target": "registry/",
+      "tests": 1
     }
   ],
   "repo": "mcp-tool-shop-org/repomesh",
@@ -1089,17 +1139,17 @@
   ],
   "summary": null,
   "summaryFrom": null,
-  "testFiles": 113,
+  "testFiles": 115,
   "testedBy": {
-    "anchor": 18,
+    "anchor": 19,
     "attestor": 9,
-    "ledger": 22,
+    "ledger": 23,
     "pages": 5,
     "policy": 3,
-    "registry": 16,
+    "registry": 17,
     "repomesh-cli": 31,
     "tools": 13,
-    "verifiers": 57
+    "verifiers": 58
   },
   "testedCodeParts": 9,
   "unnamedWrites": 0,
