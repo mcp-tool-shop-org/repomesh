@@ -1,18 +1,23 @@
 # repomesh: how it works
 
-Mapped at 2026-11-11 from commit 3c04d96 by Atlas 1.26.0.
+Mapped at 2026-12-05 from commit f9911b9 by Atlas 1.28.0.
 
 ## What this is
 
-18 parts, mostly JavaScript (180 files), CSS (3), TypeScript (2), Astro (1) and shell (1). Work enters through 11 doors; the busiest is ledger-ci, which reaches 9 parts. It publishes @mcptoolshop/repomesh to npm and a container image. It deploys a site to GitHub Pages. People run repomesh. People import @mcptoolshop/repomesh. Other repositories use the RepoMesh verify-release action.
+18 parts, mostly JavaScript (183 files), CSS (3), TypeScript (2), Astro (1) and shell (1). Work enters through 11 doors; the busiest is ledger-ci, which reaches 10 parts. It publishes @mcptoolshop/repomesh to npm and a container image. It deploys a site to GitHub Pages. People run repomesh. People import @mcptoolshop/repomesh. Other repositories use the RepoMesh verify-release action.
 
-## What changed since 2026-11-07 (d1b1b87)
+## What changed since 2026-11-11 (3c04d96)
 
-Nothing structural changed since 2026-11-07; 8 files changed content.
+- ledger-ci now also runs scripts/tests/.
+- .github/CODEOWNERS is now read by scripts/tests/event-path-guard.test.mjs.
+- .github/workflows/ledger-ci.yml is now read by scripts/tests/event-path-guard.test.mjs.
+- .github/workflows/repomesh-broadcast.yml is now also read by ledger/tests/broadcast-event-manifest.test.mjs and scripts/tests/event-path-guard.test.mjs.
+- And 15 more new writers and readers of places.
+- 5 files added and 23 changed content, across 10 parts.
 
 ## What comes in
 
-1. **ledger-ci.** On a pull request; on a push to main touching 18 paths; or by hand. Runs ledger/scripts/validate-ledger.mjs, packages/repomesh-cli/scripts/build.mjs, anchor/xrpl/tests/ and 102 more.
+1. **ledger-ci.** On a pull request; on a push to main touching 18 paths; or by hand. Runs ledger/scripts/validate-ledger.mjs, packages/repomesh-cli/scripts/build.mjs, anchor/xrpl/tests/ and 104 more.
 2. **Release.** When a release is published; or by hand. Runs packages/repomesh-cli/scripts/build.mjs; packs anchor/xrpl/config.json, anchor/xrpl/package-lock.json, anchor/xrpl/package.json and 68 more into an image. On a release event, it also runs packages/repomesh-cli/tests/.
 3. **anchor-xrpl.** On a schedule (`0 0 * * *`); or by hand. Runs anchor/xrpl/scripts/compute-root.mjs, anchor/xrpl/scripts/emit-anchor-event.mjs, packages/repomesh-cli/scripts/build.mjs and 1 more; packs anchor/xrpl/config.json, anchor/xrpl/package-lock.json, anchor/xrpl/package.json and 68 more into an image.
 4. **pages-ci.** On a push to main touching 6 paths; or by hand. Runs pages/build-metrics.mjs, pages/build-pages.mjs, pages/build-stats.mjs and 7 more.
@@ -26,14 +31,14 @@ Nothing structural changed since 2026-11-07; 8 files changed content.
 
 ## What happens through ledger-ci
 
-1. The workflow runs ledger/scripts/validate-ledger.mjs and ledger/tests/ in ledger, packages/repomesh-cli/scripts/build.mjs and packages/repomesh-cli/tests/ in repomesh-cli, anchor/xrpl/tests/ in anchor, attestor/tests/ in attestor, pages/tests/ in pages, and 48 files in 4 more parts.
+1. The workflow runs ledger/scripts/validate-ledger.mjs and ledger/tests/ in ledger, packages/repomesh-cli/scripts/build.mjs and packages/repomesh-cli/tests/ in repomesh-cli, anchor/xrpl/tests/ in anchor, attestor/tests/ in attestor, pages/tests/ in pages, and 49 files in 5 more parts.
 2. It writes to ledger/nodes/, registry/anchors.json and registry/trust.json.
 3. It also writes to packages/repomesh-cli/dist/ and pages/out/, which are not tracked.
 
 ## Who reads the results
 
-- **ledger/nodes/** is read by attestor/scripts/attest-release.mjs, ledger/scripts/validate-ledger.mjs, ledger/scripts/verify-release.mjs, policy/scripts/check-policy.mjs, registry (5 files) and tools/verify-release.mjs, and by 5 tests.
-- **registry/** is read by packages/repomesh-cli/src/verify/verify-all.mjs, pages (5 files) and scripts/verify.sh (found by text).
+- **ledger/nodes/** is read by attestor/scripts/attest-release.mjs, ledger/scripts/validate-ledger.mjs, ledger/scripts/verify-release.mjs, policy/scripts/check-policy.mjs, registry (5 files) and tools/verify-release.mjs, and by 6 tests.
+- **registry/** is read by packages/repomesh-cli/src/verify/verify-all.mjs, pages (5 files), scripts/ci/event-path-guard.mjs and scripts/verify.sh (found by text), and by 1 test.
 
 ## The other doors
 
@@ -49,11 +54,11 @@ Nothing structural changed since 2026-11-07; 8 files changed content.
 
 **xrpl-watch** runs anchor/xrpl/scripts/watch.mjs, reaches repomesh-cli, and opens an issue.
 
-**repomesh-broadcast** runs packages/repomesh-cli/scripts/build.mjs, writes to packages/repomesh-cli/dist/, which is not tracked, commits into a clone of mcp-tool-shop-org/repomesh and pushes there, uploads provenance.json and sbom.json to the release, and opens a pull request.
+**repomesh-broadcast** runs packages/repomesh-cli/scripts/build.mjs, writes to packages/repomesh-cli/dist/, which is not tracked, commits into a clone of mcp-tool-shop-org/repomesh and pushes there, uploads provenance.json, sbom.json and files named at run time to the release, and opens a pull request.
 
 **@mcptoolshop/repomesh** (the package people import) loads packages/repomesh-cli/dist/index.mjs, built from a source this map cannot place.
 
-**RepoMesh verify-release** (an action other repositories use) runs no file this map can see and scans code with CodeQL.
+**RepoMesh verify-release** (an action other repositories use) runs no file this map can see and uploads a SARIF report to code scanning.
 
 **repomesh** (a command people run) runs packages/repomesh-cli/dist/cli.mjs, built from a source this map cannot place.
 
@@ -65,8 +70,8 @@ Nothing structural changed since 2026-11-07; 8 files changed content.
 - **ledger** is imported by 1 part (registry), and by 1 more only from tests; it sits on the path of 5 doors.
 - **registry** is run as a child process by 2 parts (repomesh-cli, tools) and sits on the path of 5 doors.
 - **pages** is run as a child process by 2 parts (repomesh-cli, tools) and sits on the path of 4 doors.
-- **ledger/events/events.jsonl** is written by .github, attestor and repomesh-cli, and read by .github, anchor, attestor, ledger, pages, policy, registry, repomesh-cli and tools, and by 6 tests; a hand edit reaches every reader.
-- **registry/trust.json** is written by verifiers and read by pages, registry, repomesh-cli, scripts and verifiers; a hand edit reaches every reader.
+- **ledger/events/events.jsonl** is written by .github, attestor and repomesh-cli, and read by .github, anchor, attestor, ledger, pages, policy, registry, repomesh-cli, scripts and tools, and by 8 tests; a hand edit reaches every reader.
+- **registry/trust.json** is written by verifiers and read by pages, registry, repomesh-cli, scripts and verifiers, and by 1 test; a hand edit reaches every reader.
 
 ## What tends to change together
 
@@ -131,11 +136,11 @@ Read those in order to follow one pull request end to end.
 - 108 imports could not be resolved: `attestor/tests/emit-key-event.test.mjs` imports a path built at run time, twice; `packages/repomesh-cli/tests/anchor-leaf-window.test.mjs` imports a path built at run time; `packages/repomesh-cli/tests/anchor-prev-chain.test.mjs` imports a path built at run time, twice; and 103 more.
 - 6 reads use paths built at run time and are not named here.
 - 23 writes go to places this repository does not track, so they are not listed as generated.
-- 38 writes and 153 reads go to a path their caller passes, not to this repository.
+- 38 writes and 154 reads go to a path their caller passes, not to this repository.
 - 7 writes and 13 reads go to the directory the command is run in (.repomesh-tmp/, anchor/ and ledger/) or a path their caller passes, not to this repository.
 - 12 reads go to the directory the command is run in (anchor/, ledger/ and verifiers/), not to this repository.
 - 1 read goes to a temporary directory, not to this repository.
-- 13 commands are built at run time and not followed, all of them in tests.
+- 16 commands are built at run time and not followed, all of them in tests.
 - Readers marked (found by text) come from scanning unparsed files.
 - Statistics confidence is low: fewer than 25 source files reach 10 revisions in the window.
 
