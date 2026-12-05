@@ -3,12 +3,12 @@
   "algo": "sha256-merkle-v2",
   "partitionId": "all",
   "network": "testnet",
-  "prev": "17794a08a119a128732b7dad10b94b24e53fc7109160c7249b735191a4afea4b",
+  "prev": "1c8e84c01b03633f092276b2287bd94d03f073503ea1aa5dee54ed0f73a0b703",
   "range": [
     "c29e3f557b4900c77b47c43012ebb4e9e6f5531746afbd748338cc45f2b5c9e6",
-    "05abee3abebcb775354b1a1554cb1a79735aa47ec60acfd636e047899adcb6d0"
+    "20a1c2b6cf6bf405f73de1fbb072e28e3a06c7fb13943fcfbde59ff83a777b68"
   ],
-  "count": 90,
-  "root": "ba3645e1888f714c25ff10819434ae1513008ffa317c4c5d09d1798008da2759",
-  "manifestHash": "e09ca97796588ad9335eccda408b47d16312615e49fbf59ab1ee1dd243e77a7b"
+  "count": 93,
+  "root": "dfd2c7d8e1264a3661f73273d1a543ab9a8affebf925cae46f9fa15ca1188e3d",
+  "manifestHash": "680e2143b8933ff57658a5a4263f01766f15eccb59dd7b28daaedc9b8455d607"
 }

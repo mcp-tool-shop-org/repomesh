@@ -93,6 +93,67 @@ against the committed manifests, tamper-PROOF on-chain via `--anchored`; the aut
   and one key can sign another's revocation. Tracked for the operators of the trust roots; the code
   already supports distinct per-node keys and time-windowed rotation/revocation.
 
+## Adopter broadcast workflow — cloned-script execution edge
+
+Adopter `repomesh-broadcast` jobs clone `REPOMESH_LEDGER_REPO` (`mcp-tool-shop-org/repomesh` `main`) in the
+`Append to ledger via PR` step and run `node anchor/xrpl/scripts/compute-root.mjs --all` and
+`node registry/scripts/build-trust.mjs` from that checkout while `GH_TOKEN` (`secrets.REPOMESH_LEDGER_TOKEN`,
+a token with write access to the ledger repo) is present in the step environment.
+
+- **Trust edge:** Running unpinned scripts cloned from `repomesh` `main` inside an adopter release job is a
+  cross-repo code-execution trust edge. Any compromise of `repomesh` `main` executes arbitrary Node.js code
+  on the adopter's runner with `REPOMESH_LEDGER_TOKEN` in `process.env` (and inside a job whose
+  `GITHUB_TOKEN` has `contents: write` on the adopter repo).
+- **What limits this today:**
+  - `REPOMESH_SIGNING_KEY` is bound only to the earlier `Create signed event` step and is absent from
+    `Append to ledger via PR`.
+  - Setup guidance recommends scoping `REPOMESH_LEDGER_TOKEN` to `contents: write` and
+    `pull-requests: write` on the ledger repo, and `ledger-ci` defines `validate-ledger` and `test` jobs
+    that can be configured as required status checks on `repomesh` `main` (the broadcast workflow opens a
+    PR and enables auto-merge rather than pushing directly). Both the token's actual scope (especially if
+    a classic PAT is used) and `main` branch protection (including required checks and required reviews)
+    are **GitHub settings that cannot be verified from the repository**.
+  - **Required status checks are NOT a merge control against a write-token holder:** `ledger-ci` defines
+    `validate-ledger` and `test`, but a same-repo PR executes its own copy of `.github/workflows/ledger-ci.yml`
+    from the PR head/merge commit (under the GitHub Actions app) and can redefine or make any check name pass;
+    additionally, a job skipped by an `if:` condition reports a passing conclusion (`skipped` / `neutral`
+    satisfy required status checks). `scripts/ci/event-path-guard.mjs` is kept strictly as an offline lint
+    helper run inside `test`, not a merge control.
+  - **Intended merge control (code-owner review):** repository rules on `main` using a ruleset with
+    "Require a pull request before merging", `0` required approving reviews, and "Require review from Code
+    Owners", paired with `.github/CODEOWNERS`: `* @mcp-tool-shop` followed by `/ledger/events/events.jsonl`,
+    `/anchor/xrpl/manifests/all.json`, and `/registry/trust.json` with no owner. GitHub reads `.github/CODEOWNERS`
+    from the PR's base branch (`main`), so event-only PRs touch only unowned paths and continue to auto-merge,
+    whereas edits to any other path (`anchor/xrpl/scripts/**`, `registry/scripts/**`,
+    `ledger/scripts/canonicalize.mjs`, `verifiers/lib/**`, `.github/**`, `.github/CODEOWNERS`, etc.) require
+    approval from `@mcp-tool-shop`, which a Write-only account cannot grant.
+  - **Admin bypass requirement:** because non-event PRs are authored by `@mcp-tool-shop` (the sole code owner)
+    and authors cannot approve their own pull requests, this code-owner review configuration also requires a
+    ruleset bypass for the repository `admin` role for admin merges. That admin bypass is safe **only once
+    `REPOMESH_LEDGER_TOKEN` belongs to a separate non-admin account** (otherwise the bypass applies to the
+    token's account as well).
+  - **Current state:** **not set at the time of writing; verify in the repository settings** for all three:
+    the `main` ruleset (PR requirement and code-owner review), the repository `admin` bypass, and moving
+    `REPOMESH_LEDGER_TOKEN` to a dedicated non-admin account.
+  - `.github/workflows/repomesh-broadcast.yml` SHA-pins its third-party GitHub Actions, whereas the
+    adopter templates (`templates/repomesh-broadcast.yml` and
+    `packages/repomesh-cli/templates/repomesh-broadcast.yml`) still use major-tag action references (`@v4`),
+    none of the three workflows pin the cloned ledger scripts by commit, and none set
+    `persist-credentials: false` on `actions/checkout`.
+- **What is NOT mitigated:** `gh repo clone` fetches the unpinned `main` tip at runtime with no commit-SHA
+  or digest verification. When a compromise or missing rule allows changes onto `main` — including until
+  code-owner review is enabled, if `REPOMESH_LEDGER_TOKEN` belongs to an `admin` or `maintain` account, if a
+  ruleset bypass or `enforce_admins` off permits unreviewed merges, or via a maintainer compromise — every
+  adopter's broadcast job clones and runs scripts from the same `repomesh` `main` (`REPOMESH_LEDGER_TOKEN`
+  itself is issued per adopter, not shared). Executed scripts can read and exfiltrate that adopter's
+  `REPOMESH_LEDGER_TOKEN` from the environment and access workspace state (including the adopter checkout's
+  git credentials when `actions/checkout` does not set `persist-credentials: false`).
+- **Later options (not implemented):**
+  - Enable the `main` repository ruleset (require pull requests with `0` approvals and require Code Owner
+    review plus `admin` role bypass) alongside a dedicated non-admin Write-only ledger token account.
+  - Commit-pinning the cloned scripts (or running a version-pinned/bundled generator, or moving manifest and
+    trust regeneration off the adopter runner alongside `persist-credentials: false`).
+
 ## Reporting
 
 Security issues: see [SECURITY.md](../SECURITY.md).
