@@ -2,7 +2,7 @@ name: attestor-ci
 
 on:
   schedule:
-    - cron: '0 */6 * * *'  # Every 6 hours
+    - cron: '0 6 * * 1'  # Weekly, Mondays at 06:00 UTC
   workflow_dispatch:
 
 concurrency:
