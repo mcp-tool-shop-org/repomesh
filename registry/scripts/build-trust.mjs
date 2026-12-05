@@ -39,6 +39,8 @@ import {
   resolveTrustedSignatureTimeSync,
   deriveKeyWindowConstraints,
   mergeStricterWindow,
+  isSignerTrustedForCheck,
+  selectLatestVerdictPerSigner,
 } from "../../verifiers/lib/key-window.mjs";
 // SEAM-PARSE-001: the ONE canonical anchor-note metadata parser (replaces this file's old greedy
 // trailing-JSON regex). The anchor-event-type + range guards stay local to parseAnchorMeta below.
@@ -52,6 +54,7 @@ import { writeJsonAtomic } from "../../verifiers/lib/common.mjs";
 // (whose values mirror the old constants) and any v1 policy score BYTE-IDENTICALLY to pre-#7.
 import {
   nodeKindsForEvent,
+  canNodeSignAttestations,
   integrityCheckWeights,
   assuranceWeights as resolveAssuranceWeightDefaults,
   attestorGatedIntegrity,
@@ -60,6 +63,18 @@ import {
 } from "../../verifiers/lib/policy.mjs";
 
 const DEFAULT_ROOT = path.resolve(import.meta.dirname, "..", "..");
+
+// Module-level ATTESTOR_KINDS resolved from the shipped verifier.policy.json. Must mirror
+// packages/repomesh-cli/src/remote-defaults.mjs BUNDLED_ATTESTOR_KINDS and
+// ledger/scripts/validate-ledger.mjs ATTESTOR_KINDS.
+export const ATTESTOR_KINDS = (() => {
+  const p = path.join(DEFAULT_ROOT, "verifier.policy.json");
+  try {
+    return nodeKindsForEvent(JSON.parse(fs.readFileSync(p, "utf8")), "AttestationPublished");
+  } catch {
+    return nodeKindsForEvent({}, "AttestationPublished");
+  }
+})();
 
 const REPO_ID_RE = /^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/;
 
@@ -189,7 +204,8 @@ function pemFor(manifest, keyId) {
 }
 
 // Resolve the public key for a repo-bound (e.g. ReleasePublished) event: the signer MUST be a
-// maintainer of the event's OWN repo. Returns { pem } or { error }.
+// maintainer of the event's OWN repo, and may NOT be a `governance` node (governance nodes may
+// only sign run attestation types, not releases). Returns { pem } or { error }.
 function resolveRepoBoundKey(nodesDir, repoId, keyId) {
   if (!REPO_ID_RE.test(repoId)) return { error: `invalid repoId ${repoId}` };
   const [org, repo] = repoId.split("/");
@@ -198,6 +214,9 @@ function resolveRepoBoundKey(nodesDir, repoId, keyId) {
   let manifest;
   try { manifest = JSON.parse(fs.readFileSync(nodePath, "utf8")); }
   catch (e) { return { error: `invalid node.json for ${repoId}: ${e.message}` }; }
+  if (manifest?.kind === "governance") {
+    return { error: `governance node ${repoId} may only sign run attestation types, not releases` };
+  }
   const hit = pemFor(manifest, keyId);
   if (!hit) return { error: `no maintainer with keyId=${keyId} in ${repoId} node.json` };
   return { pem: hit.pem, maintainer: hit.maintainer, signerNode: repoId };
@@ -205,13 +224,24 @@ function resolveRepoBoundKey(nodesDir, repoId, keyId) {
 
 // Resolve the public key for a third-party event from a TRUSTED, correctly-kinded node whose
 // maintainer advertises this keyId. FATAL on keyId collision across trusted nodes (ambiguous).
-function resolveTrustedKey(nodeManifests, keyId, allowlist, allowedKinds, eventType) {
+function resolveTrustedKey(nodeManifests, keyId, allowlist, allowedKinds, eventType, event = null, verifierPolicy = null) {
   const matches = [];
   for (const { id, manifest } of nodeManifests) {
     if (!allowlist.has(id)) continue;
     if (!allowedKinds.has(manifest.kind)) continue;
     const hit = pemFor(manifest, keyId);
-    if (hit) matches.push({ id, pem: hit.pem, maintainer: hit.maintainer });
+    if (hit) {
+      if (eventType === "AttestationPublished" && event) {
+        const attTypes = Array.isArray(event.attestations)
+          ? event.attestations.map((a) => a?.type).filter(Boolean)
+          : [];
+        const scopeCheck = canNodeSignAttestations(verifierPolicy, id, manifest.kind, attTypes);
+        if (!scopeCheck.ok) {
+          return { error: scopeCheck.reason };
+        }
+      }
+      matches.push({ id, pem: hit.pem, maintainer: hit.maintainer });
+    }
   }
   if (matches.length === 0) {
     return { error: `no TRUSTED ${eventType} signer advertises keyId=${keyId}` };
@@ -251,7 +281,7 @@ function verifyEventSignature(event, ctx) {
     // #7: which node KINDS may sign this event type comes from verifier.policy.json (nodeKinds map),
     // resolved once into ctx.nodeKindsForEvent. v1 fallback reproduces the old ATTESTOR/POLICY_KINDS.
     const kinds = ctx.nodeKindsForEvent(event.type);
-    resolved = resolveTrustedKey(ctx.nodeManifests, sig.keyId, allowlist, kinds, event.type);
+    resolved = resolveTrustedKey(ctx.nodeManifests, sig.keyId, allowlist, kinds, event.type, event, ctx.verifierPolicy);
   } else {
     resolved = resolveRepoBoundKey(ctx.nodesDir, event.repo, sig.keyId);
   }
@@ -395,7 +425,7 @@ function buildTimeCtx(events, ctx) {
       // #7: an anchor is an AttestationPublished — its signer kinds come from the policy's
       // AttestationPublished node-kinds via ctx. v1 fallback = old ATTESTOR_KINDS.
       const attestorKinds = ctx.nodeKindsForEvent("AttestationPublished");
-      resolved = resolveTrustedKey(ctx.nodeManifests, sig.keyId, ctx.trustedAttestors, attestorKinds, ev.type);
+      resolved = resolveTrustedKey(ctx.nodeManifests, sig.keyId, ctx.trustedAttestors, attestorKinds, ev.type, ev, ctx.verifierPolicy);
     } catch { continue; } // keyId collision among trusted nodes — not a trusted clock here.
     if (resolved.error || !verifyEd25519(resolved.pem, sig.canonicalHash, sig.value)) continue;
     trustedAnchors.push({ ev, meta, signerNode: resolved.signerNode });
@@ -450,13 +480,18 @@ function loadVerifierPolicy(policyPath) {
   try { return JSON.parse(fs.readFileSync(policyPath, "utf8")); } catch { return null; }
 }
 
+export function isAuthorizedUriVerdict({ att, kind, evAttTypes, verifierPolicy, signerNode, signerKind }) {
+  const auth = canNodeSignAttestations(verifierPolicy, signerNode, signerKind, [kind]);
+  if (att.type !== kind || !evAttTypes.has(kind) || !auth.ok) {
+    return { ok: false, auth };
+  }
+  return { ok: true, auth };
+}
+
 // Resolve consensus from multiple attestations for a single check kind.
 function resolveConsensus(sources, checkPolicy) {
   if (sources.length === 0) return { consensus: "missing", sources };
-  let filtered = sources;
-  if (checkPolicy?.mode === "trusted-set" && checkPolicy.trustedNodes?.length > 0) {
-    filtered = sources.filter((s) => checkPolicy.trustedNodes.includes(s.node));
-  }
+  const filtered = sources.filter((s) => isSignerTrustedForCheck(s.node, checkPolicy));
   if (filtered.length === 0) return { consensus: "untrusted", sources };
 
   const results = filtered.map((s) => s.result);
@@ -607,6 +642,7 @@ export function buildTrust(opts = {}) {
   const ctx = {
     nodesDir,
     nodeManifests,
+    verifierPolicy,
     trustedAttestors: new Set(verifierPolicy?.trustedAttestors || []),
     trustedPolicy: new Set(verifierPolicy?.trustedPolicy || verifierPolicy?.trustedAttestors || []),
     // #7: which node KINDS may sign a given event type, resolved from the policy's nodeKinds map (v1
@@ -654,15 +690,17 @@ export function buildTrust(opts = {}) {
   // REG-004: verify EVERY event's signature up front; keep only those that pass. A forged or
   // unauthorized event never contributes to any score. (keyId collisions throw and halt the build.)
   const verifiedEvents = [];
-  for (const ev of events) {
+  for (let ledgerIndex = 0; ledgerIndex < events.length; ledgerIndex++) {
+    const ev = events[ledgerIndex];
     const v = verifyEventSignature(ev, ctx);
     if (v.ok) {
-      verifiedEvents.push({ ev, signerNode: v.signerNode });
+      verifiedEvents.push({ ev, signerNode: v.signerNode, ledgerIndex });
     } else {
       console.warn(`Warning: dropping ${ev.type} ${ev.repo}@${ev.version} — signature not verified (${v.reason}).`);
     }
   }
   const signerByEvent = new Map(verifiedEvents.map(({ ev, signerNode }) => [ev, signerNode]));
+  const ledgerIndexByEvent = new Map(verifiedEvents.map(({ ev, ledgerIndex }) => [ev, ledgerIndex]));
   const okEvents = verifiedEvents.map(({ ev }) => ev);
 
   // Index releases (verified only)
@@ -691,12 +729,19 @@ export function buildTrust(opts = {}) {
   }
 
   // Collect ALL attestation sources per (release, check kind) — from verified AttestationPublished.
+  // Per (kind, signerNode), the event with the greater ledger index wins (timestamp is data only).
+  const manifestByNode = new Map(nodeManifests.map(({ id, manifest }) => [id, manifest]));
   const rawSources = {};
   for (const ev of okEvents) {
     if (ev.type !== "AttestationPublished") continue;
     const key = `${ev.repo}@${ev.version}`;
     if (!releases[key]) continue;
     const signerNode = signerByEvent.get(ev) || "unknown";
+    const ledgerIndex = ledgerIndexByEvent.get(ev);
+    const signerKind = manifestByNode.get(signerNode)?.kind || null;
+    const evAttestations = Array.isArray(ev.attestations) ? ev.attestations : [];
+    const evAttTypes = new Set(evAttestations.map((a) => a?.type).filter(Boolean));
+    const seenKindsInEvent = new Set();
 
     try {
       const noteLines = (ev.notes || "").split("\n").filter(Boolean);
@@ -704,11 +749,27 @@ export function buildTrust(opts = {}) {
         const match = line.match(ATTESTATION_NOTE_RE);
         if (match) {
           const kind = match[1].trim();
-          (rawSources[key] ||= {});
-          (rawSources[key][kind] ||= []);
-          if (!rawSources[key][kind].some((s) => s.node === signerNode)) {
-            rawSources[key][kind].push({ result: match[2], reason: match[3].trim(), node: signerNode, timestamp: ev.timestamp });
+          const auth = canNodeSignAttestations(verifierPolicy, signerNode, signerKind, [kind]);
+          if (!evAttTypes.has(kind) || !auth.ok) {
+            console.warn(
+              `Warning: dropping notes verdict for ${ev.type} ${key} from signer ${signerNode} on kind ${kind} — ` +
+              (!evAttTypes.has(kind)
+                ? `kind "${kind}" is not listed in ev.attestations`
+                : auth.reason)
+            );
+            continue;
           }
+          if (seenKindsInEvent.has(kind)) continue;
+          seenKindsInEvent.add(kind);
+          const kindMap = (rawSources[key] ||= new Map());
+          selectLatestVerdictPerSigner(kindMap, kind, signerNode, {
+            result: match[2],
+            reason: match[3].trim(),
+            node: signerNode,
+            timestamp: ev.timestamp,
+            signatureValid: true,
+            ledgerIndex,
+          });
         } else if (ATTESTATION_NEARMISS_RE.test(line)) {
           // ANC-B10: looks like an attestation result line but the full pattern didn't match (bad
           // separator / missing reason). Warn so format drift is caught instead of silently dropped.
@@ -723,18 +784,33 @@ export function buildTrust(opts = {}) {
     }
 
     try {
-      const evAttestations = Array.isArray(ev.attestations) ? ev.attestations : [];
       for (const att of evAttestations) {
         if (!att || typeof att.uri !== "string") continue;
         const uriMatch = att.uri.match(/^repomesh:attestor:([^:]+):(\w+)$/);
         if (uriMatch) {
           const kind = uriMatch[1];
           const result = uriMatch[2];
-          (rawSources[key] ||= {});
-          (rawSources[key][kind] ||= []);
-          if (!rawSources[key][kind].some((s) => s.node === signerNode)) {
-            rawSources[key][kind].push({ result, reason: "", node: signerNode, timestamp: ev.timestamp });
+          const uriAuth = isAuthorizedUriVerdict({ att, kind, evAttTypes, verifierPolicy, signerNode, signerKind });
+          if (!uriAuth.ok) {
+            console.warn(
+              `Warning: dropping URI verdict for ${ev.type} ${key} from signer ${signerNode} on kind ${kind} — ` +
+              (att.type !== kind || !evAttTypes.has(kind)
+                ? `kind "${kind}" does not match attestation entry type "${att.type || ""}"`
+                : uriAuth.auth.reason)
+            );
+            continue;
           }
+          if (seenKindsInEvent.has(kind)) continue;
+          seenKindsInEvent.add(kind);
+          const kindMap = (rawSources[key] ||= new Map());
+          selectLatestVerdictPerSigner(kindMap, kind, signerNode, {
+            result,
+            reason: "",
+            node: signerNode,
+            timestamp: ev.timestamp,
+            signatureValid: true,
+            ledgerIndex,
+          });
         }
       }
     } catch (uriErr) {
@@ -777,7 +853,13 @@ export function buildTrust(opts = {}) {
   for (const [key, kindMap] of Object.entries(rawSources)) {
     if (!releases[key]) continue;
     releases[key].attestationSources = {};
-    for (const [kind, sources] of Object.entries(kindMap)) {
+    for (const [kind, perSigner] of kindMap.entries()) {
+      const sources = [...perSigner.values()].map(({ result, reason, node, timestamp }) => ({
+        result,
+        reason,
+        node,
+        timestamp,
+      }));
       const checkPolicy = verifierPolicy?.checks?.[kind] || null;
       const resolved = resolveConsensus(sources, checkPolicy);
       const entry = { consensus: resolved.consensus, sources: resolved.sources };

@@ -9,7 +9,7 @@
 //
 // Checks (post-amend, contract D1/D4/D5):
 //   1. ReleasePublished event exists and is signed by a maintainer OF ITS OWN REPO (repo-bound, D1).
-//   2. Profile-required attestations are present, signed by a TRUSTED attestor, selected-latest
+//   2. Profile-required attestations are present, signed by a TRUSTED attestor, selected-latest (by ledger index)
 //      result === pass; AND the release has >=1 INDEPENDENT witness (an attestor whose
 //      signerNode !== the release signer, OR a verified/--anchored-or-local-accepted anchor)
 //      UNCONDITIONALLY — regardless of profile. With no independent witness the verdict is
@@ -24,6 +24,12 @@ import crypto from "node:crypto";
 import { merkleRootForAlgo } from "../anchor/xrpl/scripts/merkle.mjs";
 import { verifyAnchorTx } from "../anchor/xrpl/scripts/verify-anchor.mjs";
 import { resolveTrustedAnchorAccounts } from "../packages/repomesh-cli/src/trusted-anchor-accounts.mjs";
+import {
+  BUNDLED_CHECK_POLICIES,
+  validateVerifierPolicyShape,
+  readVerifierPolicyStateSync,
+  checkPolicyForCli as checkPolicyForTools,
+} from "../packages/repomesh-cli/src/remote-defaults.mjs";
 // Key-lifecycle trust predicate + trusted-time resolver (the shared stable secret, contract §5).
 // tools/ runs OFFLINE over the local ledger => the SYNC resolver only (no XRPL close-time rung).
 // Imported from the repo-root verifiers/lib mirror (byte-identical to the CLI copy).
@@ -32,6 +38,8 @@ import {
   resolveTrustedSignatureTimeSync,
   deriveKeyWindowConstraints,
   mergeStricterWindow,
+  isSignerTrustedForCheck,
+  selectLatestVerdictPerSigner,
 } from "../verifiers/lib/key-window.mjs";
 // SEAM-PARSE-001: the ONE canonical anchor-note metadata parser (replaces this file's old greedy
 // trailing-JSON regex in findAnchorForHash). Imported from the repo-root verifiers/lib mirror; the
@@ -74,19 +82,23 @@ const BUNDLED_TRUSTED_ATTESTORS = Object.freeze([
   "mcp-tool-shop-org/repomesh-repro-verifier",    // kind: attestor
   "mcp-tool-shop-org/repomesh-xrpl-anchor",       // kind: attestor (signs anchor events)
 ]);
-// Allowed node kinds for attestations — dedicated attestor nodes plus the genesis registry. Mirrors
-// validate-ledger.mjs ATTESTOR_KINDS / build-trust.mjs ATTESTOR_KINDS exactly.
-const BUNDLED_ATTESTOR_KINDS = new Set(["attestor", "registry"]);
+// Allowed node kinds for attestations — dedicated attestor nodes, the genesis registry, and
+// governance nodes (scoped exclusively to run attestation types). Mirrors
+// validate-ledger.mjs ATTESTOR_KINDS / build-trust.mjs ATTESTOR_KINDS / remote-defaults.mjs BUNDLED_ATTESTOR_KINDS.
+const BUNDLED_ATTESTOR_KINDS = new Set(["attestor", "registry", "governance"]);
+const BUNDLED_RUN_ATTESTATION_TYPES = new Set(["run.preregistered", "run.outcome", "cognate.root.anchored"]);
 
 // D12: the EFFECTIVE trusted-attestor allowlist. Bundled set is the non-removable floor; a LOCAL
 // verifier.policy.json may NARROW (intersection only), never widen. Mirrors the packages copy's
 // effectiveTrustedAttestors(). Absence of policy => bundled set.
 function effectiveTrustedAttestors() {
   const bundled = new Set(BUNDLED_TRUSTED_ATTESTORS);
-  const policyPath = path.join(ROOT, "verifier.policy.json");
+  const policyPath = resolveVerifierPolicyPath();
   if (fs.existsSync(policyPath)) {
     try {
       const policy = JSON.parse(fs.readFileSync(policyPath, "utf8"));
+      const shapeCheck = validateVerifierPolicyShape(policy);
+      if (!shapeCheck.ok) throw new Error(shapeCheck.reason);
       const fetched = Array.isArray(policy?.trustedAttestors) ? policy.trustedAttestors : null;
       if (fetched) return new Set([...bundled].filter(id => fetched.includes(id)));
     } catch (e) {
@@ -96,12 +108,45 @@ function effectiveTrustedAttestors() {
   return bundled;
 }
 
-// A resolved third-party signer is trusted iff its node id is in the effective allowlist AND its
-// node kind is one of {attestor, registry} (D12).
-function isTrustedAttestorNode(key, allowlist) {
+function resolveVerifierPolicyPath() {
+  if (process.env.REPOMESH_VERIFIER_POLICY_PATH) {
+    return process.env.REPOMESH_VERIFIER_POLICY_PATH;
+  }
+  if (process.env.REPOMESH_ROOT) {
+    return path.join(ROOT, "verifier.policy.json");
+  }
+  const checkoutPolicy = path.join(LEDGER_CHECKOUT_ROOT, "verifier.policy.json");
+  if (fs.existsSync(checkoutPolicy)) {
+    return checkoutPolicy;
+  }
+  return path.join(ROOT, "verifier.policy.json");
+}
+
+function readVerifierPolicy() {
+  const state = readVerifierPolicyStateSync({
+    local: true,
+    policyPath: resolveVerifierPolicyPath(),
+    requirePresent: true,
+  });
+  if (!state.ok) {
+    console.error(`Error [${state.error.code}]: ${state.error.reason}. Hint: ${state.error.hint}`);
+  }
+  return state;
+}
+
+// A resolved third-party signer is trusted for release verification iff its node id is in the
+// effective allowlist AND its node kind is in BUNDLED_ATTESTOR_KINDS, excluding `governance`
+// on non-run events (`governance` nodes may only sign run attestation types, never releases).
+function isTrustedAttestorNode(key, allowlist, event = null) {
   if (!key || !key.nodeId) return false;
   if (!allowlist.has(key.nodeId)) return false;
   if (!BUNDLED_ATTESTOR_KINDS.has(key.kind)) return false;
+  if (key.kind === "governance") {
+    const atts = Array.isArray(event?.attestations) ? event.attestations : [];
+    if (atts.length === 0 || !atts.every((a) => a && BUNDLED_RUN_ATTESTATION_TYPES.has(a.type))) {
+      return false;
+    }
+  }
   return true;
 }
 
@@ -206,10 +251,12 @@ function findPublicKeyAcrossNodes(keyId, keyCtx) {
 // Read trustedPolicy node ids from the LOCAL verifier.policy.json at ROOT (the governance floor,
 // §4.3). Absence => no governance signer; only Path A (surviving same-node) authorizes.
 function readTrustedPolicyNodes() {
-  const policyPath = path.join(ROOT, "verifier.policy.json");
+  const policyPath = resolveVerifierPolicyPath();
   if (!fs.existsSync(policyPath)) return new Set();
   try {
     const policy = JSON.parse(fs.readFileSync(policyPath, "utf8"));
+    const shapeCheck = validateVerifierPolicyShape(policy);
+    if (!shapeCheck.ok) throw new Error(shapeCheck.reason);
     const ids = Array.isArray(policy?.trustedPolicy) ? policy.trustedPolicy : [];
     return new Set(ids.filter(id => typeof id === "string"));
   } catch (e) {
@@ -667,47 +714,71 @@ export async function verifyRelease({ repo, version, anchored, anchoredOrLocal, 
   }
 
   // 3. Find + verify attestations, then run the profile-driven gate (D5).
-  const attestationEvents = events.filter(ev =>
-    ev.type === "AttestationPublished" && ev.repo === repo && ev.version === version
-  );
+  const attestationEvents = events
+    .map((ev, ledgerIndex) => ({ att: ev, ledgerIndex }))
+    .filter(({ att }) =>
+      att.type === "AttestationPublished" && att.repo === repo && att.version === version
+    );
 
-  // Index every (type, signerNode) → list of {result, signatureValid, timestamp}. Verify each
-  // attestation's signature (third-party path). Select LATEST by timestamp per (type, signerNode)
-  // (fixes first-match masking, CLI-003).
-  const byTypeSigner = new Map(); // key: `${type}|${signerNode}` -> selected record
+  // Index every (type, signerNode) → list of {result, signatureValid, timestamp, ledgerIndex}. Verify each
+  // attestation's signature (third-party path). Select latest by ledger index per (type, signerNode)
+  // via the shared selectLatestVerdictPerSigner helper (greater ledger index wins; timestamp is data
+  // only; invalid-signature or unindexed events never compete).
+  const byType = new Map();
+  const invalidTypes = new Set();
   const attestTypes = new Set();
-  // Track the set of INDEPENDENT signers (valid signature, node !== release signer).
+  const policyState = readVerifierPolicy();
+  // Track the set of INDEPENDENT signers (valid signature, node !== release signer, allowed for the check).
   // Mirrors the published packages copy: independence is decided over verified
   // attestation signers, not just the presence of attestation records.
   const independentSigners = new Set();
-  for (const att of attestationEvents) {
+  for (const { att, ledgerIndex } of attestationEvents) {
     // Key-lifecycle window gate also applies to attestation signers (contract §5.3).
     const sigOk = verifySignature(att, events);
     const signerNode = sigOk.ok ? sigOk.nodeId : null;
-    if (sigOk.ok && signerNode && signerNode !== result.release.signerNode) {
-      independentSigners.add(signerNode);
-    }
-    const noteMatch = att.notes?.match(/^([^:]+):\s*(pass|warn|fail)/);
-    const attResult = noteMatch ? noteMatch[2] : "unknown";
+    const noteLines = String(att.notes || "").split("\n").filter(Boolean);
     for (const a of (att.attestations || [])) {
       if (a.type === "ledger.anchor") continue; // anchor handled separately
+      let attResult = "unknown";
+      for (const line of noteLines) {
+        const noteMatch = line.match(/^([^:]+):\s*(pass|warn|fail)/);
+        if (noteMatch && noteMatch[1].trim() === a.type) {
+          attResult = noteMatch[2];
+          break;
+        }
+      }
       attestTypes.add(a.type);
-      const key = `${a.type}|${signerNode}`;
-      const prev = byTypeSigner.get(key);
+      if (!sigOk.ok || !signerNode) {
+        invalidTypes.add(a.type);
+      }
       const rec = {
         type: a.type,
         result: attResult,
         signatureValid: sigOk.ok,
         signerNode,
         timestamp: att.timestamp || "",
+        ledgerIndex,
       };
-      if (!prev || String(rec.timestamp) >= String(prev.timestamp)) {
-        byTypeSigner.set(key, rec);
+      selectLatestVerdictPerSigner(byType, a.type, signerNode, rec);
+      if (
+        sigOk.ok &&
+        signerNode &&
+        signerNode !== result.release.signerNode &&
+        Object.hasOwn(BUNDLED_CHECK_POLICIES, a.type) &&
+        isSignerTrustedForCheck(signerNode, checkPolicyForTools(a.type, policyState))
+      ) {
+        independentSigners.add(signerNode);
       }
     }
   }
 
-  const selected = [...byTypeSigner.values()];
+  const selected = [];
+  for (const [, perSigner] of byType) {
+    for (const [, rec] of perSigner) {
+      const { ledgerIndex: _ledgerIndex, ...rest } = rec;
+      selected.push(rest);
+    }
+  }
   result.attestations = selected;
 
   if (!json) {
@@ -729,6 +800,10 @@ export async function verifyRelease({ repo, version, anchored, anchoredOrLocal, 
     independentAttestor: false,
     verdict: "PASS",
   };
+  if (!policyState.ok) {
+    gate.policyError = policyState.error;
+    result.policyError = policyState.error;
+  }
 
   // Does any selected attestation come from an independent attestor (valid sig,
   // signerNode !== release signer)? Computed over verified attestation signers.
@@ -736,17 +811,20 @@ export async function verifyRelease({ repo, version, anchored, anchoredOrLocal, 
   gate.independentAttestor = hasIndependentAttestor;
 
   for (const type of requiredAttestationTypes) {
+    const checkPolicy = checkPolicyForTools(type, policyState);
+    // Candidate selected attestations of this type with a valid signature from a signer allowed for this check.
+    const candidates = selected.filter(
+      r => r.type === type && r.signatureValid && isSignerTrustedForCheck(r.signerNode, checkPolicy)
+    );
     // `signature.chain` is satisfied STRUCTURALLY by a valid release signature that
     // chains to a key registered under the release's OWN repo (D1) — the release's
     // own signature IS the signature chain. It does not require a separate attestation
-    // event. (An explicit signature.chain attestation, if one exists, is honored below.)
+    // event. (An explicit signature.chain attestation, if one exists from an allowed signer, is honored below.)
     if (type === "signature.chain" && result.release.signatureValid &&
-        !selected.some(r => r.type === type)) {
+        candidates.length === 0 && !invalidTypes.has(type)) {
       gate.satisfied.push(type);
       continue;
     }
-    // Candidate selected attestations of this type with a valid signature.
-    const candidates = selected.filter(r => r.type === type && r.signatureValid);
     if (candidates.length === 0) {
       gate.missing.push(type);
       continue;
@@ -763,14 +841,19 @@ export async function verifyRelease({ repo, version, anchored, anchoredOrLocal, 
   }
 
   // ATT-A-001: also surface ANY selected attestation (even a NON-required type) that is a hard fail
-  // — a validly-signed trusted-attestor attestation with result "fail". Mirrors the published copy's
-  // post-required-gate loop (which pushes a gate.failures entry); here we use this copy's local
-  // gate.failed shape so the BEHAVIOR is identical: a baseline-profile release carrying a
+  // — a validly-signed trusted-attestor attestation with result "fail" from a signer allowed for that check.
+  // Mirrors the published copy's post-required-gate loop (which pushes a gate.failures entry); here we use
+  // this copy's local gate.failed shape so the BEHAVIOR is identical: a baseline-profile release carrying a
   // trusted-attestor security.scan:fail can no longer return PASS from tools/ while the published
   // CLI returns FAIL. De-dup against gate.failed so a required type already hard-failed above is not
   // listed twice.
   for (const a of selected) {
-    if (a.signatureValid && a.result === "fail" && !gate.failed.includes(a.type)) {
+    if (
+      a.signatureValid &&
+      a.result === "fail" &&
+      isSignerTrustedForCheck(a.signerNode, checkPolicyForTools(a.type, policyState)) &&
+      !gate.failed.includes(a.type)
+    ) {
       gate.failed.push(a.type);
     }
   }
@@ -780,7 +863,7 @@ export async function verifyRelease({ repo, version, anchored, anchoredOrLocal, 
   // (or --anchored-or-local accepted) anchor can legitimately PASS — exactly like the
   // published packages copy. A self-signed release with no independent witness and no
   // anchor is reported UNVERIFIED, never PASS — UNCONDITIONALLY (profile-independent).
-  if (gate.failed.length > 0 || gate.missing.length > 0) {
+  if (gate.failed.length > 0 || gate.missing.length > 0 || policyState.error?.code === "VERIFIER_POLICY_UNREADABLE") {
     gate.verdict = "FAIL";
     result.ok = false;
   } else {

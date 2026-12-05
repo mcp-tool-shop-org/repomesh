@@ -2,7 +2,7 @@ name: attestor-ci
 
 on:
   schedule:
-    - cron: '0 */6 * * *'  # Every 6 hours
+    - cron: '0 6 * * 1'  # Weekly, Mondays at 06:00 UTC
   workflow_dispatch:
 
 concurrency:
@@ -22,9 +22,9 @@ jobs:
     steps:
       # B-8: Actions pinned to major version tags (v4) — acceptable for this project.
       # Full SHA pinning not required; major tags provide auto-patching with low risk.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7.1.0
         with:
           node-version: 22
 
@@ -91,7 +91,7 @@ jobs:
       # B-3: Upload verifier logs as artifacts for debugging
       - name: Upload verifier logs
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: repomesh-ci-logs
           path: /tmp/repomesh-ci/logs/

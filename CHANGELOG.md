@@ -5,6 +5,63 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Security
+
+- **Code-owner merge control setup, event-path lint, detector follow-ups, threat model, and token guidance**: added `.github/CODEOWNERS` (`* @mcp-tool-shop` with `/ledger/events/events.jsonl`, `/anchor/xrpl/manifests/all.json`, and `/registry/trust.json` left unowned so event-only PRs do not require owner review) with a parity check against broadcast workflows; added `scripts/ci/event-path-guard.mjs` + `scripts/tests/event-path-guard.test.mjs` strictly as an offline lint helper run inside `ledger-ci` `test` (not a merge control, with no admin exemption); extended `ledger/tests/broadcast-event-manifest.test.mjs` to catch quoted `run`/`script` keys, bare `github`/`inputs` context references, inline flow values on `run`/`script`/`with`/`steps`, explicit block indentation indicators (`|2`), and sibling `env:` keys after one-line `- run:` steps; documented in `docs/threat-model.md` that code-owner review with a `main` ruleset admin bypass and a dedicated non-admin ledger token is the intended merge control (not yet configured in repository settings); and updated least-privilege `REPOMESH_LEDGER_TOKEN` setup guidance in `docs/handbook.md`.
+- **Broadcast workflow expression safety and threat model**: moved tag/version expressions (`inputs.version || github.ref_name` / `github.ref_name`) out of `run:` scripts into step `env:` across `.github/workflows/repomesh-broadcast.yml`, `templates/repomesh-broadcast.yml`, and `packages/repomesh-cli/templates/repomesh-broadcast.yml`, validated `VERSION` as semver at the start of `Upload attestation assets` and `Append to ledger via PR` with `--` before `gh` positional arguments, expanded untrusted-expression (`run:`/`script:`, flow-mapping rejection) and step-`env:` regression checks in `ledger/tests/broadcast-event-manifest.test.mjs`, and documented the adopter broadcast cloned-script execution trust edge, unverified GitHub settings, and unmitigated token-escalation risks in `docs/threat-model.md`.
+
+### Fixed
+
+- **Broadcast workflow manifest regeneration**: `repomesh-broadcast` (`.github/workflows/repomesh-broadcast.yml` and both broadcast workflow templates) now regenerates `anchor/xrpl/manifests/all.json` (`compute-root.mjs --all`) and `registry/trust.json` (`build-trust.mjs`) in the same commit as the appended release event, preventing ledger drift-guard and trust-index regression failures on automated event PRs.
+- **Ledger backfill (`2.5.0`, `2.5.1`)**: recorded the signed `ReleasePublished` events for `2.5.0` and `2.5.1` in `ledger/events/events.jsonl` and updated `anchor/xrpl/manifests/all.json` and `registry/trust.json` to match.
+
+## [2.5.1] - 2026-11-07
+
+Hardening release. No new features; the fixes below tighten how release verification reads verdicts, policy and anchor events.
+
+### Fixed
+
+- **Per-signer latest verdict selection**: `registry/scripts/build-trust.mjs`, `packages/repomesh-cli/src/verify/verify-release.mjs`, and `tools/verify-release.mjs` share `selectLatestVerdictPerSigner` in `verifiers/lib/key-window.mjs` (and its CLI mirror) so that per `(check, signer)` all three consumers select the same latest verdict and events with an invalid signature never compete.
+- **Ledger-position ordering for per-signer verdicts**: `selectLatestVerdictPerSigner` orders duplicate verdicts per `(check, signer)` by greater ledger index (position in `events.jsonl`) rather than the signer's self-asserted `timestamp` (which is retained as data only), and fails closed when a candidate lacks a valid non-negative integer ledger index.
+- **Policy shape validation**: `packages/repomesh-cli` (for both `--local` and fetched `verifier.policy.json` in remote mode) and `tools/verify-release.mjs` validate `verifier.policy.json` with `validateVerifierPolicyShape` in `packages/repomesh-cli/src/remote-defaults.mjs`, failing closed for `trusted-set` checks and surfacing a structured `policyError` when the file is missing, unreadable, or does not match the policy schema.
+- **Unbundled check types closed**: `resolveCheckPolicy` in `packages/repomesh-cli/src/remote-defaults.mjs` and the independence counters in `packages/repomesh-cli/src/verify/verify-release.mjs` and `tools/verify-release.mjs` resolve any check type outside `BUNDLED_CHECK_POLICIES` as closed across remote, `--local`, and `tools` modes.
+- **Anchor canonical hash verification**: `isBundledTrustedAnchorEvent` in `verifiers/lib/key-window.mjs` (and its CLI mirror) recomputes the canonical SHA-256 hash of the anchor event and prior key-lifecycle events before signature verification so every caller enforces payload integrity.
+
+## [2.5.0] - 2026-10-25
+
+### Docs
+
+- **Release docs.** The README and handbook say what is new in 2.4 and 2.5, list Cognate's run attestations, note that `check-policy.mjs` can build a `PolicyViolation` though none is on the ledger yet, and describe the CI test gate. The handbook's node-kind table now follows `verifier.policy.json`, and a new page covers 2.4 and 2.5. The README tagline and the landing page match the repository description.
+
+### Added
+
+- **CI test and coverage gate (`ledger-ci.yml`, `registry-ci.yml`)**: `ledger-ci.yml` runs all 9 repository `node --test` suites with `--experimental-test-coverage` (`--test-coverage-lines=57`) and production `npm audit --audit-level=high` on every pull request and paths-gated push to `main`; `registry-ci.yml` now runs as a `workflow_run` follower only after `ledger-ci` succeeds on a same-repo `main` push and diffs registry paths against the prior successful run.
+- **Fail-closed XRPL testnet guard (`anchor/xrpl/scripts/post-anchor.mjs`)**: exports `KNOWN_TESTNET_WS_URLS`, `normalizeWsUrl`, `assertPostingEndpoint`, and `connectValidatedClient`, with offline unit and subprocess tests in `anchor/xrpl/tests/testnet-guard.test.mjs`.
+
+### Security
+
+- **Anchor key lifecycle windows**: `isBundledTrustedAnchorEvent` in `verifiers/lib/key-window.mjs` (and its CLI mirror) validates the anchor signer's maintainer entry with `isKeyValidForSignature` and enforces ledger order against `KeyRotation` and `KeyRevocation` events before accepting an anchor event as a trusted clock across `validate-ledger.mjs`, `ledger/scripts/verify-release.mjs`, `attestor/scripts/attest-release.mjs`, and `packages/repomesh-cli/src/verify/verify-release.mjs` (in both `--local` and remote mode, failing closed when events or nodes needed to place and judge the anchor cannot be loaded), while `isKeyValidForSignature` treats any revocation boundary with no explicit prospective reason (`rotation` or `retirement`) as a compromise.
+- **Authorised verdicts and anchor trust**: `build-trust` scores only verdicts whose check kind appears in `ev.attestations` and is authorised for the signer via `canNodeSignAttestations`, and `build-trust`, `packages/repomesh-cli` (in both remote and `--local` modes via `BUNDLED_CHECK_POLICIES` and `resolveCheckPolicy`, where a local policy may only narrow a check's `trustedNodes` by intersection), and `tools/verify-release.mjs` (failing closed for every `trusted-set` check with a structured `policyError` when `verifier.policy.json` is missing or unreadable) count a verdict for a check only from a signer allowed for that check under `isSignerTrustedForCheck`; `validate-ledger.mjs`, `ledger/scripts/verify-release.mjs`, and `attestor/scripts/attest-release.mjs` call the shared `isBundledTrustedAnchorEvent` helper with signature verification so `governance` nodes and untrusted anchors are excluded from anchor trust across all three paths.
+- **Fail-closed XRPL anchor posting**: `post-anchor.mjs` refuses to post and opens no `xrpl.Client` connection unless `config.network === "testnet"` and the resolved WebSocket URL (`XRPL_WS_URL` or `config.rippledUrl`) is on `KNOWN_TESTNET_WS_URLS`. Mainnet posting cannot be triggered by an environment variable alone and requires both `allowMainnetPosting: true` and `mainnetAllowedEndpoints` in committed `anchor/xrpl/config.json`.
+
+## [2.4.0] - 2026-10-24
+
+Not published separately; these changes ship in 2.5.0.
+
+### Added
+
+- **Run event attestation types (`run.preregistered`, `run.outcome`, `cognate.root.anchored`)** in `schemas/event.schema.json` (and the CLI schema mirror), requiring `sha256` digests and structured `urn:cognate:...` URIs, with cross-event enforcement in `validate-ledger.mjs` that every `run.outcome` references a prior `run.preregistered` event.
+- **Scoped `governance` attestor kind** in `verifier.policy.json` (`nodeKinds.governance`), `remote-defaults.mjs`, `validate-ledger.mjs`, and `build-trust.mjs`, authorizing `mcp-tool-shop-org/cognate` exclusively for the three run attestation types (never `ReleasePublished` or release attestations) while keeping the bundled trusted release-attestor ceiling narrow (D12).
+- **Explicit Ed25519 32-byte raw signing contract check** in `validate-ledger.mjs` (`Buffer.from(canonicalHash, "hex")`), diagnosing and refusing signatures computed over UTF-8 canonical JSON or 64-byte ASCII hex strings.
+
+## [2.3.3] - 2026-10-14
+
+### Changed
+
+- Test fixtures build fake credentials at runtime so secret scanners do not flag them.
+
 ## [2.3.2] - 2026-10-01
 
 ### Changed

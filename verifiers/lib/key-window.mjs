@@ -14,6 +14,7 @@
 // PURE: no top-level I/O, no fs/network. Anchor lookups + the bundled-trusted check + the
 // XRPL close-time fetch are all supplied by the caller via `ctx`, so this module stays fully
 // unit-testable and importable from both the root scripts and the standalone CLI.
+import crypto from "node:crypto";
 
 // canonicalReason(r) -> 'compromise' | 'rotation' | 'retirement' | null  (VER-A-002).
 // Trim + lowercase, then map. The trust model only RECOGNIZES the three lowercase reasons; the
@@ -100,19 +101,20 @@ export function isKeyValidForSignature(maintainer, trustedTime) {
   if (w.validUntil && t >= w.validUntil) {
     return { valid: false, reason: "signature at/after validUntil (key rotated out)" };
   }
-  if (w.revokedAt) {
-    if (w.revocationReason === "compromise") {
+  if (w.revokedAt || w.invalidAfter) {
+    if (w.revocationReason === "rotation" || w.revocationReason === "retirement") {
+      // 'rotation' | 'retirement' — prospective; past signatures trusted.
+      if (w.revokedAt && t >= w.revokedAt) {
+        return { valid: false, reason: "signature at/after revocation" };
+      }
+    } else {
+      // 'compromise' or no reason — fail closed as compromise.
       const boundary = w.invalidAfter ?? w.revokedAt;
       if (t >= boundary) {
         return { valid: false, reason: "signature at/after compromise invalidity date" };
       }
       if (!tt.provable) {
         return { valid: false, reason: "compromised key requires a provable (anchored) signature time" };
-      }
-    } else {
-      // 'rotation' | 'retirement' — prospective; past signatures trusted.
-      if (t >= w.revokedAt) {
-        return { valid: false, reason: "signature at/after revocation" };
       }
     }
   }
@@ -538,3 +540,224 @@ export function mergeStricterWindow(maintainer, constraint) {
   else delete out.revocationReason;
   return out;
 }
+
+// isBundledTrustedAnchorEvent(anchorEvent, opts) -> boolean
+// Shared anchor-trust gate across validate-ledger.mjs, ledger/scripts/verify-release.mjs, and
+// attestor/scripts/attest-release.mjs. Governance nodes and run-scoped attestors never anchor trust,
+// and the anchor's signature must verify against a non-governance trustedAttestors maintainer key
+// whose rotation or revocation does not precede the anchor in ledger order.
+function findAnchorEventIndex(events, anchorEvent) {
+  const idx = events.indexOf(anchorEvent);
+  if (idx !== -1) return idx;
+  const h = anchorEvent?.signature?.canonicalHash;
+  if (typeof h === "string" && h.length > 0) {
+    return events.findIndex((e) => e?.signature?.canonicalHash === h);
+  }
+  return -1;
+}
+
+function canonicalizeEventForHash(value) {
+  if (Array.isArray(value)) return `[${value.map(canonicalizeEventForHash).join(",")}]`;
+  if (value && typeof value === "object") {
+    const keys = Object.keys(value)
+      .filter((k) => value[k] !== undefined)
+      .sort();
+    return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalizeEventForHash(value[k])}`).join(",")}}`;
+  }
+  return JSON.stringify(value);
+}
+
+function hasMatchingCanonicalHash(ev) {
+  const claimed = ev?.signature?.canonicalHash;
+  if (typeof claimed !== "string" || !/^[0-9a-f]{64}$/i.test(claimed)) return false;
+  try {
+    const copy = JSON.parse(JSON.stringify(ev));
+    delete copy.signature;
+    const computed = crypto.createHash("sha256").update(canonicalizeEventForHash(copy), "utf8").digest("hex");
+    return computed.toLowerCase() === claimed.toLowerCase();
+  } catch {
+    return false;
+  }
+}
+
+export function isBundledTrustedAnchorEvent(anchorEvent, opts = {}) {
+  if (!anchorEvent || typeof anchorEvent !== "object") return false;
+  const trusted =
+    opts.trustedAttestors instanceof Set
+      ? opts.trustedAttestors
+      : new Set(Array.isArray(opts.trustedAttestors) ? opts.trustedAttestors : []);
+  const runAttestors =
+    opts.trustedRunAttestors instanceof Set
+      ? opts.trustedRunAttestors
+      : new Set(Array.isArray(opts.trustedRunAttestors) ? opts.trustedRunAttestors : []);
+  const trustedPolicy =
+    opts.trustedPolicy instanceof Set
+      ? opts.trustedPolicy
+      : new Set(Array.isArray(opts.trustedPolicy) ? opts.trustedPolicy : trusted);
+  const loadNode = typeof opts.loadNode === "function" ? opts.loadNode : () => null;
+  const verifySignature =
+    typeof opts.verifySignature === "function"
+      ? opts.verifySignature
+      : (pem, ev) => {
+          try {
+            return crypto.verify(
+              null,
+              Buffer.from(ev.signature.canonicalHash, "hex"),
+              pem,
+              Buffer.from(ev.signature.value, "base64")
+            );
+          } catch {
+            return false;
+          }
+        };
+
+  const repo = typeof anchorEvent.repo === "string" ? anchorEvent.repo : "";
+  if (repo) {
+    if (runAttestors.has(repo)) return false;
+    const repoNode = loadNode(repo);
+    if (repoNode && repoNode.kind === "governance") return false;
+  }
+
+  const keyId = anchorEvent?.signature?.keyId;
+  if (!keyId) return false;
+  if (!hasMatchingCanonicalHash(anchorEvent)) return false;
+  const anchorSelfTime = selfTime(anchorEvent);
+  const anchorTrustedTime =
+    anchorSelfTime !== null
+      ? { time: anchorSelfTime, provable: false, source: "self" }
+      : { time: null, provable: false, source: "none" };
+  const events = Array.isArray(opts.events) ? opts.events : null;
+  const anchorIdx = events ? findAnchorEventIndex(events, anchorEvent) : -1;
+  const priorEvents = events && anchorIdx >= 0 ? events.slice(0, anchorIdx) : [];
+
+  const deriveOpts = events
+    ? {
+        verifySignature(ev) {
+          const sigKeyId = ev?.signature?.keyId;
+          if (typeof sigKeyId !== "string" || sigKeyId === "") {
+            return { ok: false, signerKeyId: null, signerNodeRepo: null };
+          }
+          if (!hasMatchingCanonicalHash(ev)) {
+            return { ok: false, signerKeyId: null, signerNodeRepo: null };
+          }
+          const candidateRepos = [ev?.repo, ...trustedPolicy];
+          for (const repoId of candidateRepos) {
+            if (!repoId) continue;
+            const n = loadNode(repoId);
+            const m = (n?.maintainers || []).find((x) => x.keyId === sigKeyId);
+            const pem = String(m?.publicKey || "").trim();
+            if (!pem.includes("BEGIN PUBLIC KEY")) continue;
+            if (verifySignature(pem, ev)) {
+              return { ok: true, signerKeyId: sigKeyId, signerNodeRepo: repoId };
+            }
+          }
+          return { ok: false, signerKeyId: null, signerNodeRepo: null };
+        },
+        getMaintainer(kId, nodeRepo) {
+          const n = loadNode(nodeRepo);
+          return (n?.maintainers || []).find((x) => x.keyId === kId) ?? null;
+        },
+        timeOf(ev) {
+          const t = selfTime(ev);
+          return t !== null ? { time: t, provable: false, source: "self" } : { time: null, provable: false, source: "none" };
+        },
+        trustedPolicy,
+      }
+    : null;
+
+  for (const id of trusted) {
+    if (runAttestors.has(id)) continue;
+    const node = loadNode(id);
+    if (!node || node.kind === "governance") continue;
+    const m = (node.maintainers || []).find((x) => x.keyId === keyId);
+    if (!m?.publicKey) continue;
+    const pem = String(m.publicKey).trim();
+    if (!pem.includes("BEGIN PUBLIC KEY")) continue;
+    let eff = m;
+    if (events) {
+      if (anchorIdx === -1) continue;
+      const priorConstraints = deriveKeyWindowConstraints(priorEvents, id, deriveOpts);
+      if (priorConstraints.has(keyId)) {
+        const priorC = priorConstraints.get(keyId);
+        if (priorC.revokedAt !== null || priorC.validUntil !== null || priorC.invalidAfter !== null || priorC.revocationReason !== null) {
+          continue;
+        }
+      }
+      const allConstraints = deriveKeyWindowConstraints(events, id, deriveOpts);
+      const w = keyWindow(m);
+      const hasRotationInNode =
+        (w.revocationReason === "rotation" || w.revocationReason === "retirement") ||
+        (w.validUntil !== null && w.revocationReason === null && w.revokedAt === null && w.invalidAfter === null);
+      if (hasRotationInNode) {
+        const c = allConstraints.get(keyId);
+        if (!c || (c.validUntil === null && c.revokedAt === null)) {
+          continue;
+        }
+      }
+      eff = mergeStricterWindow(m, priorConstraints.get(keyId));
+    }
+    if (!isKeyValidForSignature(eff, anchorTrustedTime).valid) continue;
+    if (verifySignature(pem, anchorEvent)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// isSignerTrustedForCheck(signerNode, checkPolicy) -> boolean
+// Shared per-check signer gate across registry/scripts/build-trust.mjs,
+// packages/repomesh-cli/src/verify/verify-release.mjs, and tools/verify-release.mjs.
+// When checkPolicy.mode === "trusted-set", only signers listed in checkPolicy.trustedNodes
+// may count toward the check (an empty trustedNodes array is closed — trusts no signer).
+export function isSignerTrustedForCheck(signerNode, checkPolicy) {
+  if (checkPolicy?.mode === "trusted-set") {
+    return (
+      typeof signerNode === "string" &&
+      Array.isArray(checkPolicy.trustedNodes) &&
+      checkPolicy.trustedNodes.includes(signerNode)
+    );
+  }
+  return true;
+}
+
+// selectLatestVerdictPerSigner(byKind, kind, signerNode, candidate, ledgerIndex) -> boolean
+// Shared ledger-order rule across registry/scripts/build-trust.mjs,
+// packages/repomesh-cli/src/verify/verify-release.mjs, and tools/verify-release.mjs.
+// Per (kind, signerNode), the event with the greater ledger index (its position in the
+// loaded events array) wins; the signer's timestamp is data only and never used for
+// ordering. Events with an invalid signature or without a valid integer ledger index
+// never compete (fail closed).
+export function selectLatestVerdictPerSigner(
+  byKind,
+  kind,
+  signerNode,
+  candidate,
+  ledgerIndex = candidate?.ledgerIndex,
+) {
+  if (!(byKind instanceof Map)) return false;
+  if (typeof kind !== "string" || !kind) return false;
+  if (typeof signerNode !== "string" || !signerNode) return false;
+  if (!candidate || typeof candidate !== "object" || candidate.signatureValid === false) {
+    return false;
+  }
+  if (!Number.isInteger(ledgerIndex) || ledgerIndex < 0) {
+    return false;
+  }
+  let perSigner = byKind.get(kind);
+  if (!(perSigner instanceof Map)) {
+    perSigner = new Map();
+    byKind.set(kind, perSigner);
+  }
+  const entry = candidate.ledgerIndex === ledgerIndex ? candidate : { ...candidate, ledgerIndex };
+  const prev = perSigner.get(signerNode);
+  if (!prev) {
+    perSigner.set(signerNode, entry);
+    return true;
+  }
+  if (!Number.isInteger(prev.ledgerIndex) || ledgerIndex > prev.ledgerIndex) {
+    perSigner.set(signerNode, entry);
+    return true;
+  }
+  return false;
+}
+

@@ -1,5 +1,43 @@
 # Changelog
 
+## [Unreleased]
+
+## [2.5.1] - 2026-11-07
+
+### Fixed
+
+- `repomesh verify-release` picks the latest verdict per signer by ledger position, not by the signer's own timestamp, and ignores events with an invalid signature.
+- A missing or malformed `verifier.policy.json` fails closed (remote and `--local`) and reports a structured `policyError`.
+- Check types outside the bundled policies are treated as closed in every mode.
+- Anchor events are re-hashed before their signature is trusted.
+
+## [2.5.0] - 2026-10-25
+
+### Added
+
+- **CI test and coverage gate (`ledger-ci.yml`)**: runs all 9 repository `node --test` suites with `--experimental-test-coverage` (`--test-coverage-lines=57`) and production `npm audit --audit-level=high` on every pull request and paths-gated push to `main`.
+- **Fail-closed XRPL testnet guard (`anchor/xrpl/scripts/post-anchor.mjs`)**: exports `KNOWN_TESTNET_WS_URLS`, `normalizeWsUrl`, `assertPostingEndpoint`, and `connectValidatedClient`, with offline unit and subprocess tests in `anchor/xrpl/tests/testnet-guard.test.mjs`.
+
+### Security
+
+- **Fail-closed XRPL anchor posting**: `post-anchor.mjs` refuses to post and opens no `xrpl.Client` connection unless `config.network === "testnet"` and the resolved WebSocket URL (`XRPL_WS_URL` or `config.rippledUrl`) is on `KNOWN_TESTNET_WS_URLS`. Mainnet posting cannot be triggered by an environment variable alone and requires both `allowMainnetPosting: true` and `mainnetAllowedEndpoints` in committed `anchor/xrpl/config.json`.
+
+## [2.4.0] - 2026-10-24
+
+Not published separately; these changes ship in 2.5.0.
+
+### Added
+
+- **Run event attestation types (`run.preregistered`, `run.outcome`, `cognate.root.anchored`)** in `schemas/event.schema.json` requiring `sha256` digests and structured `urn:cognate:...` URIs, with cross-event `run.outcome` to `run.preregistered` verification in `validate-ledger.mjs`.
+- **Scoped `governance` attestor kind** in `remote-defaults.mjs`, `verify-release.mjs`, `validate-ledger.mjs`, and `build-trust.mjs`, authorizing `mcp-tool-shop-org/cognate` (`BUNDLED_TRUSTED_RUN_ATTESTORS`) exclusively for run attestation types while keeping `BUNDLED_TRUSTED_ATTESTORS` narrow under D12.
+- **Explicit Ed25519 32-byte raw signing contract check** (`Buffer.from(canonicalHash, "hex")`) in `validate-ledger.mjs`, diagnosing and refusing signatures over UTF-8 canonical JSON or 64-byte ASCII hex.
+
+## [2.3.3] - 2026-10-14
+
+### Changed
+
+- Test fixtures build fake credentials at runtime so secret scanners do not flag them.
+
 ## [2.3.2] - 2026-10-01
 
 ### Changed

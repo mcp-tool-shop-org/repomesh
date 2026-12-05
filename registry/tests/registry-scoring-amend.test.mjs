@@ -29,7 +29,8 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { canonicalizeForHash } from "../../ledger/scripts/canonicalize.mjs";
-import { buildTrust, INTEGRITY_BANDS } from "../scripts/build-trust.mjs";
+import * as buildTrustMod from "../scripts/build-trust.mjs";
+const { buildTrust, INTEGRITY_BANDS } = buildTrustMod;
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, "..", "..");
@@ -438,5 +439,412 @@ describe("SCORING-A-003 verdict-band thresholds are a single shared source of tr
     assert.equal(status, 0,
       "verify-trust must exit 0 for a 45 PARTIAL release (it agrees with build-trust's PARTIAL band), " +
       "not exit 1 from the drifted >=50 floor");
+  });
+});
+
+// ===========================================================================
+// Authorised notes verdicts only (kind in ev.attestations + canNodeSignAttestations)
+// ===========================================================================
+
+describe("build-trust scores only verdicts the signer is authorised for", () => {
+  const COGNATE = "mcp-tool-shop-org/cognate";
+  const PREREG_HASH = "1".repeat(64);
+  let CK;
+  before(() => { CK = genKeyPair(); });
+
+  function shippedStylePolicy() {
+    return {
+      v: 2,
+      trustedAttestors: [ATTESTOR, COGNATE, RELEASE],
+      trustedRunAttestors: [COGNATE],
+      trustedPolicy: [RELEASE],
+      nodeKinds: {
+        attestor: { canSign: ["AttestationPublished"] },
+        governance: { canSign: ["run.preregistered", "run.outcome", "cognate.root.anchored"] },
+        policy: { canSign: ["PolicyViolation"] },
+        registry: { canSign: ["AttestationPublished", "PolicyViolation"] },
+      },
+      scoreableResults: ["pass", "warn", "fail"],
+      checks: {
+        "sbom.present": {
+          mode: "trusted-set", trustedNodes: [ATTESTOR], quorum: 1, conflictPolicy: "fail-wins",
+          category: "integrity", attestorGated: true, weights: { pass: 20, warn: 0, fail: 0 },
+        },
+        "provenance.present": {
+          mode: "trusted-set", trustedNodes: [ATTESTOR], quorum: 1, conflictPolicy: "fail-wins",
+          category: "integrity", attestorGated: true, weights: { pass: 20, warn: 0, fail: 0 },
+        },
+        "signature.chain": {
+          mode: "trusted-set", trustedNodes: [ATTESTOR], quorum: 1, conflictPolicy: "fail-wins",
+          category: "integrity", attestorGated: true, weights: { pass: 15, warn: 0, fail: 0 },
+        },
+        "license.audit": {
+          mode: "trusted-set", trustedNodes: [ATTESTOR], quorum: 1, conflictPolicy: "fail-wins",
+          category: "assurance", attestorGated: false, weights: { pass: 30, warn: 15, fail: 0 },
+        },
+        "security.scan": {
+          mode: "trusted-set", trustedNodes: [ATTESTOR], quorum: 1, conflictPolicy: "fail-wins",
+          category: "assurance", attestorGated: false, weights: { pass: 40, warn: 20, fail: 0 },
+        },
+        "repro.build": {
+          mode: "open", trustedNodes: [ATTESTOR], quorum: 1, conflictPolicy: "fail-wins",
+          category: "assurance", attestorGated: false, weights: { pass: 30, warn: 15, fail: 0 },
+        },
+      },
+    };
+  }
+
+  function cognateNodes() {
+    return [
+      nodeManifest(RELEASE, "registry", "rel-key", RK.publicKey),
+      nodeManifest(ATTESTOR, "attestor", "att-key", AK.publicKey),
+      nodeManifest(COGNATE, "governance", "cog-key", CK.publicKey),
+    ];
+  }
+
+  it("drops unreferenced or governance-signed notes verdicts on a run.preregistered event with zero score impact", () => {
+    const rel = sign(release(), "rel-key", RK.privateKey);
+    const baseline = entryFor(sandbox([rel], { nodes: cognateNodes(), policy: shippedStylePolicy() }).run());
+
+    const cognateRunEv = sign(attestation([
+      { type: "run.preregistered", uri: "urn:cognate:run:prereg:19s", sha256: PREREG_HASH },
+    ], {
+      notes: "sbom.present: pass — ok\nrepro.build: pass — ok",
+    }), "cog-key", CK.privateKey);
+
+    const warnings = [];
+    const origWarn = console.warn;
+    console.warn = (...args) => warnings.push(args.join(" "));
+    let entry;
+    try {
+      entry = entryFor(sandbox([rel, cognateRunEv], { nodes: cognateNodes(), policy: shippedStylePolicy() }).run());
+    } finally {
+      console.warn = origWarn;
+    }
+
+    assert.equal(entry.assuranceBreakdown["repro.build"].result, "missing", "repro.build must remain missing");
+    assert.equal(entry.assuranceConsensus["repro.build"], undefined, "repro.build must have no recorded sources");
+    assert.equal(entry.assuranceConsensus["sbom.present"], undefined, "sbom.present must have no recorded sources");
+    assert.equal(entry.integrityScore, baseline.integrityScore, "integrityScore must not change");
+    assert.equal(entry.assuranceScore, baseline.assuranceScore, "assuranceScore must not change");
+    assert.equal(entry.trustScore, baseline.trustScore, "trustScore must not change");
+    assert.ok(
+      warnings.some((w) => w.includes(COGNATE) && w.includes("repro.build")),
+      "warning must name signer and kind for dropped repro.build notes verdict",
+    );
+  });
+
+  it("fail-wins variant: an unauthorised repro.build: fail note on a governance event does not change consensus", () => {
+    const rel = sign(release(), "rel-key", RK.privateKey);
+    const legitRepro = sign(attestation([
+      { type: "repro.build", uri: "repomesh:attestor:repro.build:pass" },
+    ], {
+      timestamp: "2026-03-01T01:00:00.000Z",
+      notes: "repro.build: pass — reproducible build verified",
+    }), "att-key", AK.privateKey);
+
+    const cognateRunEv = sign(attestation([
+      { type: "run.preregistered", uri: "urn:cognate:run:prereg:19s", sha256: PREREG_HASH },
+    ], {
+      timestamp: "2026-03-01T02:00:00.000Z",
+      notes: "repro.build: fail — unauthorised note line",
+    }), "cog-key", CK.privateKey);
+
+    const entry = entryFor(
+      sandbox([rel, legitRepro, cognateRunEv], { nodes: cognateNodes(), policy: shippedStylePolicy() }).run(),
+    );
+    assert.equal(entry.assuranceBreakdown["repro.build"].result, "pass", "repro.build result must remain pass");
+    assert.equal(entry.assuranceConsensus["repro.build"].consensus, "pass", "repro.build consensus must remain pass");
+    assert.equal(entry.assuranceConsensus["repro.build"].sources.length, 1, "only the legitimate attestor source may be recorded");
+    assert.equal(entry.assuranceConsensus["repro.build"].sources[0].node, ATTESTOR);
+    assert.equal(entry.assuranceScore, 30, "assuranceScore must reflect the legitimate repro.build pass (30)");
+  });
+
+  it("regression guard: a legitimate attestor's authorised notes verdict still counts while unlisted note kinds are dropped", () => {
+    const rel = sign(release(), "rel-key", RK.privateKey);
+    const legitNoteOnly = sign(attestation([
+      { type: "repro.build", uri: "https://example.com/repro-log.json" },
+    ], {
+      notes: "repro.build: pass — legitimate note verdict\nlicense.audit: pass — unlisted kind on event",
+    }), "att-key", AK.privateKey);
+
+    const warnings = [];
+    const origWarn = console.warn;
+    console.warn = (...args) => warnings.push(args.join(" "));
+    let entry;
+    try {
+      entry = entryFor(sandbox([rel, legitNoteOnly], { nodes: cognateNodes(), policy: shippedStylePolicy() }).run());
+    } finally {
+      console.warn = origWarn;
+    }
+
+    assert.equal(entry.assuranceBreakdown["repro.build"].result, "pass", "legitimate attestor's notes verdict for listed kind must still count");
+    assert.equal(entry.assuranceConsensus["repro.build"].sources.length, 1);
+    assert.equal(entry.assuranceConsensus["repro.build"].sources[0].node, ATTESTOR);
+    assert.equal(entry.assuranceConsensus["repro.build"].sources[0].reason, "legitimate note verdict");
+    assert.equal(entry.assuranceScore, 30, "legitimate repro.build pass must still award 30 assurance points");
+    assert.equal(entry.assuranceBreakdown["license.audit"].result, "missing", "unlisted kind in notes must be dropped");
+    assert.equal(entry.assuranceConsensus["license.audit"], undefined, "unlisted kind must have no sources");
+    assert.ok(
+      warnings.some((w) => w.includes(ATTESTOR) && w.includes("license.audit")),
+      "warning must name signer and kind for dropped unlisted note kind",
+    );
+  });
+
+  it("drops URI verdicts whose kind does not match the attestation entry type or is unauthorised for the signer", () => {
+    const rel = sign(release(), "rel-key", RK.privateKey);
+    const mismatchedUriEv = sign(attestation([
+      { type: "license.audit", uri: "repomesh:attestor:sbom.present:pass" },
+      { type: "license.audit", uri: "repomesh:attestor:repro.build:pass" },
+    ], {
+      notes: "license.audit: pass — ok",
+    }), "att-key", AK.privateKey);
+
+    const warnings = [];
+    const origWarn = console.warn;
+    console.warn = (...args) => warnings.push(args.join(" "));
+    let entry;
+    try {
+      entry = entryFor(sandbox([rel, mismatchedUriEv], { nodes: cognateNodes(), policy: shippedStylePolicy() }).run());
+    } finally {
+      console.warn = origWarn;
+    }
+
+    assert.equal(entry.assuranceBreakdown["license.audit"].result, "pass", "authorised license.audit note must still count");
+    assert.equal(entry.assuranceBreakdown["repro.build"].result, "missing", "mismatched URI kind repro.build must be dropped");
+    assert.equal(entry.assuranceConsensus["repro.build"], undefined, "repro.build must have no recorded sources from mismatched URI");
+    assert.equal(entry.attestationSources["sbom.present"], undefined, "sbom.present must have no recorded sources from mismatched URI");
+    assert.equal(entry.assuranceScore, 30, "assuranceScore must reflect only license.audit pass (30)");
+    assert.ok(
+      warnings.some((w) => w.includes(ATTESTOR) && w.includes("sbom.present") && w.includes("URI verdict")),
+      "warning must name signer and kind for dropped sbom.present URI verdict",
+    );
+    assert.ok(
+      warnings.some((w) => w.includes(ATTESTOR) && w.includes("repro.build") && w.includes("URI verdict")),
+      "warning must name signer and kind for dropped repro.build URI verdict",
+    );
+  });
+
+  it("S7a: pass then a later fail from the same trusted signer resolves to fail in build-trust", () => {
+    const rel = sign(release(), "rel-key", RK.privateKey);
+    const earlyPass = sign(attestation([
+      { type: "repro.build", uri: "repomesh:attestor:repro.build:pass" },
+    ], {
+      timestamp: "2026-03-01T01:00:00.000Z",
+      notes: "repro.build: pass — initial reproducible build verified",
+    }), "att-key", AK.privateKey);
+    const laterFail = sign(attestation([
+      { type: "repro.build", uri: "repomesh:attestor:repro.build:fail" },
+    ], {
+      timestamp: "2026-03-01T02:00:00.000Z",
+      notes: "repro.build: fail — re-scan failed",
+    }), "att-key", AK.privateKey);
+
+    const entry = entryFor(
+      sandbox([rel, earlyPass, laterFail], { nodes: cognateNodes(), policy: shippedStylePolicy() }).run(),
+    );
+    assert.equal(entry.assuranceBreakdown["repro.build"].result, "fail", "latest fail from the same signer must win");
+    assert.equal(entry.assuranceConsensus["repro.build"].consensus, "fail");
+    assert.equal(entry.assuranceConsensus["repro.build"].sources.length, 1);
+    assert.equal(entry.assuranceConsensus["repro.build"].sources[0].result, "fail");
+    assert.equal(entry.assuranceScore, 0);
+  });
+
+  it("S7a mirror: fail then a later pass from the same trusted signer resolves to pass in build-trust", () => {
+    const rel = sign(release(), "rel-key", RK.privateKey);
+    const earlyFail = sign(attestation([
+      { type: "repro.build", uri: "repomesh:attestor:repro.build:fail" },
+    ], {
+      timestamp: "2026-03-01T01:00:00.000Z",
+      notes: "repro.build: fail — initial failure",
+    }), "att-key", AK.privateKey);
+    const laterPass = sign(attestation([
+      { type: "repro.build", uri: "repomesh:attestor:repro.build:pass" },
+    ], {
+      timestamp: "2026-03-01T02:00:00.000Z",
+      notes: "repro.build: pass — later re-run succeeded",
+    }), "att-key", AK.privateKey);
+
+    const entry = entryFor(
+      sandbox([rel, earlyFail, laterPass], { nodes: cognateNodes(), policy: shippedStylePolicy() }).run(),
+    );
+    assert.equal(entry.assuranceBreakdown["repro.build"].result, "pass", "latest pass from the same signer must win");
+    assert.equal(entry.assuranceConsensus["repro.build"].consensus, "pass");
+    assert.equal(entry.assuranceConsensus["repro.build"].sources.length, 1);
+    assert.equal(entry.assuranceConsensus["repro.build"].sources[0].result, "pass");
+    assert.equal(entry.assuranceScore, 30);
+  });
+
+  it("timestamp tie: ties go to the later ledger position in build-trust", () => {
+    const rel = sign(release(), "rel-key", RK.privateKey);
+    const tiedTs = "2026-03-01T01:00:00.000Z";
+    const firstPass = sign(attestation([
+      { type: "repro.build", uri: "repomesh:attestor:repro.build:pass" },
+    ], {
+      timestamp: tiedTs,
+      notes: "repro.build: pass — earlier ledger entry",
+    }), "att-key", AK.privateKey);
+    const secondFail = sign(attestation([
+      { type: "repro.build", uri: "repomesh:attestor:repro.build:fail" },
+    ], {
+      timestamp: tiedTs,
+      notes: "repro.build: fail — later ledger entry at same timestamp",
+    }), "att-key", AK.privateKey);
+
+    const entry1 = entryFor(
+      sandbox([rel, firstPass, secondFail], { nodes: cognateNodes(), policy: shippedStylePolicy() }).run(),
+    );
+    assert.equal(entry1.assuranceBreakdown["repro.build"].result, "fail", "tie must go to later ledger position (fail)");
+    assert.equal(entry1.assuranceConsensus["repro.build"].consensus, "fail");
+
+    const entry2 = entryFor(
+      sandbox([rel, secondFail, firstPass], { nodes: cognateNodes(), policy: shippedStylePolicy() }).run(),
+    );
+    assert.equal(entry2.assuranceBreakdown["repro.build"].result, "pass", "tie must go to later ledger position (pass)");
+    assert.equal(entry2.assuranceConsensus["repro.build"].consensus, "pass");
+  });
+
+  it("invalid-signature later event never competes or overrides an earlier valid verdict in build-trust", () => {
+    const rel = sign(release(), "rel-key", RK.privateKey);
+    const validPass = sign(attestation([
+      { type: "repro.build", uri: "repomesh:attestor:repro.build:pass" },
+    ], {
+      timestamp: "2026-03-01T01:00:00.000Z",
+      notes: "repro.build: pass — valid signature",
+    }), "att-key", AK.privateKey);
+    const forgedLaterFail = sign(attestation([
+      { type: "repro.build", uri: "repomesh:attestor:repro.build:fail" },
+    ], {
+      timestamp: "2026-03-01T02:00:00.000Z",
+      notes: "repro.build: fail — forged signature",
+    }), "att-key", RK.privateKey);
+
+    const origWarn = console.warn;
+    console.warn = () => {};
+    let entry;
+    try {
+      entry = entryFor(
+        sandbox([rel, validPass, forgedLaterFail], { nodes: cognateNodes(), policy: shippedStylePolicy() }).run(),
+      );
+    } finally {
+      console.warn = origWarn;
+    }
+    assert.equal(entry.assuranceBreakdown["repro.build"].result, "pass", "forged later fail must never win");
+    assert.equal(entry.assuranceConsensus["repro.build"].consensus, "pass");
+    assert.equal(entry.assuranceScore, 30);
+  });
+
+  it("F1-M1a single guard: drops URI verdict when att.type !== kind even though kind is in evAttTypes and signer is authorised", () => {
+    const rel = sign(release(), "rel-key", RK.privateKey);
+    // evAttTypes has both "repro.build" (via a non-verdict URI entry) and "license.audit",
+    // and ATTESTOR is authorised for both, so ONLY `att.type !== kind` rejects the second entry's URI verdict.
+    const ev = sign(attestation([
+      { type: "repro.build", uri: "https://example.com/repro-log.json" },
+      { type: "license.audit", uri: "repomesh:attestor:repro.build:pass" },
+    ], {
+      notes: "license.audit: pass — ok",
+    }), "att-key", AK.privateKey);
+
+    const origWarn = console.warn;
+    console.warn = () => {};
+    let entry;
+    try {
+      entry = entryFor(
+        sandbox([rel, ev], { nodes: cognateNodes(), policy: shippedStylePolicy() }).run(),
+      );
+    } finally {
+      console.warn = origWarn;
+    }
+    assert.equal(entry.assuranceBreakdown["repro.build"].result, "missing", "F1-M1a: att.type !== kind alone must reject mismatched URI verdict");
+    assert.equal(entry.assuranceConsensus["repro.build"], undefined);
+    assert.equal(typeof buildTrustMod.isAuthorizedUriVerdict, "function", "build-trust must export isAuthorizedUriVerdict");
+    assert.equal(
+      buildTrustMod.isAuthorizedUriVerdict({
+        att: { type: "license.audit", uri: "repomesh:attestor:repro.build:pass" },
+        kind: "repro.build",
+        evAttTypes: new Set(["repro.build", "license.audit"]),
+        verifierPolicy: shippedStylePolicy(),
+        signerNode: ATTESTOR,
+        signerKind: "attestor",
+      }).ok,
+      false,
+      "F1-M1a: isAuthorizedUriVerdict must reject when att.type !== kind alone",
+    );
+  });
+
+  it("F1-M1b single guard: drops URI verdict when !evAttTypes.has(kind) even when att.type === kind and signer is authorised", () => {
+    assert.equal(typeof buildTrustMod.isAuthorizedUriVerdict, "function", "build-trust must export isAuthorizedUriVerdict");
+    const res = buildTrustMod.isAuthorizedUriVerdict({
+      att: { type: "repro.build", uri: "repomesh:attestor:repro.build:pass" },
+      kind: "repro.build",
+      evAttTypes: new Set(["license.audit"]),
+      verifierPolicy: shippedStylePolicy(),
+      signerNode: ATTESTOR,
+      signerKind: "attestor",
+    });
+    assert.equal(res.ok, false, "F1-M1b: !evAttTypes.has(kind) alone must reject URI verdict");
+  });
+
+  it("F1-M1c single guard: drops URI verdict when !auth.ok even when att.type === kind and evAttTypes.has(kind)", () => {
+    assert.equal(typeof buildTrustMod.isAuthorizedUriVerdict, "function", "build-trust must export isAuthorizedUriVerdict");
+    const res = buildTrustMod.isAuthorizedUriVerdict({
+      att: { type: "repro.build", uri: "repomesh:attestor:repro.build:pass" },
+      kind: "repro.build",
+      evAttTypes: new Set(["repro.build"]),
+      verifierPolicy: shippedStylePolicy(),
+      signerNode: COGNATE,
+      signerKind: "governance",
+    });
+    assert.equal(res.ok, false, "F1-M1c: !auth.ok alone must reject URI verdict from unauthorised governance signer");
+  });
+
+  it("event-54 shape: a later ledger index with an earlier timestamp (later fail beats earlier pass) in build-trust", () => {
+    const rel = sign(release(), "rel-key", RK.privateKey);
+    const earlierIndexLaterTsPass = sign(attestation([
+      { type: "repro.build", uri: "repomesh:attestor:repro.build:pass" },
+    ], {
+      timestamp: "2026-06-21T01:13:55.000Z",
+      notes: "repro.build: pass — earlier ledger entry with later timestamp",
+    }), "att-key", AK.privateKey);
+    const laterIndexEarlierTsFail = sign(attestation([
+      { type: "repro.build", uri: "repomesh:attestor:repro.build:fail" },
+    ], {
+      timestamp: "2026-04-12T03:18:12.425Z",
+      notes: "repro.build: fail — later ledger entry with backfilled earlier timestamp",
+    }), "att-key", AK.privateKey);
+
+    const entry = entryFor(
+      sandbox([rel, earlierIndexLaterTsPass, laterIndexEarlierTsFail], { nodes: cognateNodes(), policy: shippedStylePolicy() }).run(),
+    );
+    assert.equal(entry.assuranceBreakdown["repro.build"].result, "fail", "later ledger index fail must beat earlier pass despite earlier timestamp");
+    assert.equal(entry.assuranceConsensus["repro.build"].consensus, "fail");
+    assert.equal(entry.assuranceConsensus["repro.build"].sources.length, 1);
+    assert.equal(entry.assuranceConsensus["repro.build"].sources[0].result, "fail");
+    assert.equal(entry.assuranceScore, 0);
+  });
+
+  it("event-54 mirror: an earlier ledger index with a later timestamp loses to a later pass in build-trust", () => {
+    const rel = sign(release(), "rel-key", RK.privateKey);
+    const earlierIndexLaterTsFail = sign(attestation([
+      { type: "repro.build", uri: "repomesh:attestor:repro.build:fail" },
+    ], {
+      timestamp: "2026-06-21T01:13:55.000Z",
+      notes: "repro.build: fail — earlier ledger entry with later timestamp",
+    }), "att-key", AK.privateKey);
+    const laterIndexEarlierTsPass = sign(attestation([
+      { type: "repro.build", uri: "repomesh:attestor:repro.build:pass" },
+    ], {
+      timestamp: "2026-04-12T03:18:12.425Z",
+      notes: "repro.build: pass — later ledger entry with earlier timestamp",
+    }), "att-key", AK.privateKey);
+
+    const entry = entryFor(
+      sandbox([rel, earlierIndexLaterTsFail, laterIndexEarlierTsPass], { nodes: cognateNodes(), policy: shippedStylePolicy() }).run(),
+    );
+    assert.equal(entry.assuranceBreakdown["repro.build"].result, "pass", "earlier ledger index with later timestamp must lose to later ledger index pass");
+    assert.equal(entry.assuranceConsensus["repro.build"].consensus, "pass");
+    assert.equal(entry.assuranceConsensus["repro.build"].sources.length, 1);
+    assert.equal(entry.assuranceConsensus["repro.build"].sources[0].result, "pass");
+    assert.equal(entry.assuranceScore, 30);
   });
 });

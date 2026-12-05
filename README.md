@@ -15,7 +15,7 @@
   <a href="https://mcp-tool-shop-org.github.io/repomesh/"><img src="https://img.shields.io/badge/Landing_Page-live-blue" alt="Landing Page"></a>
 </p>
 
-Syntropic repo network — append-only ledger, node manifests, and scoring for distributed repo coordination.
+Release ledger and XRPL-anchored trust clock for a repo network: signed events, node manifests, and verification. Separate from Attestia's event store.
 
 ## Place in the system
 
@@ -27,6 +27,19 @@ Attestia, Cognate, and RepoMesh are three products.
 
 **Cognate** is the AI governance domain on Attestia's event store and Merkle proofs. It calls RepoMesh when it needs a release checked. It does not keep a second event store, and it does not use Attestia's Merkle tree for this network.
 
+## What's new in 2.4 and 2.5
+
+**Version 2.5.1.**
+
+- **2.5.1: verification hardening.** When a verifier signs more than one verdict for the same check, every consumer now picks the latest by ledger position, not by the signer's own timestamp. A missing or malformed `verifier.policy.json` now fails closed, and any check type the policy does not know is treated as closed in every mode.
+
+- **2.5.0: anchor posting fails closed.** `post-anchor.mjs` refuses to post, and opens no connection, unless the config says `testnet` and the WebSocket URL is a known testnet endpoint. An environment variable alone can't switch posting to mainnet. See [XRPL Anchoring (Testnet Guard)](#xrpl-anchoring-testnet-guard).
+- **2.5.0: a required test gate.** Every pull request runs all 9 `node --test` suites with a line-coverage floor and a production `npm audit` at `high`. `validate-ledger` and `test` are required checks on `main`, and `registry-ci.yml` now runs only after `ledger-ci` succeeds on `main`.
+- **2.4.0: run attestations from Cognate.** The ledger accepts three new attestation types, `run.preregistered`, `run.outcome` and `cognate.root.anchored`, each with a `sha256` digest and a `urn:cognate:...` URI. Only a `governance` node on both `trustedAttestors` and `trustedRunAttestors` (today, `mcp-tool-shop-org/cognate`) may sign them, and it may sign nothing else. Every `run.outcome` must reference a `run.preregistered` event already on the ledger.
+- **2.4.0: the signing contract is checked.** An Ed25519 signature must be over the 32 raw bytes of `canonicalHash`. The validator names and refuses a signature made over the canonical JSON text or over the 64-character hex string.
+
+See [CHANGELOG.md](CHANGELOG.md) for the full list.
+
 ## What is this?
 
 RepoMesh turns a collection of repos into a cooperative network. Each repo is a **node** with:
@@ -36,7 +49,7 @@ RepoMesh turns a collection of repos into a cooperative network. Each repo is a 
 - A **registry** indexing all nodes and capabilities
 - A **profile** defining what "done" means for trust
 
-Today one GitHub organization, mcp-tool-shop-org, operates the log, the attestors, the policy check, and the XRPL anchor. Six registered nodes do not make six operators. An independent witness would be a party this organization does not operate.
+Today one GitHub organization, mcp-tool-shop-org, operates the log, the attestors, the policy check, and the XRPL anchor. Seven registered nodes do not make seven operators. An independent witness would be a party this organization does not operate.
 
 The network enforces three invariants:
 
@@ -165,7 +178,7 @@ Add `node.json` to your repo root:
     "changelog": true
   },
   "maintainers": [
-    { "name": "your-name", "keyId": "ci-yourrepo-2026", "publicKey": "-----BEGIN PUBLIC KEY-----\n...\n-----END PUBLIC KEY-----" }
+    { "name": "your-name", "contact": "https://github.com/your-org", "keyId": "ci-yourrepo-2026", "publicKey": "-----BEGIN PUBLIC KEY-----\n...\n-----END PUBLIC KEY-----" }
   ]
 }
 ```
@@ -226,6 +239,9 @@ implying coverage that does not exist (front-door honesty for a trust product).
 | `KeyRotation` | A maintainer key is rotated to a successor (prospective — past signatures stay valid) |
 | `KeyRevocation` | A maintainer key is revoked (compromise = retroactive invalidity, RFC 5280) |
 
+`AttestationPublished` also carries Cognate's run attestations (`run.preregistered`, `run.outcome`,
+`cognate.root.anchored`, since 2.4.0), signed only by its `governance` node.
+
 **Reserved / planned (not yet emitted):**
 
 | Type | Intended meaning |
@@ -234,7 +250,7 @@ implying coverage that does not exist (front-door honesty for a trust product).
 | `HealthCheckFailed` | A node fails its own health checks |
 | `DependencyVulnFound` | A vulnerability is found in dependencies |
 | `InterfaceUpdated` | An interface schema changes |
-| `PolicyViolation` | A network policy is violated |
+| `PolicyViolation` | A network policy is violated. `policy/scripts/check-policy.mjs` can build and sign one; none is on the ledger yet |
 
 ## Key Rotation & Revocation
 
@@ -276,7 +292,7 @@ npx @mcptoolshop/repomesh key revoke --repo your-org/your-repo \
 | `oracle` | Provides external data |
 | `compute` | Does work (transforms, builds) |
 | `settlement` | Finalizes state |
-| `governance` | Makes decisions |
+| `governance` | Makes decisions; since 2.4.0, signs Cognate's run attestations and nothing else |
 | `identity` | Issues/verifies credentials |
 
 ## Extending the network — the verifier-plugin contract
@@ -301,7 +317,7 @@ npx @mcptoolshop/repomesh verify-release --repo mcp-tool-shop-org/shipcheck --ve
 
 This checks:
 1. The `ReleasePublished` event exists and is signed (Ed25519) by a key registered to **that repo's own** `node.json` — a key registered to a different repo cannot validate it.
-2. The repo's trust profile is satisfied: every profile-required attestation (SBOM, provenance, license, security) is present, signed by a trusted attestor, and its latest result is `pass`, with at least one **independent** attestor. A release with only a self-signature and no independent attestations reports `UNVERIFIED`, never `PASS`.
+2. The repo's trust profile is satisfied: every profile-required attestation (SBOM, provenance, license, security) is present, signed by a trusted attestor, and its latest result by ledger position is `pass` (per `(check, signer)`, the event at the greater ledger index wins; the signer's timestamp is data only), with at least one **independent** attestor. A release with only a self-signature and no independent attestations reports `UNVERIFIED`, never `PASS`.
 3. With `--anchored`: the partition's Merkle root is recomputed and matched to the manifest, and — when the network is reachable — the on-chain XRPL transaction is fetched and asserted (`validated` + `tesSUCCESS`, the signing account is in the trusted-anchor allowlist, and the on-chain memo binds to the local root/manifest-hash/count). Offline, it reports `XRPL NOT verified` rather than a fake transaction; strict `--anchored` then fails (use `--anchored-or-local` to accept a locally-verified manifest without the on-chain proof).
 
 For CI gates, choose an output format with `--format <text|json|sarif|markdown>` (`--json` is an alias
@@ -335,7 +351,14 @@ docker run --rm -e XRPL_SEED --entrypoint node ghcr.io/mcp-tool-shop-org/repomes
   anchor/xrpl/scripts/post-anchor.mjs
 ```
 
-The daily workflow builds this image from the checkout and posts with it. The network in `anchor/xrpl/config.json` is still testnet. A mainnet post waits on a funded account whose classic address is added to the shipped allowlist in a CLI release first. That allowlist is a ceiling: a fetched config can drop an account and cannot add one.
+The daily workflow builds this image from the checkout and posts with it.
+
+### XRPL Anchoring (Testnet Guard)
+
+Anchoring in `anchor/xrpl/config.json` is **testnet only** (`"network": "testnet"`). `anchor/xrpl/scripts/post-anchor.mjs` enforces a fail-closed endpoint guard (`assertPostingEndpoint`) before validating `XRPL_SEED` or constructing an `xrpl.Client`:
+
+- **Default testnet check:** posting is refused (non-zero exit, no socket opened) unless `config.network === "testnet"` **and** the resolved WebSocket URL (`process.env.XRPL_WS_URL || config.rippledUrl`) is in `KNOWN_TESTNET_WS_URLS` (`wss://s.altnet.rippletest.net:51233`, `wss://clio.altnet.rippletest.net:51233`, `wss://testnet.xrpl-labs.com`). Setting `XRPL_WS_URL` to a mainnet or unknown URL is refused immediately with a message naming both the resolved network and the resolved URL.
+- **Mainnet opt-in (disabled):** an environment variable alone can never switch posting to mainnet. Opting into mainnet requires a reviewed commit in `anchor/xrpl/config.json` setting `"network": "mainnet"`, `"allowMainnetPosting": true`, and `"mainnetAllowedEndpoints": ["wss://..."]` containing the target `wss://` endpoint, after adding the funded mainnet classic address to the shipped allowlist ceiling (`packages/repomesh-cli/src/trusted-anchor-accounts.mjs`). That allowlist is a ceiling: a fetched config can drop an account and cannot add one.
 
 `--fail-on <fail\|unverified>` sets strictness. Default `unverified` fails on both FAIL and
 UNVERIFIED; `--fail-on=fail` lets UNVERIFIED pass (exit 0, with a warning) for warn-mode adoption.
@@ -431,7 +454,7 @@ Checks: semver monotonicity, artifact hash uniqueness, required capabilities.
 
 ## Security & Threat Model
 
-RepoMesh touches **ledger events** (signed JSON), **node manifests** (public keys + capabilities), **registry indexes** (auto-generated trust scores), and **XRPL testnet** (anchor transactions). It does **not** touch member repo source code, private keys, user credentials, or browsing data. Private signing keys never leave the CI runner. Network access is limited to the GitHub API (PR creation), XRPL testnet (anchoring), and OSV.dev (vulnerability lookups). **No telemetry** is collected or sent — zero analytics, zero crash reports, zero phone-home. See [SECURITY.md](SECURITY.md) for the full scope, required permissions, and vulnerability reporting process, and the [threat model](docs/threat-model.md) for the key-lifecycle trust boundary (why `node.json` authenticity depends on its source, and why revocation-sensitive verification should use `--anchored`).
+RepoMesh touches **ledger events** (signed JSON), **node manifests** (public keys + capabilities), **registry indexes** (auto-generated trust scores), and **XRPL testnet** (anchor transactions; posting refuses any endpoint that isn't a known testnet one). It does **not** touch member repo source code, private keys, user credentials, or browsing data. Private signing keys never leave the CI runner. Network access is limited to the GitHub API (PR creation), XRPL testnet (anchoring), and OSV.dev (vulnerability lookups). **No telemetry** is collected or sent — zero analytics, zero crash reports, zero phone-home. See [SECURITY.md](SECURITY.md) for the full scope, required permissions, and vulnerability reporting process, and the [threat model](docs/threat-model.md) for the key-lifecycle trust boundary (why `node.json` authenticity depends on its source, and why revocation-sensitive verification should use `--anchored`).
 
 Hardening:
 
@@ -455,6 +478,10 @@ node --test $(git ls-files '*.test.mjs')
 
 The test count grows as suites are added — run the command above for the current total
 rather than relying on a number that drifts out of date.
+
+CI runs the same 9 suites on every pull request (`ledger-ci.yml`, the required `test` check), with
+`--experimental-test-coverage` and a line-coverage floor (`--test-coverage-lines=57`), then
+`npm audit --audit-level=high --omit=dev` for the root, `anchor/xrpl` and `ledger`.
 
 ## License
 

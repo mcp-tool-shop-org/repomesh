@@ -6,7 +6,7 @@
 
 RepoMesh is trust infrastructure for repo networks. Repos publish signed release facts. Verifiers publish signed attestations about those releases. Anchors post cryptographic checkpoints to a public ledger. A registry computes trust scores from all of it. No runtime dependency, no blockchain token, no ceremony — just verifiable facts about software.
 
-Today one GitHub organization, mcp-tool-shop-org, operates the log, the attestors, the policy check, and the XRPL anchor. Six registered nodes do not make six operators. An independent witness would be a party this organization does not operate.
+Today one GitHub organization, mcp-tool-shop-org, operates the log, the attestors, the policy check, and the XRPL anchor. Seven registered nodes do not make seven operators. An independent witness would be a party this organization does not operate.
 
 ### 0.2 Who this is for
 
@@ -90,7 +90,7 @@ A GitHub repo that participates in the network. Every node has a `node.json` man
   "kind": "compute",
   "provides": ["your-capability.v1"],
   "maintainers": [
-    { "name": "your-org", "keyId": "ci-repo-2026", "publicKey": "-----BEGIN PUBLIC KEY-----\n..." }
+    { "name": "your-org", "contact": "https://github.com/your-org", "keyId": "ci-repo-2026", "publicKey": "-----BEGIN PUBLIC KEY-----\n..." }
   ]
 }
 ```
@@ -200,7 +200,10 @@ Go to your repo's Settings > Secrets and variables > Actions. Add:
 
 **`REPOMESH_SIGNING_KEY`** — paste the full contents of `private.pem`. This is how your broadcast workflow signs release events.
 
-**`REPOMESH_LEDGER_TOKEN`** — a GitHub fine-grained PAT with `contents:write` + `pull-requests:write` scoped to the ledger repo (`mcp-tool-shop-org/repomesh`). This is how your workflow opens PRs against the ledger.
+**`REPOMESH_LEDGER_TOKEN`** — a GitHub fine-grained PAT used to open PRs against the ledger:
+  - Create it on a dedicated account that has only **Write** access (not Maintain, not Admin) on `mcp-tool-shop-org/repomesh`; never use an owner or admin account's token. The ledger token's account must not be an owner, admin, or maintainer, because the admin bypass in the merge rules would otherwise apply to it.
+  - Limit repository access to only `mcp-tool-shop-org/repomesh` with permissions **Contents: Read and write** and **Pull requests: Read and write** (nothing else).
+  - Set an expiration and rotate it before expiry.
 
 That's it. Two secrets.
 
@@ -436,7 +439,7 @@ The ledger enforces uniqueness. For `AttestationPublished` events, the key is `(
 - A *different* verifier can also publish `license.audit` for `repo@1.0.0`
 - But the *same* verifier can't publish it twice
 
-When multiple verifiers attest the same check, the registry resolves consensus using the verifier policy (fail-wins, majority, or quorum-pass).
+When the same verifier publishes a later event for the same check, the event with the greater ledger index wins (the signer's timestamp is data only). When multiple verifiers attest the same check, the registry resolves consensus using the verifier policy (fail-wins, majority, or quorum-pass).
 
 ### 5.4 Failure modes
 
@@ -868,7 +871,7 @@ The image is pushed on the same release that publishes the npm package, tagged w
 
 `anchor/xrpl/config.json` is still testnet. `seedAlgorithm` is `ed25519`, which is what xrpl.js 4 derived for the current seed. xrpl.js 5 would otherwise treat a classic `s…` seed as secp256k1 and sign as a different account. `postingAccount` must equal the address that seed derives, and that address must be in the shipped allowlist (`packages/repomesh-cli/src/trusted-anchor-accounts.mjs`). A fetched config cannot add an account.
 
-Moving the post to mainnet is an operator step after that address is in a published CLI: fund the account above the base reserve `server_info` reports, replace the `XRPL_SEED` Actions secret, then set `network` and `rippledUrl` in config. One organization still operates the log, the attestors, the policy check, and the anchor.
+Moving the post to mainnet is an operator step after that address is in a published CLI: fund the account above the base reserve `server_info` reports, replace the `XRPL_SEED` Actions secret, then set `"network": "mainnet"`, `"rippledUrl"`, `"allowMainnetPosting": true`, and `"mainnetAllowedEndpoints"` containing that `wss://` URL in `anchor/xrpl/config.json`. One organization still operates the log, the attestors, the policy check, and the anchor.
 
 ### 8.5 Performance and scaling
 
@@ -893,7 +896,7 @@ Moving the post to mainnet is an operator step after that address is in a publis
 
 **Unsigned or forged events.** Ledger CI verifies every event's signature against the registered public key before accepting it. No valid signature, no merge.
 
-**Silent drift in evidence.** Attestations are signed and timestamped. If a verifier's opinion changes, it has to publish a new event — the old one stays in the ledger.
+**Silent drift in evidence.** Attestations are signed and ordered by ledger position (the signer's timestamp is data only). If a verifier's opinion changes, it publishes a new event — the old one stays in the ledger, and the event at the greater ledger index wins per `(check, signer)`.
 
 **History rewriting.** XRPL anchors create public, immutable checkpoints. Even if someone force-pushed the ledger repo, the Merkle root on XRPL wouldn't match the rewritten history.
 
