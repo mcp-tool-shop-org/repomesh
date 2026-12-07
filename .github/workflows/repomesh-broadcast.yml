@@ -31,6 +31,8 @@ on:
         description: "Release tag to broadcast (e.g. v2.0.0)"
         required: true
 
+permissions: {}
+
 # ---- EDIT THESE ----
 env:
   REPOMESH_KEY_ID: "ci-repomesh-2026"  # Must match keyId in repomesh's registered node.json maintainer
@@ -41,6 +43,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -59,6 +63,13 @@ jobs:
           npm pack -w @mcptoolshop/repomesh --pack-destination /tmp/repomesh >/dev/null
           sha256sum /tmp/repomesh/*.tgz > /tmp/repomesh/artifact-hashes.txt
           cat /tmp/repomesh/artifact-hashes.txt
+
+      # Generate Sigstore SLSA build provenance attestation for the packed npm tarball
+      - name: Attest release artifact provenance (Sigstore)
+        id: attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: /tmp/repomesh/*.tgz
 
       # Generate SBOM (npm built-in, CycloneDX format)
       - name: Generate SBOM
@@ -105,11 +116,12 @@ jobs:
           sha256sum /tmp/repomesh/provenance.json | awk '{print $1}' > /tmp/repomesh/provenance-hash.txt
           echo "Provenance generated"
 
-      # Upload SBOM + provenance as release assets
+      # Upload SBOM + provenance + Sigstore bundle as release assets
       - name: Upload attestation assets
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version || github.ref_name }}
+          BUNDLE_PATH: ${{ steps.attest.outputs.bundle-path }}
         run: |
           if [[ ! "${VERSION:-}" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?(\+[a-zA-Z0-9.]+)?$ ]]; then
             echo "Invalid semver version: ${VERSION:-}" >&2
@@ -117,6 +129,10 @@ jobs:
           fi
           gh release upload --clobber -- "$VERSION" /tmp/repomesh/sbom.json 2>/dev/null || echo "SBOM upload skipped"
           gh release upload --clobber -- "$VERSION" /tmp/repomesh/provenance.json 2>/dev/null || echo "Provenance upload skipped"
+          if [ -n "${BUNDLE_PATH:-}" ] && [ -s "$BUNDLE_PATH" ]; then
+            cp "$BUNDLE_PATH" /tmp/repomesh/attestation.sigstore.json
+            gh release upload --clobber -- "$VERSION" /tmp/repomesh/attestation.sigstore.json 2>/dev/null || echo "Sigstore bundle upload skipped"
+          fi
 
       # Generate + sign the event (with SBOM + provenance attestations)
       - name: Create signed event

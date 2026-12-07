@@ -13,7 +13,7 @@
           "path": ".github/CODEOWNERS"
         },
         {
-          "hash": "2e96d6d54de422fb2f7305f0ca8441093b216b6a4cd7443ed27103feeb48f4c7",
+          "hash": "7e3481518f8014670665711d065cde8f40f14db19b14fb5937277a8fc3a48354",
           "path": ".github/actions/verify/action.yml"
         },
         {
@@ -21,35 +21,39 @@
           "path": ".github/dependabot.yml"
         },
         {
-          "hash": "773b83535dd88ec5c7f44bf29139acb7180eb7308452d72a641cdb7d3471ca22",
+          "hash": "be768415ad05b0514f6786dd675024197e732843422972ab6669a7bc4ba07cac",
           "path": ".github/workflows/anchor-xrpl.yml"
         },
         {
-          "hash": "059b1dafa6db026f8bf22e128b1756ae9e74ea3a6e35a8bc23a130af6f130579",
+          "hash": "d4230ce0681b6ac0ea1ac22820ed237cba98ef136c4a0473005092e42af6a44d",
           "path": ".github/workflows/attestor-ci.yml"
         },
         {
-          "hash": "ae9897543b3044ed517563b92dfca97ccc3de24328ee218257fdc1a486ca9d99",
+          "hash": "060a983f56e33e991c6f44d0e9e5e0df8ea8e7702f6ef69a3aea86351639ba51",
           "path": ".github/workflows/ledger-ci.yml"
         },
         {
-          "hash": "125d1a197af2fe15b8451d558cfec06ab4105bb388b85a2c8d231fe7fbff3597",
+          "hash": "ab87bf289ff7df7c4be54f4b1853f59a90ed2bbd2ccd8b065e700412bc5bfcf6",
           "path": ".github/workflows/pages-ci.yml"
         },
         {
-          "hash": "1e578d47e95b3be63b45d28bf08c22a275e9cc54fb6ff675693200c316c364af",
+          "hash": "a816da981c26eb23db1b1761c946a167ac5b0099560e317591b1792219491e62",
           "path": ".github/workflows/registry-ci.yml"
         },
         {
-          "hash": "15ec614c951152477fbcab02723565a01d73fe0c7dc21316456784bc18b861cb",
+          "hash": "cae071442cb064dd1b7d1a9f574acfaed63261805ffa025e9133fcb9c86302d4",
           "path": ".github/workflows/release.yml"
         },
         {
-          "hash": "7220b18237f42382616f48924e9970e1c034c6ff05eab08b84e347449da28207",
+          "hash": "04523c0d8ccd5de2b369218006155d1b31e3419e9833a1b99a232e585a4a03e4",
           "path": ".github/workflows/repomesh-broadcast.yml"
         },
         {
-          "hash": "c16f3f2abb5414e0ca0459ba8ab1f378e5cab207a366d1e4ac8256fce28a90af",
+          "hash": "1d8c2896da0fad8cd1fbf1ba8dc9d1f94ab60686baea9495a90e42d297c0acc1",
+          "path": ".github/workflows/scorecard.yml"
+        },
+        {
+          "hash": "590088414e6e51b541dcda511cb893fa16c9b0735f75704b6c4d3c192e35be7a",
           "path": ".github/workflows/xrpl-watch.yml"
         }
       ],
@@ -2813,7 +2817,7 @@
       "externals": 0,
       "files": [
         {
-          "hash": "2400c8a4e482ef3d166c70f11fd365aca2e54cfae5f34c8f1c68369316077abc",
+          "hash": "9c87ceae52cbdd7f918c4bd623a0c5dfc0243d6da773d81e62b7a1085b7f8366",
           "path": "packages/repomesh-cli/CHANGELOG.md"
         },
         {
@@ -2825,7 +2829,7 @@
           "path": "packages/repomesh-cli/README.md"
         },
         {
-          "hash": "c99219ea25a1d26c5d4e69ce403d7b5702b71fb8746461dd10b6ea361236fdc4",
+          "hash": "a4ba6e0eb3e3902795118920fb3e8a1a37a0166f5f455073076172bccd39caae",
           "path": "packages/repomesh-cli/package.json"
         },
         {
@@ -3764,7 +3768,7 @@
           "path": "packages/repomesh-cli/src/verify/verify-release.mjs"
         },
         {
-          "hash": "4bd70e5b23ea6571ba9756dd86c70710bc9dc4ede344562a374e08b80f864492",
+          "hash": "f480bef80d49529bef2cd578d4d81f529fba1a344de4de73dd62d18d66d46234",
           "path": "packages/repomesh-cli/templates/repomesh-broadcast.yml"
         },
         {
@@ -4149,11 +4153,11 @@
           "path": ".gitignore"
         },
         {
-          "hash": "9c4eada237888ab0c4f19084ea9227b031d0ce311021492bb2c1d920442cd682",
+          "hash": "6eeb1a812974c495d74879e9e01edb27b65c3390686b7b1701e378c802810e8e",
           "path": "CHANGELOG.md"
         },
         {
-          "hash": "eda9d6f01abeadfd3715e1cdea4718bb40c83625bfce2c9b42b7341ed60a1129",
+          "hash": "b3b94799c690194a9bb712e3c4077217b849b57420cb31a11b5dbebe10dcf39b",
           "path": "Dockerfile"
         },
         {
@@ -4209,7 +4213,7 @@
           "path": "node.json"
         },
         {
-          "hash": "a42e35c213f34fa87500485588c95a776b59504d43fb275659c8ffbfc848dd2d",
+          "hash": "4a11939aaeb009af16b754958f67d8516b2e06d98c15efabdeb94c34c1ef88c6",
           "path": "package-lock.json"
         },
         {
@@ -4393,11 +4397,11 @@
           "path": "site/astro.config.mjs"
         },
         {
-          "hash": "351fd313832b61840865eb2ba8e76becd64a1dbf46e580d0891cc3bebdc35f0c",
+          "hash": "4c92c931b09b91e8a8b537330fb2a90efd761c156db233bbb0c323f6ec5f9957",
           "path": "site/package-lock.json"
         },
         {
-          "hash": "5fa3bec097035f3323b2a1b3e1cbc9a62d0d1e5b02299dd68ca81407fbca201d",
+          "hash": "5b83eafac0d45b757d70399df880a093e23e14ebff62d7599bdbc81b74f42a72",
           "path": "site/package.json"
         },
         {
@@ -4638,7 +4642,7 @@
       "externals": 0,
       "files": [
         {
-          "hash": "490e0c9e52eebc5147ec988bb4bd060c553f35f72113df9e5ece21a3f0f2af5b",
+          "hash": "da13bc0abe4cd7ab4d3490403d6eda8765ccdda973cbd556f66fb45c8ce1d54c",
           "path": "templates/repomesh-broadcast.yml"
         },
         {
@@ -8185,9 +8189,8 @@
       ],
       "name": "anchor-xrpl",
       "permissions": [
-        "contents:write",
-        "issues:write",
-        "pull-requests:write"
+        "contents:read",
+        "issues:write"
       ],
       "pushes": false,
       "pushesForReview": true,
@@ -8958,7 +8961,7 @@
       ],
       "triggers": [
         {
-          "cron": "0 0 * * *",
+          "cron": "0 0 * * 1",
           "event": "schedule"
         },
         {
@@ -9129,9 +9132,8 @@
       ],
       "name": "attestor-ci",
       "permissions": [
-        "contents:write",
-        "issues:write",
-        "pull-requests:write"
+        "contents:read",
+        "issues:write"
       ],
       "programs": [
         "git"
@@ -9686,7 +9688,7 @@
       ],
       "triggers": [
         {
-          "cron": "0 */6 * * *",
+          "cron": "0 6 * * 1",
           "event": "schedule"
         },
         {
@@ -10521,7 +10523,7 @@
       "commands": [
         {
           "dir": "",
-          "job": "build-and-deploy",
+          "job": "build",
           "programs": [
             "node"
           ],
@@ -10529,7 +10531,7 @@
         },
         {
           "dir": "",
-          "job": "build-and-deploy",
+          "job": "build",
           "programs": [
             "node"
           ],
@@ -10537,7 +10539,7 @@
         },
         {
           "dir": "",
-          "job": "build-and-deploy",
+          "job": "build",
           "programs": [
             "node"
           ],
@@ -10545,7 +10547,7 @@
         },
         {
           "dir": "",
-          "job": "build-and-deploy",
+          "job": "build",
           "programs": [
             "node"
           ],
@@ -10553,7 +10555,7 @@
         },
         {
           "dir": "",
-          "job": "build-and-deploy",
+          "job": "build",
           "programs": [
             "node"
           ],
@@ -10561,7 +10563,7 @@
         },
         {
           "dir": "",
-          "job": "build-and-deploy",
+          "job": "build",
           "programs": [
             "cp",
             "mkdir",
@@ -10571,7 +10573,7 @@
         },
         {
           "dir": "",
-          "job": "build-and-deploy",
+          "job": "build",
           "programs": [
             "node"
           ],
@@ -10579,7 +10581,7 @@
         },
         {
           "dir": "site",
-          "job": "build-and-deploy",
+          "job": "build",
           "programs": [
             "npm"
           ],
@@ -10587,7 +10589,7 @@
         },
         {
           "dir": "site",
-          "job": "build-and-deploy",
+          "job": "build",
           "programs": [
             "npm"
           ],
@@ -10596,13 +10598,30 @@
       ],
       "elsewhere": [],
       "file": ".github/workflows/pages-ci.yml",
+      "gated": [
+        {
+          "jobs": [
+            "build",
+            "deploy"
+          ],
+          "pushes": false,
+          "sends": [
+            "deploysPages"
+          ],
+          "stages": [],
+          "when": {
+            "branches": [
+              "main"
+            ],
+            "byHand": true,
+            "event": "push"
+          }
+        }
+      ],
       "jobs": [
         {
           "basis": "declared",
-          "environment": {
-            "name": "github-pages"
-          },
-          "name": "build-and-deploy",
+          "name": "build",
           "runsOn": [
             {
               "labels": [
@@ -10626,6 +10645,25 @@
               "step": "1",
               "uses": "actions/setup-node",
               "version": "22"
+            }
+          ]
+        },
+        {
+          "basis": "declared",
+          "environment": {
+            "name": "github-pages"
+          },
+          "name": "deploy",
+          "runsOn": [
+            {
+              "labels": [
+                "ubuntu-latest"
+              ],
+              "platform": {
+                "cpu": "x64",
+                "libc": "glibc",
+                "os": "linux"
+              }
             }
           ]
         }
@@ -10918,42 +10956,42 @@
       ],
       "runs": [
         {
-          "job": "build-and-deploy",
+          "job": "build",
           "path": "pages/build-metrics.mjs",
           "runKind": "executes"
         },
         {
-          "job": "build-and-deploy",
+          "job": "build",
           "path": "pages/build-pages.mjs",
           "runKind": "executes"
         },
         {
-          "job": "build-and-deploy",
+          "job": "build",
           "path": "pages/build-stats.mjs",
           "runKind": "executes"
         },
         {
-          "job": "build-and-deploy",
+          "job": "build",
           "path": "pages/build-timeline.mjs",
           "runKind": "executes"
         },
         {
-          "job": "build-and-deploy",
+          "job": "build",
           "path": "registry/scripts/build-anchors.mjs",
           "runKind": "executes"
         },
         {
-          "job": "build-and-deploy",
+          "job": "build",
           "path": "registry/scripts/build-badges.mjs",
           "runKind": "executes"
         },
         {
-          "job": "build-and-deploy",
+          "job": "build",
           "path": "registry/scripts/build-snippets.mjs",
           "runKind": "executes"
         },
         {
-          "job": "build-and-deploy",
+          "job": "build",
           "matched": true,
           "path": "site/astro.config.mjs",
           "runKind": "executes",
@@ -10961,7 +10999,7 @@
         },
         {
           "directory": true,
-          "job": "build-and-deploy",
+          "job": "build",
           "matched": true,
           "path": "site/src/",
           "runKind": "executes",
@@ -10971,7 +11009,7 @@
       "runsCount": 9,
       "secrets": [],
       "sends": {
-        "deploysPages": true,
+        "deploysPages": false,
         "dispatchesTo": [],
         "opensIssues": false,
         "opensIssuesOnFailure": false,
@@ -10982,6 +11020,20 @@
       },
       "stages": [],
       "triggers": [
+        {
+          "branches": [
+            "main"
+          ],
+          "event": "pull_request",
+          "paths": [
+            ".github/workflows/pages-ci.yml",
+            "anchor/xrpl/manifests/**",
+            "docs/**",
+            "pages/**",
+            "registry/**",
+            "site/**"
+          ]
+        },
         {
           "branches": [
             "main"
@@ -11127,8 +11179,8 @@
       ],
       "name": "registry-ci",
       "permissions": [
-        "contents:read",
-        "contents:write"
+        "actions:read",
+        "contents:read"
       ],
       "pushes": false,
       "pushesForReview": true,
@@ -11536,12 +11588,10 @@
           "job": "publish",
           "programs": [
             "echo",
-            "mkdir",
-            "npm",
-            "popd",
-            "pushd"
+            "node",
+            "npm"
           ],
-          "step": "Install npm >= 11.5 in sandbox for OIDC trusted-publishing auth"
+          "step": "Require npm >= 11.5 for OIDC trusted-publishing auth"
         },
         {
           "job": "publish",
@@ -11664,13 +11714,13 @@
             {
               "ranges": [
                 {
-                  "from": "22",
-                  "range": ">=22.0.0 <23.0.0-0"
+                  "from": "24",
+                  "range": ">=24.0.0 <25.0.0-0"
                 }
               ],
               "step": "1",
               "uses": "actions/setup-node",
-              "version": "22"
+              "version": "24"
             }
           ]
         },
@@ -11954,6 +12004,7 @@
           "job": "broadcast",
           "programs": [
             "2",
+            "cp",
             "echo",
             "gh"
           ],
@@ -12054,7 +12105,9 @@
       ],
       "name": "repomesh-broadcast",
       "permissions": [
-        "contents:write"
+        "attestations:write",
+        "contents:write",
+        "id-token:write"
       ],
       "pushes": false,
       "reach": [
@@ -12079,6 +12132,7 @@
       ],
       "sends": {
         "assets": [
+          "file:attestation.sigstore.json",
           "file:provenance.json",
           "file:sbom.json",
           "files"
@@ -12115,10 +12169,80 @@
         "packages/repomesh-cli/dist/"
       ],
       "uses": [
+        "actions/attest-build-provenance",
         "actions/checkout",
         "actions/setup-node"
       ],
       "usesWorkflowToken": true
+    },
+    {
+      "checksCount": 0,
+      "commands": [],
+      "elsewhere": [],
+      "file": ".github/workflows/scorecard.yml",
+      "jobs": [
+        {
+          "basis": "declared",
+          "name": "analysis",
+          "runsOn": [
+            {
+              "labels": [
+                "ubuntu-latest"
+              ],
+              "platform": {
+                "cpu": "x64",
+                "libc": "glibc",
+                "os": "linux"
+              }
+            }
+          ]
+        }
+      ],
+      "landings": [],
+      "mentions": [],
+      "name": "OpenSSF Scorecard",
+      "permissions": [
+        "actions:read",
+        "contents:read",
+        "id-token:write",
+        "security-events:write"
+      ],
+      "pushes": false,
+      "reach": [],
+      "readers": [],
+      "runs": [],
+      "runsCount": 0,
+      "secrets": [],
+      "sends": {
+        "deploysPages": false,
+        "dispatchesTo": [],
+        "opensIssues": false,
+        "opensIssuesOnFailure": false,
+        "opensPullRequests": false,
+        "publishes": false,
+        "publishesTo": [],
+        "releases": false
+      },
+      "stages": [],
+      "triggers": [
+        {
+          "event": "branch_protection_rule"
+        },
+        {
+          "cron": "23 20 * * 5",
+          "event": "schedule"
+        },
+        {
+          "event": "workflow_dispatch"
+        }
+      ],
+      "uses": [
+        "actions/checkout",
+        "actions/upload-artifact",
+        "github/codeql-action/upload-sarif",
+        "ossf/scorecard-action"
+      ],
+      "usesWorkflowToken": false
     },
     {
       "checksCount": 0,
@@ -12426,8 +12550,8 @@
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "f9911b939320a1c84e049e6ceb7161cff615b73a",
-    "tracked": 312
+    "commit": "53f8c199eb351139382d5df0184355effbb596db",
+    "tracked": 313
   },
   "landings": [
     {
@@ -16058,14 +16182,14 @@
       "path": "packages/repomesh-cli/package.json",
       "role": "member",
       "roleFrom": "workspaces in package.json",
-      "version": "2.5.1"
+      "version": "2.5.2"
     },
     {
       "name": "site",
       "path": "site/package.json",
       "private": true,
       "role": "installed",
-      "roleFrom": "door pages-ci, job build-and-deploy, step Install site dependencies: npm ci in site",
+      "roleFrom": "door pages-ci, job build, step Install site dependencies: npm ci in site",
       "version": "0.0.1"
     },
     {
@@ -16114,8 +16238,8 @@
       "manifest": "packages/repomesh-cli/package.json",
       "name": "ajv",
       "purl": "pkg:npm/ajv",
-      "range": "^8.17.1",
-      "version": "8.18.0",
+      "range": "^8.20.0",
+      "version": "8.20.0",
       "versionFrom": "package-lock.json"
     },
     {
@@ -16134,8 +16258,8 @@
       "manifest": "packages/repomesh-cli/package.json",
       "name": "commander",
       "purl": "pkg:npm/commander",
-      "range": "^14.0.3",
-      "version": "14.0.3",
+      "range": "^15.1.0",
+      "version": "15.1.0",
       "versionFrom": "package-lock.json"
     },
     {
@@ -16154,8 +16278,8 @@
       "manifest": "site/package.json",
       "name": "@astrojs/starlight",
       "purl": "pkg:npm/%40astrojs/starlight",
-      "range": "^0.42.1",
-      "version": "0.42.6",
+      "range": "^0.43.1",
+      "version": "0.43.1",
       "versionFrom": "site/package-lock.json"
     },
     {
@@ -16184,8 +16308,8 @@
       "manifest": "site/package.json",
       "name": "astro",
       "purl": "pkg:npm/astro",
-      "range": "^7.4.12",
-      "version": "7.4.12",
+      "range": "^7.4.14",
+      "version": "7.4.14",
       "versionFrom": "site/package-lock.json"
     },
     {
@@ -16230,7 +16354,7 @@
       "name": "@mcptoolshop/repomesh",
       "purl": "pkg:npm/%40mcptoolshop/repomesh",
       "repository": "https://github.com/mcp-tool-shop-org/repomesh",
-      "version": "2.5.1"
+      "version": "2.5.2"
     }
   ],
   "submodules": [],

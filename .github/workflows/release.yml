@@ -42,6 +42,8 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions: {}
+
 jobs:
   publish:
     name: Publish to npm (OIDC trusted publisher)
@@ -59,25 +61,22 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # Node 24 (LTS) bundles npm 11.x (>= 11.5), which supports npm OIDC
+      # trusted-publishing auth natively without an unpinned `npm install npm@latest`.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 22
+          node-version: 24
           registry-url: https://registry.npmjs.org
 
-      - name: Install npm >= 11.5 in sandbox for OIDC trusted-publishing auth
+      - name: Require npm >= 11.5 for OIDC trusted-publishing auth
         working-directory: ${{ github.workspace }}
         run: |
-          # Node 22 bundles npm 10.x, which cannot do OIDC trusted publishing,
-          # and an in-place `npm i -g npm@latest` races its own arborist rebuild.
-          # Install npm@latest into an isolated sandbox and shadow it via PATH.
-          SANDBOX="$HOME/.npm-cli-sandbox"
-          mkdir -p "$SANDBOX"
-          pushd "$SANDBOX" >/dev/null
-          echo '{"name":"npm-cli-sandbox","version":"0.0.0","private":true}' > package.json
-          npm install --no-save --no-audit --no-fund --silent npm@latest
-          popd >/dev/null
-          echo "$SANDBOX/node_modules/.bin" >> "$GITHUB_PATH"
-          "$SANDBOX/node_modules/.bin/npm" --version
+          NPM_VERSION="$(npm --version)"
+          echo "node $(node --version), npm ${NPM_VERSION}"
+          if ! node -e 'const [maj, min] = process.argv[1].split(".").map(Number); process.exit(maj > 11 || (maj === 11 && min >= 5) ? 0 : 1)' "${NPM_VERSION}"; then
+            echo "::error::npm ${NPM_VERSION} cannot do OIDC trusted publishing (needs >= 11.5)."
+            exit 1
+          fi
 
       - name: Install dependencies (workspace root)
         working-directory: ${{ github.workspace }}

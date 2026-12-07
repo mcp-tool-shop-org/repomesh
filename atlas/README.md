@@ -1,33 +1,33 @@
 # repomesh: how it works
 
-Mapped at 2026-12-05 from commit f9911b9 by Atlas 1.28.0.
+Mapped at 2026-12-07 from commit 53f8c19 by Atlas 1.28.0.
 
 ## What this is
 
-18 parts, mostly JavaScript (183 files), CSS (3), TypeScript (2), Astro (1) and shell (1). Work enters through 11 doors; the busiest is ledger-ci, which reaches 10 parts. It publishes @mcptoolshop/repomesh to npm and a container image. It deploys a site to GitHub Pages. People run repomesh. People import @mcptoolshop/repomesh. Other repositories use the RepoMesh verify-release action.
+18 parts, mostly JavaScript (183 files), CSS (3), TypeScript (2), Astro (1) and shell (1). Work enters through 12 doors; the busiest is ledger-ci, which reaches 10 parts. It publishes @mcptoolshop/repomesh to npm and a container image. It deploys a site to GitHub Pages. People run repomesh. People import @mcptoolshop/repomesh. Other repositories use the RepoMesh verify-release action.
 
-## What changed since 2026-11-11 (3c04d96)
+## What changed since 2026-12-05 (f9911b9)
 
-- ledger-ci now also runs scripts/tests/.
-- .github/CODEOWNERS is now read by scripts/tests/event-path-guard.test.mjs.
-- .github/workflows/ledger-ci.yml is now read by scripts/tests/event-path-guard.test.mjs.
-- .github/workflows/repomesh-broadcast.yml is now also read by ledger/tests/broadcast-event-manifest.test.mjs and scripts/tests/event-path-guard.test.mjs.
-- And 15 more new writers and readers of places.
-- 5 files added and 23 changed content, across 10 parts.
+- anchor-xrpl's schedule trigger now also names `0 0 * * 1` and no longer names `0 0 * * *`.
+- attestor-ci's schedule trigger now also names `0 6 * * 1` and no longer names `0 */6 * * *`.
+- pages-ci now also starts on a pull request to main touching 6 paths.
+- And 1 more change to a door.
+- 1 file added and 18 changed content, across 5 parts.
 
 ## What comes in
 
 1. **ledger-ci.** On a pull request; on a push to main touching 18 paths; or by hand. Runs ledger/scripts/validate-ledger.mjs, packages/repomesh-cli/scripts/build.mjs, anchor/xrpl/tests/ and 104 more.
 2. **Release.** When a release is published; or by hand. Runs packages/repomesh-cli/scripts/build.mjs; packs anchor/xrpl/config.json, anchor/xrpl/package-lock.json, anchor/xrpl/package.json and 68 more into an image. On a release event, it also runs packages/repomesh-cli/tests/.
-3. **anchor-xrpl.** On a schedule (`0 0 * * *`); or by hand. Runs anchor/xrpl/scripts/compute-root.mjs, anchor/xrpl/scripts/emit-anchor-event.mjs, packages/repomesh-cli/scripts/build.mjs and 1 more; packs anchor/xrpl/config.json, anchor/xrpl/package-lock.json, anchor/xrpl/package.json and 68 more into an image.
-4. **pages-ci.** On a push to main touching 6 paths; or by hand. Runs pages/build-metrics.mjs, pages/build-pages.mjs, pages/build-stats.mjs and 7 more.
-5. **attestor-ci.** On a schedule (`0 */6 * * *`); or by hand. Runs attestor/scripts/attest-release.mjs, policy/scripts/check-policy.mjs, verifiers/license/scripts/verify-license.mjs and 2 more; checks LICENSE.
+3. **anchor-xrpl.** On a schedule (`0 0 * * 1`), Monday at 00:00 UTC; or by hand. Runs anchor/xrpl/scripts/compute-root.mjs, anchor/xrpl/scripts/emit-anchor-event.mjs, packages/repomesh-cli/scripts/build.mjs and 1 more; packs anchor/xrpl/config.json, anchor/xrpl/package-lock.json, anchor/xrpl/package.json and 68 more into an image.
+4. **pages-ci.** On a pull request to main touching 6 paths; on a push to main touching 6 paths; or by hand. Runs pages/build-metrics.mjs, pages/build-pages.mjs, pages/build-stats.mjs and 7 more.
+5. **attestor-ci.** On a schedule (`0 6 * * 1`), Monday at 06:00 UTC; or by hand. Runs attestor/scripts/attest-release.mjs, policy/scripts/check-policy.mjs, verifiers/license/scripts/verify-license.mjs and 2 more; checks LICENSE.
 6. **registry-ci.** When the workflow ledger-ci completes; or by hand. Runs registry/scripts/build-anchors.mjs, registry/scripts/build-badges.mjs, registry/scripts/build-dependencies.mjs and 4 more.
 7. **xrpl-watch.** On a schedule (`0 12 * * 1`), Monday at 12:00 UTC; or by hand. Runs anchor/xrpl/scripts/watch.mjs.
 8. **repomesh-broadcast.** When a release is published; or by hand. Runs packages/repomesh-cli/scripts/build.mjs.
-9. **@mcptoolshop/repomesh** (the package people import). Loads packages/repomesh-cli/dist/index.mjs, built from a source this map cannot place.
-10. **RepoMesh verify-release** (an action other repositories use). Runs no file this map can see.
-11. **repomesh** (a command people run). Runs packages/repomesh-cli/dist/cli.mjs, built from a source this map cannot place.
+9. **OpenSSF Scorecard.** On a `branch_protection_rule` event; on a schedule (`23 20 * * 5`), Friday at 20:23 UTC; or by hand. Runs no file this map can see.
+10. **@mcptoolshop/repomesh** (the package people import). Loads packages/repomesh-cli/dist/index.mjs, built from a source this map cannot place.
+11. **RepoMesh verify-release** (an action other repositories use). Runs no file this map can see.
+12. **repomesh** (a command people run). Runs packages/repomesh-cli/dist/cli.mjs, built from a source this map cannot place.
 
 ## What happens through ledger-ci
 
@@ -46,7 +46,7 @@ Mapped at 2026-12-05 from commit f9911b9 by Atlas 1.28.0.
 
 **anchor-xrpl** runs anchor/xrpl/scripts/compute-root.mjs, anchor/xrpl/scripts/emit-anchor-event.mjs, packages/repomesh-cli/scripts/build.mjs and 1 more, packs anchor/xrpl/config.json, anchor/xrpl/package-lock.json, anchor/xrpl/package.json and 68 more into an image, reaches ledger, pages, tools and verifiers, writes to anchor/xrpl/manifests/, ledger/events/events.jsonl, registry/anchors.json and registry/trust.json, and to anchor/xrpl/partition-root.json and packages/repomesh-cli/dist/, which are not tracked, commits anchor/xrpl/manifests/*.json, ledger/events/events.jsonl and registry/anchors.json, then pushes to a branch for review, never to main, opens an issue when it fails, and opens a pull request.
 
-**pages-ci** runs pages/build-metrics.mjs, pages/build-pages.mjs, pages/build-stats.mjs and 7 more, reaches anchor, ledger and verifiers, writes to registry/anchors.json, registry/badges/, registry/snippets/ and registry/trust.json, and to pages/out/, registry/metrics.json, registry/timeline.json and 2 more places, which are not tracked, and deploys the site.
+**pages-ci** runs pages/build-metrics.mjs, pages/build-pages.mjs, pages/build-stats.mjs and 7 more, reaches anchor, ledger and verifiers, writes to registry/anchors.json, registry/badges/, registry/snippets/ and registry/trust.json, and to pages/out/, registry/metrics.json, registry/timeline.json and 2 more places, which are not tracked, and deploys the site on a push to main or by hand.
 
 **attestor-ci** runs attestor/scripts/attest-release.mjs, policy/scripts/check-policy.mjs, verifiers/license/scripts/verify-license.mjs and 2 more, checks LICENSE, writes to ledger/events/events.jsonl, registry/anchors.json and registry/trust.json, commits ledger/events/events.jsonl and pushes to a branch for review, never to main, runs git, opens an issue when it fails, and opens a pull request.
 
@@ -54,7 +54,9 @@ Mapped at 2026-12-05 from commit f9911b9 by Atlas 1.28.0.
 
 **xrpl-watch** runs anchor/xrpl/scripts/watch.mjs, reaches repomesh-cli, and opens an issue.
 
-**repomesh-broadcast** runs packages/repomesh-cli/scripts/build.mjs, writes to packages/repomesh-cli/dist/, which is not tracked, commits into a clone of mcp-tool-shop-org/repomesh and pushes there, uploads provenance.json, sbom.json and files named at run time to the release, and opens a pull request.
+**repomesh-broadcast** runs packages/repomesh-cli/scripts/build.mjs, writes to packages/repomesh-cli/dist/, which is not tracked, commits into a clone of mcp-tool-shop-org/repomesh and pushes there, uploads attestation.sigstore.json, provenance.json, sbom.json and files named at run time to the release, and opens a pull request.
+
+**OpenSSF Scorecard** runs no file this map can see and uploads a SARIF report to code scanning.
 
 **@mcptoolshop/repomesh** (the package people import) loads packages/repomesh-cli/dist/index.mjs, built from a source this map cannot place.
 

@@ -11,8 +11,7 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   build-registry:
@@ -25,7 +24,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10  # STGB-CI-004: bound wall-clock (build + network)
     permissions:
-      contents: write
+      contents: read
+      actions: read
     steps:
       - name: Verify workflow_run origin (main of this repository only)
         if: github.event_name == 'workflow_run'
@@ -50,12 +50,12 @@ jobs:
             exit 1
           fi
 
-      # B-8: Actions pinned to major version tags (v4) — acceptable for this project.
-      # Full SHA pinning not required; major tags provide auto-patching with low risk.
+      # Check out trusted default branch (main) without referencing workflow_run.head_sha
+      # so workflow_run never checks out an untrusted ref; fetch-depth: 0 keeps full main
+      # history available for path-gate diffing.
       - name: Checkout main commit
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
           fetch-depth: 0
 
       - name: Check registry-relevant path changes
@@ -106,7 +106,7 @@ jobs:
           echo "$CHANGED"
           echo "changed=true" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         if: steps.paths.outputs.changed == 'true'
         with:
           node-version: 22
