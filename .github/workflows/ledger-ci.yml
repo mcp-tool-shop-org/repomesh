@@ -32,23 +32,22 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   validate-ledger:
     runs-on: ubuntu-latest
     timeout-minutes: 10  # STGB-CI-004: bound wall-clock
+    permissions:
+      contents: read
     steps:
-      # B-8: Actions pinned to major version tags (v4) — acceptable for this project.
-      # Full SHA pinning not required; major tags provide auto-patching with low risk.
       - name: Checkout (full history)
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
       - name: Setup Node
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
 
@@ -57,7 +56,7 @@ jobs:
 
       - name: Install ledger deps
         working-directory: ledger
-        run: npm ci || npm install
+        run: npm ci
 
       # LEDGER-A-007: fetch the base ledger FAIL-CLOSED.
       # The old `... || touch /tmp/base-events.jsonl` fell open: ANY git error (network
@@ -122,12 +121,14 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 10  # STGB-CI-004: bound wall-clock
+    permissions:
+      contents: read
     steps:
       - name: Checkout
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
 

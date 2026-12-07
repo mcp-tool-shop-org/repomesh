@@ -9,14 +9,14 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-permissions:
-  contents: write
-  pull-requests: write
-  issues: write  # FT-O-003: escalate a failed/frozen run to a tracking issue
+permissions: {}
 
 jobs:
   anchor:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write  # FT-O-003: escalate a failed/frozen run to a tracking issue
     # SB-CI-01 / ANC-B02: hard wall-clock cap. The XRPL post + tx confirmation can stall
     # if testnet is unreachable; without this an `Atomics`-style wait or a hung websocket
     # could keep the job alive until the default 6h GitHub Actions ceiling, burning minutes.

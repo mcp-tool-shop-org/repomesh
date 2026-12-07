@@ -9,22 +9,20 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-permissions:
-  contents: write
-  pull-requests: write
-  issues: write  # FT-O-003: escalate a crashed verifier run to a tracking issue
+permissions: {}
 
 jobs:
   attest-and-check:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write  # FT-O-003: escalate a crashed verifier run to a tracking issue
     # STGB-CI-004: bound wall-clock so a hung verifier/network step can't burn toward the 6h ceiling.
     timeout-minutes: 15
     steps:
-      # B-8: Actions pinned to major version tags (v4) — acceptable for this project.
-      # Full SHA pinning not required; major tags provide auto-patching with low risk.
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
 
@@ -32,7 +30,7 @@ jobs:
       # they crash on import in CI (no node_modules) — which the andon below correctly halts on. Install
       # the workspace deps so the verifiers actually run. (Pre-existing gap surfaced by the andon.)
       - name: Install dependencies
-        run: npm ci || npm install
+        run: npm ci
 
       # Run attestor (scan for unattested releases)
       - name: Run attestor

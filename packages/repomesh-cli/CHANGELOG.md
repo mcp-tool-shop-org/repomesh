@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [2.5.2] - 2026-12-07
+
+### Security
+
+- Hardened GitHub Actions workflows, broadcast templates, and `Dockerfile` for OpenSSF Scorecard (least-privilege `permissions: {}` at top level, SHA-pinned actions and base image digest, lockfile-only `npm ci`, trusted `main` checkout in `registry-ci.yml`, Node 24 LTS OIDC npm publish without unpinned `npm install`, and Sigstore build provenance attestation upload on releases).
+- Hardened the bundled `repomesh-broadcast.yml` template with top-level `permissions: {}`, SHA-pinned actions, step-`env:` version validation, and automatic `all.json` + `trust.json` regeneration.
+
 ## [2.5.1] - 2026-11-07
 
 ### Fixed
