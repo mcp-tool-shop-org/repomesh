@@ -24,7 +24,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10  # STGB-CI-004: bound wall-clock (build + network)
     permissions:
-      contents: read
+      contents: write
+      pull-requests: write
       actions: read
     steps:
       - name: Verify workflow_run origin (main of this repository only)
