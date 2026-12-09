@@ -15,7 +15,8 @@ jobs:
   anchor:
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
+      pull-requests: write
       issues: write  # FT-O-003: escalate a failed/frozen run to a tracking issue
     # SB-CI-01 / ANC-B02: hard wall-clock cap. The XRPL post + tx confirmation can stall
     # if testnet is unreachable; without this an `Atomics`-style wait or a hung websocket
