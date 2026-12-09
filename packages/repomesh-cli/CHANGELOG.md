@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [2.5.3] - 2026-12-08
+
+### Security
+
+- Added OpenSSF Scorecard and OpenSSF Best Practices Passing (`#17688`) badges and set `open-pull-requests-limit: 0` in `.github/dependabot.yml`.
+
 ## [2.5.2] - 2026-12-07
 
 ### Security
