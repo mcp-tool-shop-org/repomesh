@@ -15,7 +15,8 @@ jobs:
   attest-and-check:
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
+      pull-requests: write
       issues: write  # FT-O-003: escalate a crashed verifier run to a tracking issue
     # STGB-CI-004: bound wall-clock so a hung verifier/network step can't burn toward the 6h ceiling.
     timeout-minutes: 15
