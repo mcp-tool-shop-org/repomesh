@@ -344,48 +344,48 @@
         "path": ".github/CODEOWNERS"
       },
       {
-        "commits": 2,
-        "lines": 200,
+        "commits": 3,
+        "lines": 202,
         "path": ".github/actions/verify/action.yml"
       },
       {
-        "commits": 1,
-        "lines": 12,
+        "commits": 2,
+        "lines": 20,
         "path": ".github/dependabot.yml"
       },
       {
-        "commits": 11,
-        "lines": 153,
+        "commits": 12,
+        "lines": 161,
         "path": ".github/workflows/anchor-xrpl.yml"
       },
       {
-        "commits": 15,
-        "lines": 186,
+        "commits": 16,
+        "lines": 202,
         "path": ".github/workflows/attestor-ci.yml"
       },
       {
-        "commits": 22,
-        "lines": 248,
+        "commits": 23,
+        "lines": 267,
         "path": ".github/workflows/ledger-ci.yml"
       },
       {
-        "commits": 10,
-        "lines": 81,
+        "commits": 11,
+        "lines": 89,
         "path": ".github/workflows/pages-ci.yml"
       },
       {
-        "commits": 8,
-        "lines": 179,
+        "commits": 9,
+        "lines": 195,
         "path": ".github/workflows/registry-ci.yml"
       },
       {
-        "commits": 7,
-        "lines": 189,
+        "commits": 8,
+        "lines": 214,
         "path": ".github/workflows/release.yml"
       },
       {
-        "commits": 11,
-        "lines": 103,
+        "commits": 12,
+        "lines": 121,
         "path": ".github/workflows/repomesh-broadcast.yml"
       },
       {
@@ -394,18 +394,18 @@
         "path": ".github/workflows/scorecard.yml"
       },
       {
-        "commits": 4,
-        "lines": 51,
+        "commits": 5,
+        "lines": 58,
         "path": ".github/workflows/xrpl-watch.yml"
       },
       {
-        "commits": 21,
-        "lines": 761,
+        "commits": 22,
+        "lines": 768,
         "path": "CHANGELOG.md"
       },
       {
-        "commits": 3,
-        "lines": 31,
+        "commits": 4,
+        "lines": 33,
         "path": "Dockerfile"
       },
       {
@@ -439,8 +439,8 @@
         "path": "README.ja.md"
       },
       {
-        "commits": 15,
-        "lines": 1303,
+        "commits": 17,
+        "lines": 1305,
         "path": "README.md"
       },
       {
@@ -474,8 +474,8 @@
         "path": "anchor/xrpl/config.json"
       },
       {
-        "commits": 17,
-        "lines": 168,
+        "commits": 19,
+        "lines": 184,
         "path": "anchor/xrpl/manifests/all.json"
       },
       {
@@ -609,8 +609,8 @@
         "path": "anchor/xrpl/watch-baseline.json"
       },
       {
-        "commits": 15,
-        "lines": 863,
+        "commits": 16,
+        "lines": 899,
         "path": "atlas/README.md"
       },
       {
@@ -619,18 +619,18 @@
         "path": "atlas/boundaries.yaml"
       },
       {
-        "commits": 15,
-        "lines": 4542,
+        "commits": 16,
+        "lines": 4624,
         "path": "atlas/page.json"
       },
       {
-        "commits": 15,
-        "lines": 6752,
+        "commits": 16,
+        "lines": 6876,
         "path": "atlas/statistics.json"
       },
       {
-        "commits": 15,
-        "lines": 41632,
+        "commits": 16,
+        "lines": 41902,
         "path": "atlas/structure.json"
       },
       {
@@ -729,8 +729,8 @@
         "path": "docs/xrpl-web3-6mo.study-swarm.dispatch.md"
       },
       {
-        "commits": 32,
-        "lines": 93,
+        "commits": 34,
+        "lines": 95,
         "path": "ledger/events/events.jsonl"
       },
       {
@@ -804,13 +804,13 @@
         "path": "ledger/tests/verifier-policy-contract.test.mjs"
       },
       {
-        "commits": 9,
-        "lines": 241,
+        "commits": 10,
+        "lines": 243,
         "path": "package-lock.json"
       },
       {
-        "commits": 14,
-        "lines": 577,
+        "commits": 15,
+        "lines": 584,
         "path": "packages/repomesh-cli/CHANGELOG.md"
       },
       {
@@ -824,8 +824,8 @@
         "path": "packages/repomesh-cli/README.md"
       },
       {
-        "commits": 15,
-        "lines": 54,
+        "commits": 16,
+        "lines": 56,
         "path": "packages/repomesh-cli/package.json"
       },
       {
@@ -924,8 +924,8 @@
         "path": "packages/repomesh-cli/src/verify/verify-release.mjs"
       },
       {
-        "commits": 2,
-        "lines": 30,
+        "commits": 3,
+        "lines": 36,
         "path": "packages/repomesh-cli/templates/repomesh-broadcast.yml"
       },
       {
@@ -1309,8 +1309,8 @@
         "path": "registry/tests/verify-trust-disputes.test.mjs"
       },
       {
-        "commits": 20,
-        "lines": 3494,
+        "commits": 22,
+        "lines": 3616,
         "path": "registry/trust.json"
       },
       {
@@ -1399,8 +1399,8 @@
         "path": "site/src/site-config.ts"
       },
       {
-        "commits": 2,
-        "lines": 30,
+        "commits": 3,
+        "lines": 36,
         "path": "templates/repomesh-broadcast.yml"
       },
       {
@@ -1669,9 +1669,9 @@
     "level": "low",
     "reason": "fewer than 25 source files reach 10 revisions in the window"
   },
-  "generatedAt": "2026-12-07T16:57:57.922Z",
+  "generatedAt": "2026-12-09T04:31:49.551Z",
   "generatedFrom": {
-    "commit": "53f8c199eb351139382d5df0184355effbb596db"
+    "commit": "d6ec6b16f3b028e48423419b63dee6d35691819c"
   },
   "packageImports": {
     "filesWithLeftOutImports": 0,
@@ -1685,37 +1685,37 @@
     {
       "a": ".github/workflows/anchor-xrpl.yml",
       "b": ".github/workflows/attestor-ci.yml",
-      "either": 11,
-      "shared": 6,
-      "strength": 0.545455
+      "either": 12,
+      "shared": 7,
+      "strength": 0.583333
+    },
+    {
+      "a": ".github/workflows/anchor-xrpl.yml",
+      "b": ".github/workflows/registry-ci.yml",
+      "either": 10,
+      "shared": 5,
+      "strength": 0.5
     },
     {
       "a": ".github/workflows/registry-ci.yml",
       "b": ".github/workflows/release.yml",
-      "either": 8,
-      "shared": 4,
-      "strength": 0.5
-    },
-    {
-      "a": "CHANGELOG.md",
-      "b": "README.md",
-      "either": 17,
-      "shared": 9,
-      "strength": 0.529412
+      "either": 9,
+      "shared": 5,
+      "strength": 0.555556
     },
     {
       "a": "CHANGELOG.md",
       "b": "packages/repomesh-cli/CHANGELOG.md",
-      "either": 16,
-      "shared": 10,
-      "strength": 0.625
+      "either": 17,
+      "shared": 11,
+      "strength": 0.647059
     },
     {
       "a": "CHANGELOG.md",
       "b": "packages/repomesh-cli/package.json",
-      "either": 18,
-      "shared": 9,
-      "strength": 0.5
+      "either": 19,
+      "shared": 10,
+      "strength": 0.526316
     },
     {
       "a": "README.es.md",
@@ -1747,13 +1747,6 @@
     },
     {
       "a": "README.es.md",
-      "b": "README.md",
-      "either": 11,
-      "shared": 6,
-      "strength": 0.545455
-    },
-    {
-      "a": "README.es.md",
       "b": "README.pt-BR.md",
       "either": 7,
       "shared": 7,
@@ -1789,13 +1782,6 @@
     },
     {
       "a": "README.fr.md",
-      "b": "README.md",
-      "either": 11,
-      "shared": 6,
-      "strength": 0.545455
-    },
-    {
-      "a": "README.fr.md",
       "b": "README.pt-BR.md",
       "either": 7,
       "shared": 7,
@@ -1824,13 +1810,6 @@
     },
     {
       "a": "README.hi.md",
-      "b": "README.md",
-      "either": 11,
-      "shared": 6,
-      "strength": 0.545455
-    },
-    {
-      "a": "README.hi.md",
       "b": "README.pt-BR.md",
       "either": 7,
       "shared": 7,
@@ -1852,13 +1831,6 @@
     },
     {
       "a": "README.it.md",
-      "b": "README.md",
-      "either": 11,
-      "shared": 6,
-      "strength": 0.545455
-    },
-    {
-      "a": "README.it.md",
       "b": "README.pt-BR.md",
       "either": 7,
       "shared": 7,
@@ -1873,13 +1845,6 @@
     },
     {
       "a": "README.ja.md",
-      "b": "README.md",
-      "either": 11,
-      "shared": 6,
-      "strength": 0.545455
-    },
-    {
-      "a": "README.ja.md",
       "b": "README.pt-BR.md",
       "either": 7,
       "shared": 7,
@@ -1891,34 +1856,13 @@
       "either": 7,
       "shared": 7,
       "strength": 1
-    },
-    {
-      "a": "README.md",
-      "b": "README.pt-BR.md",
-      "either": 11,
-      "shared": 6,
-      "strength": 0.545455
-    },
-    {
-      "a": "README.md",
-      "b": "README.zh.md",
-      "either": 11,
-      "shared": 6,
-      "strength": 0.545455
     },
     {
       "a": "README.md",
       "b": "packages/repomesh-cli/CHANGELOG.md",
-      "either": 12,
+      "either": 15,
       "shared": 8,
-      "strength": 0.666667
-    },
-    {
-      "a": "README.md",
-      "b": "packages/repomesh-cli/package.json",
-      "either": 14,
-      "shared": 7,
-      "strength": 0.5
+      "strength": 0.533333
     },
     {
       "a": "README.pt-BR.md",
@@ -1929,51 +1873,58 @@
     },
     {
       "a": "anchor/xrpl/manifests/all.json",
+      "b": "ledger/events/events.jsonl",
+      "either": 18,
+      "shared": 9,
+      "strength": 0.5
+    },
+    {
+      "a": "anchor/xrpl/manifests/all.json",
       "b": "registry/anchors.json",
-      "either": 15,
+      "either": 16,
       "shared": 8,
-      "strength": 0.533333
+      "strength": 0.5
     },
     {
       "a": "atlas/README.md",
       "b": "atlas/page.json",
-      "either": 11,
-      "shared": 11,
+      "either": 12,
+      "shared": 12,
       "strength": 1
     },
     {
       "a": "atlas/README.md",
       "b": "atlas/statistics.json",
-      "either": 11,
-      "shared": 11,
+      "either": 12,
+      "shared": 12,
       "strength": 1
     },
     {
       "a": "atlas/README.md",
       "b": "atlas/structure.json",
-      "either": 11,
-      "shared": 11,
+      "either": 12,
+      "shared": 12,
       "strength": 1
     },
     {
       "a": "atlas/page.json",
       "b": "atlas/statistics.json",
-      "either": 11,
-      "shared": 11,
+      "either": 12,
+      "shared": 12,
       "strength": 1
     },
     {
       "a": "atlas/page.json",
       "b": "atlas/structure.json",
-      "either": 11,
-      "shared": 11,
+      "either": 12,
+      "shared": 12,
       "strength": 1
     },
     {
       "a": "atlas/statistics.json",
       "b": "atlas/structure.json",
-      "either": 11,
-      "shared": 11,
+      "either": 12,
+      "shared": 12,
       "strength": 1
     },
     {
@@ -2000,9 +1951,9 @@
     {
       "a": "packages/repomesh-cli/CHANGELOG.md",
       "b": "packages/repomesh-cli/package.json",
-      "either": 12,
-      "shared": 9,
-      "strength": 0.75
+      "either": 13,
+      "shared": 10,
+      "strength": 0.769231
     },
     {
       "a": "packages/repomesh-cli/src/verify/key-window.mjs",
@@ -2056,9 +2007,9 @@
     {
       "a": "registry/badges/mcp-tool-shop-org/repomesh/integrity.svg",
       "b": "registry/trust.json",
-      "either": 11,
+      "either": 12,
       "shared": 7,
-      "strength": 0.636364
+      "strength": 0.583333
     },
     {
       "a": "registry/scripts/build-trust.mjs",
@@ -2070,15 +2021,8 @@
     {
       "a": "registry/snippets/mcp-tool-shop-org/repomesh.md",
       "b": "registry/trust.json",
-      "either": 11,
+      "either": 12,
       "shared": 6,
-      "strength": 0.545455
-    },
-    {
-      "a": "registry/trust.json",
-      "b": "registry/verifiers.json",
-      "either": 18,
-      "shared": 9,
       "strength": 0.5
     },
     {
@@ -2106,16 +2050,16 @@
     "floor": "fallen",
     "floorHeld": false,
     "floorTrigger": "revision-depth",
-    "headDate": "2026-12-07T09:01:15-05:00",
+    "headDate": "2026-12-07T15:24:34-05:00",
     "inScopeFiles": 318,
     "pinnedStart": null,
     "priorFloor": "fallen",
-    "qualifyingCommits": 96,
+    "qualifyingCommits": 100,
     "qualifyingMinimum": 30,
     "revisions": 5,
     "shared": 10,
     "sharedFloorUsed": 3,
-    "since": "2026-06-10T14:01:15.000Z",
+    "since": "2026-06-10T20:24:34.000Z",
     "sourceExtensions": [
       ".js",
       ".mjs",

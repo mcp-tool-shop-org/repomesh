@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [2.5.3] - 2026-12-08
+
+### Security
+
+- **OpenSSF Scorecard & Best Practices completion**:
+  - Added the OpenSSF Scorecard badge and OpenSSF Best Practices Passing badge (`#17688`) to `README.md`.
+  - Quiet Dependabot automated pull requests (`open-pull-requests-limit: 0`) across `.github/dependabot.yml` ecosystems while keeping supply-chain pinning and CI checks intact.
+
 ## [2.5.2] - 2026-12-07
 
 ### Security

@@ -1,18 +1,14 @@
 # repomesh: how it works
 
-Mapped at 2026-12-07 from commit 53f8c19 by Atlas 1.28.0.
+Mapped at 2026-12-09 from commit d6ec6b1 by Atlas 1.28.0.
 
 ## What this is
 
 18 parts, mostly JavaScript (183 files), CSS (3), TypeScript (2), Astro (1) and shell (1). Work enters through 12 doors; the busiest is ledger-ci, which reaches 10 parts. It publishes @mcptoolshop/repomesh to npm and a container image. It deploys a site to GitHub Pages. People run repomesh. People import @mcptoolshop/repomesh. Other repositories use the RepoMesh verify-release action.
 
-## What changed since 2026-12-05 (f9911b9)
+## What changed since 2026-12-07 (53f8c19)
 
-- anchor-xrpl's schedule trigger now also names `0 0 * * 1` and no longer names `0 0 * * *`.
-- attestor-ci's schedule trigger now also names `0 6 * * 1` and no longer names `0 */6 * * *`.
-- pages-ci now also starts on a pull request to main touching 6 paths.
-- And 1 more change to a door.
-- 1 file added and 18 changed content, across 5 parts.
+Nothing structural changed since 2026-12-07; 9 files changed content.
 
 ## What comes in
 
