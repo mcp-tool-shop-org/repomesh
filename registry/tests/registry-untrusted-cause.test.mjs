@@ -161,7 +161,7 @@ describe("STGB-TRUST-002 legible 'untrusted attestor' cause", () => {
 
     assert.match(e.trustSummary, /untrusted/i,
       "the trustSummary must surface an 'untrusted' cause for security.scan\n" + e.trustSummary);
-    assert.match(e.trustSummary, new RegExp(OUTSIDER_ATTESTOR.replace(/[/-]/g, "\\$&")),
+    assert.ok(e.trustSummary.includes(OUTSIDER_ATTESTOR),
       "the trustSummary must NAME the untrusted attestor node so the operator can act\n" + e.trustSummary);
     // It must NOT be reported as a bare absent/"missing" check (the pre-fix bug).
     assert.ok(!/missing:\s*[^;]*security\.scan/.test(e.trustSummary),

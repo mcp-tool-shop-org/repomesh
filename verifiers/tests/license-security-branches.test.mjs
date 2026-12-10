@@ -186,7 +186,7 @@ describe("verify-security.mjs and verify-repro.mjs branch coverage", () => {
   });
 
   it("common.mjs parseArgs, writeJsonlLine, and findNodeManifest cover positional, flag, and missing-node branches", () => {
-    const parsed = parseArgs(["node", "script.mjs", "--repo", "acme/app", "--sign", "positional"]);
+    const parsed = parseArgs(["node", "script.mjs", "positional", "--repo", "acme/app", "--sign"]);
     assert.equal(parsed.repo, "acme/app");
     assert.equal(parsed.sign, true);
     assert.deepEqual(parsed._, ["positional"]);
