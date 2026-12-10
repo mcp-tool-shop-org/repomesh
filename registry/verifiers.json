@@ -6,7 +6,7 @@
       "checks": [
         "license.audit"
       ],
-      "lastRun": null
+      "lastRun": "2026-12-10T15:46:01.577Z"
     },
     {
       "id": "mcp-tool-shop-org/repomesh-repro-verifier",
@@ -14,7 +14,7 @@
       "checks": [
         "repro.build"
       ],
-      "lastRun": null
+      "lastRun": "2026-12-10T15:46:29.735Z"
     },
     {
       "id": "mcp-tool-shop-org/repomesh-security-verifier",
@@ -22,7 +22,7 @@
       "checks": [
         "security.scan"
       ],
-      "lastRun": null
+      "lastRun": "2026-12-10T15:46:03.617Z"
     },
     {
       "id": "mcp-tool-shop-org/repomesh-xrpl-anchor",
@@ -151,27 +151,47 @@
         "missing": []
       },
       "2.3.3": {
-        "completed": [],
+        "completed": [
+          "license.audit",
+          "security.scan",
+          "repro.build"
+        ],
         "expected": [],
         "missing": []
       },
       "2.5.0": {
-        "completed": [],
+        "completed": [
+          "license.audit",
+          "security.scan",
+          "repro.build"
+        ],
         "expected": [],
         "missing": []
       },
       "2.5.1": {
-        "completed": [],
+        "completed": [
+          "license.audit",
+          "security.scan",
+          "repro.build"
+        ],
         "expected": [],
         "missing": []
       },
       "2.5.2": {
-        "completed": [],
+        "completed": [
+          "license.audit",
+          "security.scan",
+          "repro.build"
+        ],
         "expected": [],
         "missing": []
       },
       "2.5.3": {
-        "completed": [],
+        "completed": [
+          "license.audit",
+          "security.scan",
+          "repro.build"
+        ],
         "expected": [],
         "missing": []
       }
