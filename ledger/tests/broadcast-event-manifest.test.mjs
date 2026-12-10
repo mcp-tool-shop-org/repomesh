@@ -533,6 +533,10 @@ describe("repomesh-broadcast event PR manifest & trust regeneration (PR #162)", 
       assert.match(step.run, /anchor\/xrpl\/manifests\/all\.json/, `${rel} must stage anchor/xrpl/manifests/all.json`);
       assert.match(step.run, /registry\/trust\.json/, `${rel} must stage registry/trust.json`);
       assert.doesNotMatch(step.run, /\$\{\{\s*github\.event/, `${rel} must not interpolate github.event inside run:`);
+
+      const createStep = extractWorkflowStep(rel, "Create signed event");
+      assert.match(createStep.run, /sbom-hash\.txt/, `${rel} Create signed event must bind sbom sha256 from sbom-hash.txt (D6)`);
+      assert.match(createStep.run, /provenance-hash\.txt/, `${rel} Create signed event must bind provenance sha256 from provenance-hash.txt (D6)`);
     }
     const ghAppend = extractWorkflowStep(".github/workflows/repomesh-broadcast.yml", "Append to ledger via PR");
     assert.match(
