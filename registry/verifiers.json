@@ -6,7 +6,7 @@
       "checks": [
         "license.audit"
       ],
-      "lastRun": "2026-12-10T15:46:01.577Z"
+      "lastRun": "2026-12-10T19:39:04.666Z"
     },
     {
       "id": "mcp-tool-shop-org/repomesh-repro-verifier",
@@ -14,7 +14,7 @@
       "checks": [
         "repro.build"
       ],
-      "lastRun": "2026-12-10T15:46:29.735Z"
+      "lastRun": "2026-12-10T19:39:24.413Z"
     },
     {
       "id": "mcp-tool-shop-org/repomesh-security-verifier",
@@ -22,7 +22,7 @@
       "checks": [
         "security.scan"
       ],
-      "lastRun": "2026-12-10T15:46:03.617Z"
+      "lastRun": "2026-12-10T19:39:04.963Z"
     },
     {
       "id": "mcp-tool-shop-org/repomesh-xrpl-anchor",
@@ -201,7 +201,11 @@
         "missing": []
       },
       "2.5.4": {
-        "completed": [],
+        "completed": [
+          "license.audit",
+          "security.scan",
+          "repro.build"
+        ],
         "expected": [],
         "missing": []
       }
