@@ -1,6 +1,6 @@
 {
-  "rippledLatest": "3.4.0",
+  "rippledLatest": "3.5.0",
   "warnFloor": "3.4.0",
-  "batchEnabled": false,
+  "batchEnabled": true,
   "sponsorEnabled": false
 }
