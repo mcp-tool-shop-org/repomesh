@@ -17,6 +17,7 @@ import { fileURLToPath } from "node:url";
 
 import { fetchCycloneDxComponentsBound } from "../lib/fetch-sbom.mjs";
 import { runOne as runSecurity } from "../security/scripts/verify-security.mjs";
+import { runOne as runLicense } from "../license/scripts/verify-license.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const VERIFIERS_ROOT = path.join(HERE, "..");
@@ -73,6 +74,12 @@ function withFailingSbomLedger(fn) {
     path.join(VERIFIERS_ROOT, "security", "config.json"),
     path.join(dst, "config.json")
   );
+  const dstLic = path.join(baseDir, "verifiers", "license");
+  fs.mkdirSync(dstLic, { recursive: true });
+  fs.copyFileSync(
+    path.join(VERIFIERS_ROOT, "license", "config.json"),
+    path.join(dstLic, "config.json")
+  );
   const releaseEvent = {
     type: "ReleasePublished",
     repo: REPO,
@@ -106,5 +113,18 @@ describe("STGB-VER-004 un-fetchable SBOM -> verify-security 'unscored'", () => {
     });
     const ev = JSON.parse(fs.readFileSync(outPath, "utf8").trim().split("\n")[0]);
     assert.match(ev.attestations[0].uri, /:unscored$/, "writes a :unscored URI");
+  });
+
+  it("an SBOM fetch failure (e.g. 404/timeout) yields verify-license 'unscored' + reason 'sbom fetch failed'", async () => {
+    const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "rm-ver004-lic-out-"));
+    const outPath = path.join(outDir, "license.jsonl");
+    await withFailingSbomLedger(async () => {
+      const r = await runLicense({ repo: REPO, version: VERSION, sign: false, out: outPath });
+      assert.equal(r.result, "unscored", "an un-fetchable SBOM is non-scoring in license verifier too");
+      assert.equal(r.reason, "sbom fetch failed");
+      assert.ok(r.hint, "carries a human hint");
+    });
+    const ev = JSON.parse(fs.readFileSync(outPath, "utf8").trim().split("\n")[0]);
+    assert.match(ev.attestations[0].uri, /license\.audit:unscored$/, "writes a license.audit:unscored URI");
   });
 });

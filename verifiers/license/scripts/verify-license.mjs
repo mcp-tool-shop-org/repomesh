@@ -158,7 +158,26 @@ async function runOne({ repo, version, sign, keyId, signingKeyPath, out }) {
   // digest means the audit ran on un-trustable data \u2014 we CANNOT certify, so this is NON-SCORING
   // ('unscored'), not 'warn'. The scorer awards 0 assurance points and reports the check as missing
   // (D13: the 'unscored' token is the shared cross-domain contract value).
-  const { components: comps, digestStatus } = await fetchCycloneDxComponentsBound(sbomUri, sbomAtt?.sha256);
+  //
+  // STGB-VER-004: an un-fetchable SBOM (404 asset, timeout, network drop, malformed JSON) is
+  // non-scoring ('unscored'), never an uncaught crash that trips the attestor-ci andon.
+  let comps, digestStatus;
+  try {
+    ({ components: comps, digestStatus } = await fetchCycloneDxComponentsBound(sbomUri, sbomAtt?.sha256));
+  } catch (e) {
+    const why = `SBOM could not be fetched/parsed from ${sbomUri}: ${String(e?.message || e)}`;
+    const hint = "Confirm the SBOM URI is reachable and returns valid CycloneDX JSON within the timeout; an un-fetchable SBOM is non-scoring, not a pass.";
+    const ev0 = buildAttestationEvent({
+      repo, version, commit: rel.commit,
+      artifacts: rel.artifacts,
+      attestations: [{ type: "license.audit", uri: "repomesh:attestor:license.audit:unscored" }],
+      notes: `license.audit: unscored \u2014 ${why}\n${JSON.stringify({ reason: "sbom fetch failed", hint })}`
+    });
+    const signed = sign ? signEvent(ev0, loadSigningKeyFromEnvOrFile({ filePath: signingKeyPath }), keyId) : ev0;
+    if (out) writeJsonlLine(out, signed);
+    console.log(`  \u26a0\ufe0f license.audit: ${why} (non-scoring)`);
+    return { result: "unscored", reason: "sbom fetch failed", hint };
+  }
   if (!digestStatus.bound) {
     const why = digestStatus.reason === "missing"
       ? "SBOM attestation carries no sha256 digest; cannot bind license audit to fetched SBOM bytes"
