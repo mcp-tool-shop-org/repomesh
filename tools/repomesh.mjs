@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Exit codes: 0 = success, 1 = user error, 2 = runtime error
 // RepoMesh CLI — Single entrypoint for all RepoMesh tools.
 //

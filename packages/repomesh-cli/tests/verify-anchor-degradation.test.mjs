@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Stage C — verify-anchor graceful degradation + legibility.
 //   B-DEG-01 — an offline / websocket failure yields FRIENDLY network guidance
 //              (mirroring verify-release's hint), NOT a raw rippled/websocket stack.

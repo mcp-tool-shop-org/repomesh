@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // SEAM-PARSE-001 — byte-identical drift guard for the unified anchor-note parser.
 //
 // The canonical anchor-note parser is duplicated: verifiers/lib/anchor-notes.mjs and

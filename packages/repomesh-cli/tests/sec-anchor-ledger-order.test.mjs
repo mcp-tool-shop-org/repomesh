@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // CLI anchor signers and ledger order (#153).
 //
 // Verifies that the published CLI (packages/repomesh-cli/src/verify/verify-release.mjs)

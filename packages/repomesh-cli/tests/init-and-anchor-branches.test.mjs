@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Branch coverage tests for CLI init (--second-key, profiles, JSON/human output, error exits),
 // mode.mjs checkout guard, and anchor watch/emit helpers.
 

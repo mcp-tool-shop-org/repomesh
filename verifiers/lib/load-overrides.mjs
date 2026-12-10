@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // RepoMesh Verifier — overrides loader with schema validation (SEC-003, SEC-009).
 //
 // Per-repo overrides (`ledger/nodes/<org>/<repo>/repomesh.overrides.json`) are attacker-influenceable

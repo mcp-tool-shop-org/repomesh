@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // SEC-001 — OSV severity must be decoded so a critical CVE produces result==='fail'.
 // SEC-010 — OSV results align 1:1 with queries and carry package names.
 // SEC-007 — ignoreVulns matches against the {id, ...aliases} union.

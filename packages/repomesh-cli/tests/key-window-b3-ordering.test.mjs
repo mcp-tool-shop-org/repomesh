@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Wave-B3 residual ③ regression — WIRED INTO the published-CLI verify-release resolution site
 // (contract §13.1). Drives the FULL verifyRelease({ local }) offline path against a self-consistent
 // temp ledger, so it exercises the SITE's NEW opts wiring (verifySignature/getMaintainer/timeOf/

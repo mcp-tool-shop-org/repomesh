@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // FT-C-002 — the stable PROGRAMMATIC API surface.
 //
 // The published package exposes its verification engine as a library (not only a CLI) via

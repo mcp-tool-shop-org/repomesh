@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Deterministic JSON canonicalization (minimal, v0.1)
 // Sorts object keys recursively, preserves array order.
 export function canonicalizeForHash(value) {

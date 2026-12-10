@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Registry domain — key-lifecycle window enforcement in build-trust (contract §5.3, sites 1/2/11).
 //
 // THE LIVE BUG (key-lifecycle-contract §1): build-trust's key resolution did an UNTIMED

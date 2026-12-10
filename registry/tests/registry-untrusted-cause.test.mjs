@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // STGB-TRUST-002 (registry observability) — a check that resolves to consensus:'untrusted' (attested,
 // but by a node OUTSIDE the per-check trusted-set) correctly earns 0 credit, but was reported to the
 // operator as plain "missing" — hiding the actionable cause. This test pins the LEGIBILITY fix: the

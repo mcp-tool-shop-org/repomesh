@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // STGB-VER-007 — when a vuln buckets to "unknown", the operator must get a DECODABLE reason naming
 // the raw severity string we could not parse (or noting its absence), not just an opaque "unknown".
 // severityBucketWithReason() returns { bucket, reason }; scoreVulns rolls these up into

@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // RepoMesh Verifier — SBOM fetcher + CycloneDX parser.
 // Fetches SBOM from release event attestation URIs with retry.
 

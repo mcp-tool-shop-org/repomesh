@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // RepoMesh Ledger — #7 verifier-plugin contract regression suite for validate-ledger.mjs.
 //
 // WHAT #7 CHANGED HERE (and what these tests pin):

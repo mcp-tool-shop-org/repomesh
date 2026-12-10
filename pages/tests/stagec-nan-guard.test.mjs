@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Stage C — FIX 3 (STGB-SP-003): a single trust entry missing a score must NOT poison the
 // headline "Avg Integrity / Avg Assurance" stat cards with NaN.
 //

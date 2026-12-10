@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Pages domain — FC9 (/repos browse) + FC10 (per-version proof pages).
 //
 // These tests probe the PURE render functions exported by build-pages.mjs:

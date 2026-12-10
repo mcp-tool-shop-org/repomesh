@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Stage C — verdict legibility tests for verify-release.
 // Every operator/CI-visible non-pass result must carry a machine-readable reason
 // AND an actionable hint. These are ADDITIVE legibility checks — they do NOT change

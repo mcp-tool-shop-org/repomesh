@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Anchor signers and ledger order (review fy of #153).
 //
 // An anchor's own timestamp is chosen by whoever holds its key, so a rotated-out anchor key could

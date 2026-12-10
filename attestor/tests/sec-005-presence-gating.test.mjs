@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // SEC-005 — sbom.present / provenance.present must NOT award pass when the release's
 // signature.chain does not verify. Presence is read from the release event's own attestation list,
 // which is only trustworthy if the event signature verifies.

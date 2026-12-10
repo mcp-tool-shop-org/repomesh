@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // FT-O-002 — Machine-readable network STATUS endpoint.
 //
 // Writes a STABLE, machine-readable `status.json` to pages/out/ so an EXTERNAL system can

@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // RepoMesh CLI — canonical anchor-note metadata parser (SEAM-PARSE-001).
 //
 // SELF-CONTAINED COPY of verifiers/lib/anchor-notes.mjs. The published CLI cannot import across the

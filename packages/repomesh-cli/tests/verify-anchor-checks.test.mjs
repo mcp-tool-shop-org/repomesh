@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // D4 + CLI-007 + CLI-008 tests for verify-anchor.mjs (standalone command).
 // We inject a fake XRPL client so we can drive validated / TransactionResult /
 // Account into specific values WITHOUT a live ledger connection.

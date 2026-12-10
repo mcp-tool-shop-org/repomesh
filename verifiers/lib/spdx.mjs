@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // RepoMesh Verifier — SPDX license expression parser + classifier (SEC-006).
 //
 // The original license verifier treated each license token as a flat string. A compound SPDX

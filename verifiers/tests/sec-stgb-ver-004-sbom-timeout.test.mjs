@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // STGB-VER-004 — fetch-sbom's fetchRawWithRetries now sets an AbortSignal.timeout (mirrors osv.mjs
 // 10s) so a hung SBOM URI cannot stall the scan forever. On timeout/abort the fetch rejects, retries
 // exhaust, and fetchCycloneDxComponentsBound throws — verify-security maps that to result 'unscored'

@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // SPC-A-005 — PolicyViolation schema-roundtrip regression guard (Stage A amend).
 //
 // Regression guard for SPC-A-001: the policy node's buildViolationEvent() used to emit

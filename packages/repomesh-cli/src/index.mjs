@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // @mcptoolshop/repomesh — STABLE PROGRAMMATIC API (the library surface).
 //
 // This is the package's public, semver-stable entry point. The published `exports` map in

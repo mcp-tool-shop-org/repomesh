@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Daily anchor-xrpl: compute-root --since-last prints {"eventCount":0,"root":null}
 // and does not write partition-root.json. An idle epoch must skip the post path
 // and finish green. A non-empty partition still runs post-anchor.mjs, which

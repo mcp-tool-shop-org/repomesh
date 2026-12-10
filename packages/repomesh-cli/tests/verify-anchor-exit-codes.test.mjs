@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Stage C — verify-anchor exit-code classification (STGB-CLI-004).
 //
 // The exit-code contract for CI gating:

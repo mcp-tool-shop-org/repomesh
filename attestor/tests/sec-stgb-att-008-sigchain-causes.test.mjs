@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // STGB-ATT-008 — checkSignatureChain previously lumped its distinct failure causes under "fail" with
 // similar prose. Each cause now carries a DISTINCT machine-readable `code`:
 //   node-not-registered / keyid-not-found / hash-mismatch / sig-invalid / verification-error

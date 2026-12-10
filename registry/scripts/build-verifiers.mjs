@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // RepoMesh Verifier Index — Generates registry/verifiers.json
 // Lists attestor nodes, their checks, last run times, and per-release coverage.
 // Phase 6: includes profile-aware expected/completed/missing checks per repo.

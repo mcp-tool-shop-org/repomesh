@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Registry domain — Stage A amend WAVE 2 tests (cross-domain composition seams).
 // Probes the FULL invariant for each fix-up finding:
 //   D14  resolveAssuranceWeights clamps repo overrides: weights.fail stays 0 and weights.warn

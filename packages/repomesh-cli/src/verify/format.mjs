@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // FC1 + FC4: the single emit path + the exit-code contract for verify-release / verify-all.
 //
 // Exit codes (FC1) are derived from the tri-state gate.status the verifier already computes:

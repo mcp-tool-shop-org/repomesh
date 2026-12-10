@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // FT-O-004 — `repomesh keygen` + the >=2-key (separation-of-duties) advisory.
 //
 // Feature: an operator must be able to MINT a distinct per-node ed25519 keypair (so each

@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // RepoMesh — canonical anchor-note metadata parser (SEAM-PARSE-001).
 //
 // An anchor event is an AttestationPublished carrying a `ledger.anchor` attestation. Its `notes`

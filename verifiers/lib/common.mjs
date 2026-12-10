@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // RepoMesh Verifier — Shared utilities for all verifier scripts.
 // Extracted from attestor/scripts/attest-release.mjs patterns.
 

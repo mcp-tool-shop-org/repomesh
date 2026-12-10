@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // FC1/FC3/FC4/FC5 — CLI feature tests (build wave 1, Phase 7).
 //
 //   FC3 (#2)  --local [dir] verifies a local ledger and WINS over the auto-detect.

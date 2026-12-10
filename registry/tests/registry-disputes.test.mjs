@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Registry domain — FC6 (#4 LSP-01): attestation.dispute events affect trust scores.
 //
 // Contract (featureB-build-contract.md FC6): a signed `attestation.dispute` event from a TRUSTED

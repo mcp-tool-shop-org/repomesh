@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Stage C — env validation + fail-fast for malformed URLs (STGB-CLI-006, STGB-CLI-007).
 //
 // STGB-CLI-006: REPOMESH_FETCH_TIMEOUT / REPOMESH_FETCH_MAX_BYTES must reject negative/non-numeric

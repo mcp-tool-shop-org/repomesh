@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // CLI-A-001 — the byte-identical drift guard the key-window.mjs header CLAIMS exists.
 //
 // The shared key-lifecycle predicate is duplicated: verifiers/lib/key-window.mjs and

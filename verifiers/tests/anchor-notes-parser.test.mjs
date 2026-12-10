@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // SEAM-PARSE-001 — the unified anchor-note parser is behavior-preserving and brace-in-prose robust.
 //
 // Asserts THREE things:

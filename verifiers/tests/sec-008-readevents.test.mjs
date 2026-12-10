@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // SEC-008 — per-line JSON.parse must be wrapped in try/catch in BOTH
 // verifiers/lib/common.mjs readEvents AND attestor/scripts/attest-release.mjs readEvents.
 // A malformed line yields a STRUCTURED, line-numbered error (never a raw SyntaxError stack)

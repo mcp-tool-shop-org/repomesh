@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // FC8 (#5 CLI-F01) — the composite GitHub Action that shells `npx @mcptoolshop/repomesh@<pinned>
 // verify-release`. This is a GATE WRAPPER, not a re-implementation of verification: the test asserts
 // the action.yml is a valid composite action with the contracted inputs/outputs, that it shells the

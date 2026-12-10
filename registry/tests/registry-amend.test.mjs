@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Registry domain — Stage A amend tests (Anchor + Registry agent).
 // Probes the FULL invariant for each finding:
 //   REG-004  build-trust verifies event signatures (canonicalHash recompute + crypto.verify)

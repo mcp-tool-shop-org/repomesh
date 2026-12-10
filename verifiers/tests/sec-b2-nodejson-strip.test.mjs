@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Wave-B2 §12.1 node.json-STRIP regression at verifiers/lib/common.mjs getPublicKeyForKeyId
 // (contract site 9).
 //

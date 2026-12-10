@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // SEC-002 / D6 — fetch-sbom must hash the RAW fetched bytes and bind trust to the committed sha256.
 // A missing OR mismatched digest -> bound:false, so the caller refuses to certify (warn/fail, no
 // presence points). A matching digest -> bound:true.

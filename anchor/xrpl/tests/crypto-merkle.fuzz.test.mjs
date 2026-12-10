@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Deterministic fast-check property fuzz suite for Ed25519 signatures and RFC-6962 Merkle trees.
 
 import { describe, it } from "node:test";

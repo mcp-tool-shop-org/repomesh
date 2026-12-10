@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // RepoMesh — shared key-lifecycle trust predicate + trusted-time resolver.
 //
 // THE STABLE SECRET (DECOMPOSE_BY_SECRETS, contract §5). This module is the ONE place the

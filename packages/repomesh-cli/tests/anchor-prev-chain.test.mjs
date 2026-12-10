@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // CLI-007: verify-anchor walks + VALIDATES the prev-root chain rather than just
 // printing it. We drive a fake XRPL client returning a memo whose `pv` (prev root)
 // either resolves to a known prior anchor in the local ledger, or doesn't.

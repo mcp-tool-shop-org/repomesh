@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // repomesh keygen — mint a DISTINCT per-node ed25519 keypair so an operator can follow the
 // TUF §6.1 separation-of-duties recommendation (register >=2 maintainer keys, so one key can
 // sign the other's revocation) instead of the single-key default.

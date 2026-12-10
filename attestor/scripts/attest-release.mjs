@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // RepoMesh Attestor — Scans ReleasePublished events and emits AttestationPublished.
 // Checks: sbom.present, provenance.present, signature.chain
 //

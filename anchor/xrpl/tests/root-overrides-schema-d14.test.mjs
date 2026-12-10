@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Anchor + root-schema domain — Stage A fix-up WAVE 2: D14 (root-schema half, CRITICAL #2).
 //
 // A repo-level repomesh.overrides.json MUST NOT be able to RAISE a failing bucket. The ROOT

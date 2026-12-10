@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Coverage-ratchet suite for CLI HTTP guards, formatters (SARIF/Markdown/exitCode),
 // logging/mode helpers, and verify-all batch verification.
 

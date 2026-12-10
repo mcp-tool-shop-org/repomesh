@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Structured logging helpers for repomesh CLI.
 // Uses process.argv directly so flags work before Commander parses.
 const argv = process.argv;

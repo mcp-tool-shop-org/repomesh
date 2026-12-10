@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Wave-B2 §12.1 node.json-STRIP regression at the attestor sig-chain (contract site 10).
 //
 // THE FINDING (cross-family verifier, HIGH): the non-validate-ledger verifiers read window state

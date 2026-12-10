@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // safe-json — strict JSON parsing for trust-critical inputs (CLI-010).
 //
 // JSON.parse silently accepts duplicate object keys (last-wins) and silently

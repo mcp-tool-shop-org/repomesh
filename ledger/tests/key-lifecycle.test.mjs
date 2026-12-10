@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // RepoMesh Ledger — Key-lifecycle (rotation/revocation) regression suite.
 //
 // These are the BUG'S regression for the B-ledger sites (contract §1 sites 3/4/5 + §8):

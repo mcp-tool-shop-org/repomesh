@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Detect execution mode: standalone (npm install) vs dev (inside RepoMesh checkout).
 import fs from "node:fs";
 import path from "node:path";

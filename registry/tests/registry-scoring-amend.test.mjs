@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Registry domain — Stage A SCORING amend tests (scoring agent).
 // TEST-FIRST. Probes the FULL invariant for each finding:
 //

@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // verify-release — Verify a release's trust chain from anywhere.
 // In standalone mode: fetches ledger + node data from GitHub.
 // In dev mode: reads local files.

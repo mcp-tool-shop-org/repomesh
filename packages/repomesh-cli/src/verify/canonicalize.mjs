@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Deterministic JSON canonicalization — copied from ledger/scripts/canonicalize.mjs
 export function canonicalize(value) {
   return JSON.stringify(sortKeys(value));

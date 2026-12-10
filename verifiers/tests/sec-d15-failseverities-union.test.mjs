@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // D15 (HIGH #4) — failOnSeverities UNIONS with the floor {critical, high, unknown}.
 // A repo-supplied `failOnSeverities` may ADD severities to the fail set but must NEVER remove the
 // threshold-derived floor (which always includes critical+high) or 'unknown'.

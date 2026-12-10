@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // B-emit — attestor/scripts/emit-key-event.mjs (root-side twin of `repomesh key rotate|revoke`).
 // Contract: docs/contracts/key-lifecycle-contract.md §4 (event shapes), §7 (emission), §8 (binding).
 //

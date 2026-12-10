@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Build script: copy src/ to dist/ (plain .mjs, no compilation needed).
 import fs from "node:fs";
 import path from "node:path";

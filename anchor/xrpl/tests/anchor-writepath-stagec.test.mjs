@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Anchor domain — Stage C humanization amend tests (write-path: post-anchor + emit-anchor-event +
 // compute-root). These probe the LEGIBILITY/CORRECTNESS fixes that DON'T change signing/posting
 // behavior:

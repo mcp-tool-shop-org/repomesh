@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Builds registry/nodes.json and registry/capabilities.json
 // from ledger/nodes/**/node.json manifests.
 

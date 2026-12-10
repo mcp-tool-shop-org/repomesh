@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Regression guard for attestor-ci & anchor-xrpl PR manifest/index regeneration and verifier attribution:
 // - `attestor-ci.yml` ("Append events to ledger via PR") must regenerate `anchor/xrpl/manifests/all.json`,
 //   `registry/trust.json`, and `registry/verifiers.json` in the same commit as appended events so

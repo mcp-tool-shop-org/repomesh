@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Key-lifecycle regression at verifiers/lib/common.mjs getPublicKeyForKeyId (contract site 9,
 // §5.3 + the B-verifiers NOTE).
 //

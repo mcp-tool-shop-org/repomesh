@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Stage C — remote-revocation legibility warning (STGB-CLI-001).
 //
 // In REMOTE mode the local revocation defenses (derive-stricter, ledger-immutability) are inert,

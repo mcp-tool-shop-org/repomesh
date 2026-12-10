@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // STGB-VER-006 — verify-repro previously collapsed 3 structurally different outcomes into ONE 'warn'
 // token (no artifact hashes / Docker unavailable / real partial mismatch). After the fix:
 //   - CAN'T-RUN cases (no artifact hashes, Docker unavailable, build/clone error) -> 'unscored'

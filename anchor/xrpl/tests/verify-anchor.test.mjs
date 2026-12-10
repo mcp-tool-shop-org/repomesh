@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Anchor domain — Stage A amend: D4 / ANC-001 / ANC-002 (+ REG-001 anchor half).
 //
 // Probes the FULL anchor-tx verification invariant via the pure, exported verifyAnchorTx():

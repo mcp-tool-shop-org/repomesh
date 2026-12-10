@@ -5,7 +5,8 @@
   ],
   "scripts": {
     "lint": "eslint .",
-    "test:coverage": "c8 --check-coverage --lines 85 --branches 75 --exclude=\"**/*.test.mjs\" --exclude=\"**/dist/**\" --exclude=\"**/node_modules/**\" --exclude=\"site/**\" --exclude=\"eslint.config.mjs\" node --test anchor/xrpl/tests/*.test.mjs attestor/tests/*.test.mjs ledger/tests/*.test.mjs packages/repomesh-cli/tests/*.test.mjs pages/tests/*.test.mjs policy/tests/*.test.mjs registry/tests/*.test.mjs scripts/tests/*.test.mjs tools/tests/*.test.mjs verifiers/tests/*.test.mjs"
+    "check:spdx": "node scripts/check-spdx.mjs",
+    "test:coverage": "c8 --check-coverage --lines 85 --branches 75 --exclude=\"**/*.test.mjs\" --exclude=\"**/dist/**\" --exclude=\"**/node_modules/**\" --exclude=\"site/**\" --exclude=\"eslint.config.mjs\" --exclude=\"scripts/check-spdx.mjs\" node --test anchor/xrpl/tests/*.test.mjs attestor/tests/*.test.mjs ledger/tests/*.test.mjs packages/repomesh-cli/tests/*.test.mjs pages/tests/*.test.mjs policy/tests/*.test.mjs registry/tests/*.test.mjs scripts/tests/*.test.mjs tools/tests/*.test.mjs verifiers/tests/*.test.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.2",

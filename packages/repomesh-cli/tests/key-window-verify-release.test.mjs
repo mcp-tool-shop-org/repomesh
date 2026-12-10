@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Regression tests for the key-lifecycle window gate WIRED INTO the published-CLI verify-release
 // resolution site (contract §1 site 8: extractKeyFromNode via findPublicKey; applied per §5.3).
 //

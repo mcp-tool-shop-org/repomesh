@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Wave-B2 COMPOSED CROSS-LAYER RE-AUDIT PROBE (contract §12.3, the headline).
 //
 // WRITTEN BY THE ADVERSARIAL RE-AUDITOR — a DIFFERENT agent than the Wave-B2 builders. This

@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // RepoMesh Verifier — OSV.dev client + CVSS severity decoding (SEC-001, SEC-007, SEC-010).
 //
 // The original code queried /v1/querybatch, which returns only {id, modified} per vuln — no

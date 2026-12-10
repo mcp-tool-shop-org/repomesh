@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // verify-anchor.mjs — Public verifiability for XRPL-anchored Merkle roots.
 //
 // Usage:

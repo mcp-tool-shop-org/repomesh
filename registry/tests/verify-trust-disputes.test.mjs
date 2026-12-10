@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Registry domain — FC6 (#4 LSP-01) CONSUMER DISPLAY: verify-trust.mjs surfaces the DISPUTED state.
 //
 // build-trust.mjs (the producer) marks a release DISPUTED and writes `disputed`/`disputes`/`verdict`

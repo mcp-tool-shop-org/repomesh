@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Shipped XRPL anchor allowlist. One array, two names, so the in-repo verifier and the
 // published CLI cannot drift. Config may drop an account. Config may not add one.
 export const BUNDLED_TRUSTED_ANCHOR_ACCOUNTS = Object.freeze([

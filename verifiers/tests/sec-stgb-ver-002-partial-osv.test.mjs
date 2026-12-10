@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // STGB-VER-002 (real bug) — osvQueryAll must TOLERATE a per-package failure: one transient OSV error
 // must NOT abort the whole scan and throw away criticals already found in OTHER packages. Each
 // package is queried in its own try/catch; failures are recorded in results.failures; if ANY package

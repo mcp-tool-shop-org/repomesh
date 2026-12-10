@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // RepoMesh Attestor — emit a KeyRotation / KeyRevocation event AND apply the matching
 // node.json maintainer-window edit, against a LOCAL ledger checkout. This is the root-side
 // twin of `repomesh key rotate|revoke`; it reuses signEvent from verifiers/lib/common.mjs

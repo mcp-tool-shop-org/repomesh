@@ -132,98 +132,58 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 12,
+      "added": 4,
       "assigned": 0,
-      "changed": 59,
+      "changed": 197,
       "moved": 0,
-      "parts": 10,
+      "parts": 13,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
-        "kind": "cycle",
-        "sentence": "repomesh-cli now imports anchor, which closes the cycle repomesh-cli → anchor → repomesh-cli.",
-        "subjects": [
-          "repomesh-cli",
-          "anchor"
-        ]
-      },
-      {
         "kind": "door",
-        "sentence": "anchor-xrpl now also runs registry/scripts/build-trust.mjs and registry/scripts/build-verifiers.mjs.",
-        "subjects": [
-          ".github/workflows/anchor-xrpl.yml",
-          "registry/scripts/build-trust.mjs",
-          "registry/scripts/build-verifiers.mjs"
-        ]
-      },
-      {
-        "kind": "door",
-        "sentence": "attestor-ci now also runs anchor/xrpl/scripts/compute-root.mjs, registry/scripts/build-trust.mjs and registry/scripts/build-verifiers.mjs.",
-        "subjects": [
-          ".github/workflows/attestor-ci.yml",
-          "anchor/xrpl/scripts/compute-root.mjs",
-          "registry/scripts/build-trust.mjs",
-          "registry/scripts/build-verifiers.mjs"
-        ]
-      },
-      {
-        "kind": "door",
-        "sentence": "ledger-ci now also checks anchor/, attestor/, eslint.config.mjs and 8 more.",
+        "sentence": "ledger-ci now also runs scripts/check-spdx.mjs.",
         "subjects": [
           ".github/workflows/ledger-ci.yml",
-          "anchor/",
-          "attestor/",
-          "eslint.config.mjs",
+          "scripts/check-spdx.mjs"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": "anchor/xrpl/ is now read by CONTRIBUTING.md.",
+        "subjects": [
+          "anchor/xrpl/",
+          "CONTRIBUTING.md"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": "ledger/ is now also read by CONTRIBUTING.md and GOVERNANCE.md.",
+        "subjects": [
           "ledger/",
-          "packages/",
-          "pages/",
-          "policy/",
-          "registry/",
-          "scripts/",
-          "tools/",
-          "verifiers/"
+          "CONTRIBUTING.md",
+          "GOVERNANCE.md"
         ]
       },
       {
         "kind": "landing",
-        "sentence": "anchor/xrpl/manifests/all.json is now written by .github/workflows/attestor-ci.yml.",
+        "sentence": "packages/repomesh-cli/ is now also read by CONTRIBUTING.md and GOVERNANCE.md.",
         "subjects": [
-          "anchor/xrpl/manifests/all.json",
-          ".github/workflows/attestor-ci.yml"
+          "packages/repomesh-cli/",
+          "CONTRIBUTING.md",
+          "GOVERNANCE.md"
         ]
-      },
-      {
-        "kind": "landing",
-        "sentence": ".github/workflows/anchor-xrpl.yml is now also read by ledger/tests/attestor-pr-manifest.test.mjs.",
-        "subjects": [
-          ".github/workflows/anchor-xrpl.yml",
-          "ledger/tests/attestor-pr-manifest.test.mjs"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": ".github/workflows/attestor-ci.yml is now also read by ledger/tests/attestor-pr-manifest.test.mjs.",
-        "subjects": [
-          ".github/workflows/attestor-ci.yml",
-          "ledger/tests/attestor-pr-manifest.test.mjs"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "And 28 more new writers and readers of places.",
-        "subjects": []
       },
       {
         "kind": "counts",
-        "sentence": "12 files added and 59 changed content, across 10 parts.",
+        "sentence": "4 files added and 197 changed content, across 13 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "d6ec6b16f3b028e48423419b63dee6d35691819c",
-      "generatedAt": "2026-12-09T04:31:49.551Z"
+      "commit": "a527c07afab67ce31b494ab261528aa00ef00189",
+      "generatedAt": "2026-12-10T16:24:45.973Z"
     },
     "unchanged": false
   },
@@ -309,9 +269,9 @@
     "Window: 180 days; a pair counts from 3 shared commits, since 0 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "a527c07afab67ce31b494ab261528aa00ef00189",
+  "commit": "9d3fd280d4f211325051d2aef28cf761a2b2980e",
   "defaultBranch": "main",
-  "derived": "18 parts, mostly JavaScript (194 files), CSS (3), TypeScript (2), Astro (1) and shell (1). Work enters through 12 doors; the busiest is ledger-ci, which reaches 11 parts. It publishes @mcptoolshop/repomesh to npm and a container image. It deploys a site to GitHub Pages. People run repomesh. People import @mcptoolshop/repomesh. Other repositories use the RepoMesh verify-release action.",
+  "derived": "18 parts, mostly JavaScript (195 files), CSS (3), TypeScript (2), Astro (1) and shell (1). Work enters through 12 doors; the busiest is ledger-ci, which reaches 11 parts. It publishes @mcptoolshop/repomesh to npm and a container image. It deploys a site to GitHub Pages. People run repomesh. People import @mcptoolshop/repomesh. Other repositories use the RepoMesh verify-release action.",
   "doors": [
     {
       "checks": [
@@ -328,7 +288,7 @@
         "verifiers/"
       ],
       "checksCount": 11,
-      "checksMore": 164,
+      "checksMore": 165,
       "file": ".github/workflows/ledger-ci.yml",
       "id": ".github/workflows/ledger-ci.yml",
       "landings": [
@@ -338,6 +298,9 @@
         "registry/trust.json"
       ],
       "name": "ledger-ci",
+      "programs": [
+        "git"
+      ],
       "pushes": false,
       "reach": [
         {
@@ -383,7 +346,7 @@
         {
           "boundary": "scripts",
           "depth": 0,
-          "files": 2
+          "files": 3
         },
         {
           "boundary": "tools",
@@ -399,6 +362,7 @@
       "runs": [
         "ledger/scripts/validate-ledger.mjs",
         "packages/repomesh-cli/scripts/build.mjs",
+        "scripts/check-spdx.mjs",
         "anchor/xrpl/tests/",
         "attestor/tests/",
         "ledger/tests/",
@@ -410,8 +374,8 @@
         "tools/tests/",
         "verifiers/tests/"
       ],
-      "runsCount": 12,
-      "runsMore": 113,
+      "runsCount": 13,
+      "runsMore": 125,
       "sends": [],
       "stages": [],
       "triggers": [
@@ -1200,10 +1164,10 @@
       ]
     }
   ],
-  "generatedAt": "2026-12-10T16:24:45.973Z",
+  "generatedAt": "2026-12-10T17:04:22.033Z",
   "limits": [
     "108 imports could not be resolved: `attestor/tests/emit-key-event.test.mjs` imports a path built at run time, twice; `packages/repomesh-cli/tests/anchor-leaf-window.test.mjs` imports a path built at run time; `packages/repomesh-cli/tests/anchor-prev-chain.test.mjs` imports a path built at run time, twice; and 103 more.",
-    "2 reads use paths built at run time and are not named here.",
+    "1 write and 3 reads use paths built at run time and are not named here.",
     "23 writes go to places this repository does not track, so they are not listed as generated.",
     "66 writes and 171 reads go to a path their caller passes, not to this repository.",
     "7 writes and 13 reads go to the directory the command is run in (.repomesh-tmp/, anchor/ and ledger/) or a path their caller passes, not to this repository.",
@@ -1285,7 +1249,7 @@
     "verifiers": 62
   },
   "testedCodeParts": 9,
-  "unnamedWrites": 0,
+  "unnamedWrites": 1,
   "unread": [
     {
       "place": "registry/capabilities.json",

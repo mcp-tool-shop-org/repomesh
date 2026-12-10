@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // SEC-006 — SPDX AND/OR/paren expressions must be parsed before classification.
 //   OR  = any arm allowed.
 //   AND = every arm must be allowed (a copyleft arm poisons AND).

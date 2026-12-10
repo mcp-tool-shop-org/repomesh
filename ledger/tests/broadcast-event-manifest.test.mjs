@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Regression guard for release-event PRs (PR #162 / #154):
 // `repomesh-broadcast.yml` ("Append to ledger via PR") must regenerate `anchor/xrpl/manifests/all.json`
 // and `registry/trust.json` in the same commit as the appended event so ledger-ci's drift guard,
