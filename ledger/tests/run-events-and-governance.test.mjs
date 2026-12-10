@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // RepoMesh — Trio Phase 1 (GAPS §3 PR 3):
 //   Part 1: Run event attestation types (run.preregistered, run.outcome, cognate.root.anchored)
 //           and cross-event enforcement that run.outcome references a prior run.preregistered.

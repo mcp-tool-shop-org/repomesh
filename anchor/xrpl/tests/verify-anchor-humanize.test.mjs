@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Anchor domain — Stage C/D humanization amend tests.
 // Probes the legibility/degradation fixes that DON'T touch trust correctness:
 //   ANC-B06  resolvePartition signals a `since:` fallback (fellBack:true) when the boundary anchor

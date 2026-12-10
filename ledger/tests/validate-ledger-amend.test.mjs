@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // RepoMesh Ledger — Stage A amend wave tests (Schema + Ledger + Policy domain)
 // Probes the FULL invariant for each finding: LDG-001..008, D2 (attestor authz), D6 (sha256).
 //

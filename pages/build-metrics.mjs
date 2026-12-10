@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Build metrics history for dashboard sparklines and deltas.
 // Reads current registry data + previous metrics.json (if exists) to track history.
 // Output: registry/metrics.json

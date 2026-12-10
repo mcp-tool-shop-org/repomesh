@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Wave-B3 §13.1 residual-③ regression at verifiers/lib/common.mjs getPublicKeyForKeyId
 // (contract site 9).
 //

@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Deterministic fast-check property fuzz suite for verifier.policy.json fail-closed scoring & isolation invariants.
 
 import { describe, it } from "node:test";

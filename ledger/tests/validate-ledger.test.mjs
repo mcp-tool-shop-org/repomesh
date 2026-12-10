@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // RepoMesh Ledger — comprehensive validation test suite
 // Uses Node.js built-in test runner (node:test) + Ed25519 crypto
 

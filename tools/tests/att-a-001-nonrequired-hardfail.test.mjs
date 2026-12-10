@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // ATT-A-001 (HIGH) regression — tools/verify-release.mjs must HARD-FAIL on ANY validly-signed
 // trusted-attestor attestation whose result is "fail", EVEN when the attestation type is NOT in
 // the repo's profile-required set.

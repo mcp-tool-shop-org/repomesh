@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // SEC-004 — the repro verifier's BUILD allowlist must accept the SHIPPED config buildCommand
 // (config/verifier cannot drift), and an allowlist rejection / build failure must be NON-SCORING,
 // not warn=15pts.

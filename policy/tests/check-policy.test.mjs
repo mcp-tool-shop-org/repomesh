@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // RepoMesh Policy — Stage A amend tests (LDG-005 compareSemver NaN guard).
 //
 // check-policy.mjs is a top-level script that reads the ledger from REPOMESH_LEDGER_PATH and the

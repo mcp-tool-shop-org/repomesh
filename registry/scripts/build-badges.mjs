@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // RepoMesh Badge Generator — Generates SVG badges for each node's latest release.
 // Output: registry/badges/<org>/<repo>/integrity.svg, assurance.svg, anchored.svg
 

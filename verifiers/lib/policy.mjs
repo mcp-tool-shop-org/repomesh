@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // RepoMesh — verifier-plugin contract resolver (#7).
 //
 // THE CHECK-KINDS REGISTRY + NODE-KINDS PERMISSION MAP, resolved from verifier.policy.json.

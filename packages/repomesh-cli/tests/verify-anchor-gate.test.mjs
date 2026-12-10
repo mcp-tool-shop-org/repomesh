@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // D4 tests for verify-release --anchored fail-closed behavior (CLI-002 + CLI-008).
 // XRPL online verification is exercised separately/integration; here we prove the
 // fail-closed invariants that DON'T need a live ledger connection:

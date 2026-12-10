@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Stage C — retry chatter respects --quiet / --json (STGB-CLI-005).
 //
 // The "Retrying..." line is informational. It must:

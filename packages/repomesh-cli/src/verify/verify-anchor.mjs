@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // verify-anchor — Verify an XRPL anchor transaction from anywhere.
 // Fetches the tx from XRPL, recomputes the Merkle root from ledger data.
 import fs from "node:fs";

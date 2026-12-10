@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Build-time stats for the Astro landing page.
 // Reads registry JSON artifacts and writes site/src/stats.json.
 

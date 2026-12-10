@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Branch coverage suite for verify-license.mjs, verify-security.mjs, and verify-repro.mjs.
 
 import { describe, it } from "node:test";

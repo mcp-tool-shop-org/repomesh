@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // RepoMesh Policy Node — Enforces network-level invariants.
 // Checks: semver monotonicity, artifact hash uniqueness, required capabilities.
 //

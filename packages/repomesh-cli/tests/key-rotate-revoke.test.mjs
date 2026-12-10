@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // B-emit — `repomesh key rotate` / `repomesh key revoke` emission tests.
 // Contract: docs/contracts/key-lifecycle-contract.md §4 (event shapes), §7 (emission), §8 (binding).
 //

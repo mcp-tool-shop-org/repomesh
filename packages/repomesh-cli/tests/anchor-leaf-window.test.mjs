@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // WAVE-3 FIX 1 (convergence blocker): the packages verify-release copy resolved Merkle leaves for
 // an anchor ONLY via getPartitionEvents(manifest.partitionId). For a 'genesis'/'all' partition that
 // returns ALL current ledger events, so the root was recomputed over the FULL ledger (today: 46

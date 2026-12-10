@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // RepoMesh Ledger — immutability COVERAGE regression suite (LEDGER-A-001 / LEDGER-A-002 / LEDGER-A-008).
 //
 // The 2026-06-20 dogfood swarm found that committed Merkle manifests pinned only the first 8 of 47

@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Registry domain — FC2 (#1 F1): build-snippets.mjs must emit the canonical npx command.
 //
 // Contract (featureB-build-contract.md FC2): the verification snippet MUST use

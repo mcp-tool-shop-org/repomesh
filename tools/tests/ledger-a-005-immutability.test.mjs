@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // LEDGER-A-005 (HIGH) regression — tools/verify-release.mjs must FAIL when a LOCAL ledger has been
 // truncated/reordered relative to a COMMITTED anchor manifest's pinned Merkle root.
 //

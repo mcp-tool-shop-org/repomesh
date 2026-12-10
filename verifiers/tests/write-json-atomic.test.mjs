@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // STGB-TRUST-004 — writeJsonAtomic publishes a generated JSON file atomically (temp + rename), so a
 // crash mid-write can't leave a half-written, unparseable artifact in place. Pins:
 //   - the written content is byte-identical to the old direct fs.writeFileSync output

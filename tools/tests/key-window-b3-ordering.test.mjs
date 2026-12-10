@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Wave-B3 residual ③ regression — WIRED INTO tools/verify-release.mjs (contract §13.1). The tools
 // surface mirror of packages/repomesh-cli/tests/key-window-b3-ordering.test.mjs (the two verify
 // copies stay behaviorally identical). Drives `node tools/verify-release.mjs --json` against a

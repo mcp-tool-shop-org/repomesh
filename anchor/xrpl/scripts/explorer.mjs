@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // STGB-ANCHOR-001 — map a network token to its XRPL explorer host. The two production
 // networks have distinct explorers (testnet.xrpl.org vs livenet.xrpl.org). An unknown
 // network derives a host from the sanitized token. It never falls back to testnet.

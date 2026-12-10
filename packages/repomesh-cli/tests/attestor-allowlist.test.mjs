@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // D12 (CRITICAL #1): the consumer CLI carries a BUNDLED trusted-attestor allowlist (the 5 org
 // nodes; allowed kinds {attestor, registry}). A cryptographically VALID-signature attestation from
 // a node that is NOT in the allowlist (or is of a disallowed kind) is NOT a trusted attestor:

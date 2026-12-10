@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // STGB-VER-011 / FC11 — OSV result cache + bounded-concurrency pool + 429 backoff.
 //
 // Contract (featureB-build-contract.md FC11):

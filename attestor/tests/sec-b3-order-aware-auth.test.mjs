@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Wave-B3 §13.1 residual-③ regression at the attestor sig-chain (contract site 10).
 //
 // THE FINDING (cross-family re-verify, HIGH on an untrusted node.json source): the Wave-B2

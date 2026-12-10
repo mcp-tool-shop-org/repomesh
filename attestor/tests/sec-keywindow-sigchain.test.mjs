@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Key-lifecycle regression at the attestor sig-chain (contract site 10, §5.3 + §9/§10).
 //
 // THE BUG: attest-release's checkSignatureChain did an UNTIMED maintainers.find() and verified the

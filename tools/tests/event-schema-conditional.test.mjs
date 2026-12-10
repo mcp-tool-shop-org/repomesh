@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Regression tests for the key-lifecycle conditional event envelope (contract §3.2).
 //
 // TEST-FIRST: these assert the type-dispatched required-set:

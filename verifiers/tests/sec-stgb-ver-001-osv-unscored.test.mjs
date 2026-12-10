@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // STGB-VER-001 (Mike's policy) — when the OSV scan cannot actually run (OSV unreachable/timeout, OR
 // a per-package failure leaves some package unscanned), verify-security emits result 'unscored'
 // (0 assurance, reported MISSING), NOT 'warn'. A transient outage must never inflate the score.

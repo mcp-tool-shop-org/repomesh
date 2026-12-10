@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // RepoMesh Snippet Generator — Generates markdown verification snippets per repo.
 // Output: registry/snippets/<org>/<repo>.md
 //

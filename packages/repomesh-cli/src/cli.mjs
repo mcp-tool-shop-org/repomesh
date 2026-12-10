@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // @mcptoolshop/repomesh — Trust infrastructure for repo networks.
 // CLI entrypoint.
 import { Command, Option } from "commander";

@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // D19 (LOW #9): the two verify-release copies (tools/verify-release.mjs and
 // packages/repomesh-cli/src/verify/verify-release.mjs) must report the SAME `satisfied` array
 // for identical input. They previously diverged on `signature.chain`: the packages copy reported

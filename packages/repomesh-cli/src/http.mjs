@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Fetch helpers with retries and timeouts for remote verification.
 
 const MAX_RETRIES = 3;

@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Stage C — CLI exit-code contract + enum validation (STGB-CLI-002, STGB-CLI-003).
 //
 // The exit-code contract this CLI must honor for CI gating:

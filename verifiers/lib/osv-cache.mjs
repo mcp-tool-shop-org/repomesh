@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // RepoMesh Verifier — OSV result cache (FC11 / STGB-VER-011).
 //
 // A small, dependency-free, in-process cache keyed on the OSV coordinate (ecosystem, name, version).

@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Regression tests for the shared key-lifecycle predicate + trusted-time resolver
 // (contract §5, §9). These are the BUG'S regression: a compromised-but-still-listed key
 // scored full integrity because every site did an UNTIMED maintainers.find(). These tests

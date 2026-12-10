@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // FT-O-002 — machine-readable network STATUS endpoint (status.json).
 //
 // status.json is the single artifact an EXTERNAL system can poll to learn whether the

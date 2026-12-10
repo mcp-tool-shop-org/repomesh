@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Regression test for the rung-1 close-time source (contract §5.2): verifyAnchorTx must thread out
 // the XRPL ledger close-time of the anchor tx, derived from txData.date (Ripple epoch seconds) via
 // new Date((rippleEpochSeconds + 946684800) * 1000). This is the only TRUSTWORTHY clock for the

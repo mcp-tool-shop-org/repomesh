@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // RepoMesh Dependency Graph — Generates registry/dependencies.json
 // Maps: node → consumed capabilities → which nodes provide them.
 // Exposes role redundancy and unmet dependencies.

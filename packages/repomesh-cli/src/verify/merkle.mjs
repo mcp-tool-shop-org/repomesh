@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Merkle tree utilities — copied from anchor/xrpl/scripts/merkle.mjs
 // MUST stay byte-for-byte identical to the canonical anchor-side copy.
 import crypto from "node:crypto";

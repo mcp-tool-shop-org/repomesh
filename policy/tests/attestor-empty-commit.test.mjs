@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // The attestor cron must not fail when a counted "event" does not change the ledger.
 // Live failure (2026-09): a warnings-only policy file was a single "\n", `wc -l` reported 1,
 // the blank-line normalizer stripped it, and `git commit` exited 1 on a clean tree.

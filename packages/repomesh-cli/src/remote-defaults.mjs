@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Canonical raw GitHub URLs for remote verification (no clone required).
 // Override via env vars: REPOMESH_LEDGER_URL, REPOMESH_MANIFESTS_URL
 import fs from "node:fs";

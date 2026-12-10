@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Build timeline of anchors + releases for the dashboard.
 // Output: registry/timeline.json
 

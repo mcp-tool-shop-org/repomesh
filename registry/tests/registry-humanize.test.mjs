@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Registry domain — Stage C/D humanization amend tests (legibility + degradation, NOT correctness).
 // Probes the FULL invariant for each fix (additive only — no Stage A verdict is changed):
 //   STGB-VER-003  build-trust KEEPS each verifier source's `reason` string in

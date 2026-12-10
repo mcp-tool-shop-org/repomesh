@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // FC2 (#1 docs) + FC7 (#9 docs) — front-door honesty checks on the docs we own.
 // FC2: the public verify/onboarding path uses `npx @mcptoolshop/repomesh ...` (no git clone in the
 //      verify path; `node tools/...` is reserved for genuine operator/dev tasks).

@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // doctor — Diagnose a local repo's RepoMesh integration.
 // Validates node.json, profile, overrides, workflow against schemas.
 import fs from "node:fs";

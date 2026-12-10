@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 //
 // emit-anchor-event.mjs — turn a landed XRPL anchor (anchor-result.json) into a signed
 // AttestationPublished event for the local ledger.

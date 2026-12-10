@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Anchor domain — Stage A amend: D3 / ANC-003 Merkle v2 (RFC-6962, domain separation).
 //
 // Probes the FULL invariant:

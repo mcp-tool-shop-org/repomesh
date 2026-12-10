@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Deterministic fast-check property fuzz suite for RepoMesh ledger schemas and canonicalization.
 
 import { describe, it } from "node:test";

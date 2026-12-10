@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // repomesh key rotate / key revoke — build + sign + append a KeyRotation/KeyRevocation
 // event AND apply the matching node.json maintainer-window edit, against a LOCAL ledger
 // root the user points at (--local <dir> / --dir <dir>; default cwd). Never broadcasts.

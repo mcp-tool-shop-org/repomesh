@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Read-only watch. Compares the published rippled release and two amendment flags
 // to anchor/xrpl/watch-baseline.json. Prints JSON. Does not submit a transaction.
 import fs from "node:fs";

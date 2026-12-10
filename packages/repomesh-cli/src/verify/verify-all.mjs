@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // FC5 — verify-all: batch-verify many releases against ONE ledger load.
 //
 //   repomesh verify-all (--manifest <file> | --from-registry)

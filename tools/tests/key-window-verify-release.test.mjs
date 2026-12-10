@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Regression tests for the key-lifecycle window gate WIRED INTO tools/verify-release.mjs at the
 // two repo-bound / third-party key-resolution sites (contract §1 sites 6 findPublicKeyInRepo + 7
 // findPublicKeyAcrossNodes; applied per §5.3). tools/ runs OFFLINE => the SYNC resolver ladder.

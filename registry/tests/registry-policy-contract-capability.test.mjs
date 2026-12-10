@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // #7 verifier-plugin contract — build-trust NEW-CAPABILITY + v1-FALLBACK + REGISTERED≠TRUSTED tests.
 //
 // These prove the WHOLE POINT of #7: a new check kind is a verifier.policy.json edit, not a code edit.

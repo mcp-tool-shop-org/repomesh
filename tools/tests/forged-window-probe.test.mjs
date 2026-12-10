@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // COMPOSED FORGED-WINDOW PROBE — key-lifecycle re-audit (contract §9 / §10).
 //
 // This is the re-auditor's load-bearing artifact. It is NOT a per-site unit test (those already

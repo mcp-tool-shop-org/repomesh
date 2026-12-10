@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // End-to-end coverage test for build-badges, build-snippets, build-metrics, build-stats, and build-pages
 // invoking the real scripts in-place with REPOMESH_ROOT + REPOMESH_PAGES_OUT_DIR pointed at a temp copy
 // so V8 coverage attributes directly to the real repo files without touching committed artifacts.

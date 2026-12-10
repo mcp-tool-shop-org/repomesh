@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Branch coverage suite for tools/register-node.mjs and tools/repomesh.mjs CLI dispatch.
 
 import { describe, it } from "node:test";

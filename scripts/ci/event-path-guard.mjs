@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 /**
  * Offline lint helper for validating whether a change set modifies only the
  * three broadcast-appended ledger files as regular 100644 git blobs.

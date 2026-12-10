@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Anchor domain — Stage A fix-up WAVE 2: D16 (HIGH #3).
 //
 // The on-chain memo MUST self-describe its Merkle algorithm so the standalone verifier can

@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // #7 verifier-plugin contract — build-trust REGRESSION gate.
 //
 // THE NON-NEGOTIABLE GATE: after build-trust.mjs is refactored to read its check-kind config from the

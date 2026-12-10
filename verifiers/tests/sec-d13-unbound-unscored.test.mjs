@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // D13 (verifier half) — when an SBOM digest is missing/mismatched (digestStatus.bound===false),
 // BOTH verify-security.mjs and verify-license.mjs must emit result 'unscored' (NOT 'warn') so the
 // scorer awards 0 assurance points and the check is reported missing (SEC-002 honored across the

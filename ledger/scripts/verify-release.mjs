@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // RepoMesh Release Verifier
 // Usage: node verify-release.mjs --repo org/repo --version 1.2.3
 

@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 //
 // compute-root.mjs — compute the Merkle root + manifest for the partition to be anchored next.
 //

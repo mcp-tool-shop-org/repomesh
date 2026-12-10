@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Stage C — HUMANIZATION: trust-honesty + legibility regressions.
 //
 // These tests pin the corrected behavior of the public trust DASHBOARD:

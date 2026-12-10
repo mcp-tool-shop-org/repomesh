@@ -365,8 +365,8 @@
         "path": ".github/workflows/attestor-ci.yml"
       },
       {
-        "commits": 23,
-        "lines": 267,
+        "commits": 24,
+        "lines": 283,
         "path": ".github/workflows/ledger-ci.yml"
       },
       {
@@ -398,6 +398,11 @@
         "commits": 5,
         "lines": 58,
         "path": ".github/workflows/xrpl-watch.yml"
+      },
+      {
+        "commits": 1,
+        "lines": 31,
+        "path": ".gitignore"
       },
       {
         "commits": 23,
@@ -545,8 +550,8 @@
         "path": "anchor/xrpl/scripts/post-anchor.mjs"
       },
       {
-        "commits": 4,
-        "lines": 286,
+        "commits": 5,
+        "lines": 1012,
         "path": "anchor/xrpl/scripts/verify-anchor.mjs"
       },
       {
@@ -558,6 +563,11 @@
         "commits": 2,
         "lines": 482,
         "path": "anchor/xrpl/tests/anchor-writepath-stagec.test.mjs"
+      },
+      {
+        "commits": 1,
+        "lines": 103,
+        "path": "anchor/xrpl/tests/crypto-merkle.fuzz.test.mjs"
       },
       {
         "commits": 1,
@@ -615,8 +625,8 @@
         "path": "anchor/xrpl/watch-baseline.json"
       },
       {
-        "commits": 17,
-        "lines": 909,
+        "commits": 18,
+        "lines": 966,
         "path": "atlas/README.md"
       },
       {
@@ -625,18 +635,18 @@
         "path": "atlas/boundaries.yaml"
       },
       {
-        "commits": 17,
-        "lines": 4668,
+        "commits": 18,
+        "lines": 5069,
         "path": "atlas/page.json"
       },
       {
-        "commits": 17,
-        "lines": 7136,
+        "commits": 18,
+        "lines": 7372,
         "path": "atlas/statistics.json"
       },
       {
-        "commits": 17,
-        "lines": 41926,
+        "commits": 18,
+        "lines": 44724,
         "path": "atlas/structure.json"
       },
       {
@@ -735,6 +745,11 @@
         "path": "docs/xrpl-web3-6mo.study-swarm.dispatch.md"
       },
       {
+        "commits": 1,
+        "lines": 74,
+        "path": "eslint.config.mjs"
+      },
+      {
         "commits": 40,
         "lines": 139,
         "path": "ledger/events/events.jsonl"
@@ -785,8 +800,8 @@
         "path": "ledger/tests/attestor-pr-manifest.test.mjs"
       },
       {
-        "commits": 4,
-        "lines": 898,
+        "commits": 5,
+        "lines": 900,
         "path": "ledger/tests/broadcast-event-manifest.test.mjs"
       },
       {
@@ -795,29 +810,44 @@
         "path": "ledger/tests/immutability-coverage.test.mjs"
       },
       {
-        "commits": 3,
-        "lines": 1547,
+        "commits": 4,
+        "lines": 1548,
         "path": "ledger/tests/key-lifecycle.test.mjs"
       },
       {
-        "commits": 2,
-        "lines": 624,
-        "path": "ledger/tests/run-events-and-governance.test.mjs"
-      },
-      {
         "commits": 1,
-        "lines": 495,
-        "path": "ledger/tests/validate-ledger-amend.test.mjs"
+        "lines": 139,
+        "path": "ledger/tests/ledger-schema.fuzz.test.mjs"
       },
       {
         "commits": 3,
-        "lines": 747,
+        "lines": 627,
+        "path": "ledger/tests/run-events-and-governance.test.mjs"
+      },
+      {
+        "commits": 2,
+        "lines": 497,
+        "path": "ledger/tests/validate-ledger-amend.test.mjs"
+      },
+      {
+        "commits": 1,
+        "lines": 858,
+        "path": "ledger/tests/validate-ledger.test.mjs"
+      },
+      {
+        "commits": 4,
+        "lines": 749,
         "path": "ledger/tests/verifier-policy-contract.test.mjs"
       },
       {
-        "commits": 11,
-        "lines": 245,
+        "commits": 12,
+        "lines": 2610,
         "path": "package-lock.json"
+      },
+      {
+        "commits": 1,
+        "lines": 23,
+        "path": "package.json"
       },
       {
         "commits": 16,
@@ -860,6 +890,11 @@
         "path": "packages/repomesh-cli/src/cli.mjs"
       },
       {
+        "commits": 1,
+        "lines": 301,
+        "path": "packages/repomesh-cli/src/doctor.mjs"
+      },
+      {
         "commits": 5,
         "lines": 300,
         "path": "packages/repomesh-cli/src/http.mjs"
@@ -870,8 +905,8 @@
         "path": "packages/repomesh-cli/src/index.mjs"
       },
       {
-        "commits": 2,
-        "lines": 128,
+        "commits": 3,
+        "lines": 738,
         "path": "packages/repomesh-cli/src/init.mjs"
       },
       {
@@ -925,13 +960,13 @@
         "path": "packages/repomesh-cli/src/verify/verify-all.mjs"
       },
       {
-        "commits": 6,
-        "lines": 444,
+        "commits": 7,
+        "lines": 1250,
         "path": "packages/repomesh-cli/src/verify/verify-anchor.mjs"
       },
       {
-        "commits": 11,
-        "lines": 2211,
+        "commits": 12,
+        "lines": 2221,
         "path": "packages/repomesh-cli/src/verify/verify-release.mjs"
       },
       {
@@ -975,9 +1010,19 @@
         "path": "packages/repomesh-cli/tests/cli-features.test.mjs"
       },
       {
+        "commits": 1,
+        "lines": 242,
+        "path": "packages/repomesh-cli/tests/cli-flags.test.mjs"
+      },
+      {
         "commits": 2,
         "lines": 268,
         "path": "packages/repomesh-cli/tests/http-env-validation.test.mjs"
+      },
+      {
+        "commits": 1,
+        "lines": 261,
+        "path": "packages/repomesh-cli/tests/http-format-batch.test.mjs"
       },
       {
         "commits": 1,
@@ -993,6 +1038,11 @@
         "commits": 2,
         "lines": 130,
         "path": "packages/repomesh-cli/tests/http-retry-chatter.test.mjs"
+      },
+      {
+        "commits": 1,
+        "lines": 231,
+        "path": "packages/repomesh-cli/tests/init-and-anchor-branches.test.mjs"
       },
       {
         "commits": 3,
@@ -1020,8 +1070,8 @@
         "path": "packages/repomesh-cli/tests/key-window-verify-release.test.mjs"
       },
       {
-        "commits": 5,
-        "lines": 1829,
+        "commits": 6,
+        "lines": 1831,
         "path": "packages/repomesh-cli/tests/key-window.test.mjs"
       },
       {
@@ -1065,8 +1115,8 @@
         "path": "packages/repomesh-cli/tests/schema-sha256.test.mjs"
       },
       {
-        "commits": 1,
-        "lines": 556,
+        "commits": 2,
+        "lines": 558,
         "path": "packages/repomesh-cli/tests/sec-anchor-ledger-order.test.mjs"
       },
       {
@@ -1100,8 +1150,8 @@
         "path": "packages/repomesh-cli/tests/verify-anchor-gate.test.mjs"
       },
       {
-        "commits": 3,
-        "lines": 743,
+        "commits": 4,
+        "lines": 744,
         "path": "packages/repomesh-cli/tests/verify-gate.test.mjs"
       },
       {
@@ -1120,18 +1170,18 @@
         "path": "pages/assets/style.css"
       },
       {
-        "commits": 3,
-        "lines": 95,
+        "commits": 4,
+        "lines": 373,
         "path": "pages/build-metrics.mjs"
       },
       {
-        "commits": 5,
-        "lines": 1003,
+        "commits": 6,
+        "lines": 2957,
         "path": "pages/build-pages.mjs"
       },
       {
-        "commits": 3,
-        "lines": 95,
+        "commits": 4,
+        "lines": 305,
         "path": "pages/build-stats.mjs"
       },
       {
@@ -1145,9 +1195,14 @@
         "path": "pages/build-timeline.mjs"
       },
       {
-        "commits": 4,
-        "lines": 304,
+        "commits": 5,
+        "lines": 883,
         "path": "pages/tests/build-pages.test.mjs"
+      },
+      {
+        "commits": 1,
+        "lines": 91,
+        "path": "pages/tests/metrics-stats-pages-e2e.test.mjs"
       },
       {
         "commits": 2,
@@ -1220,18 +1275,18 @@
         "path": "registry/nodes.json"
       },
       {
-        "commits": 3,
-        "lines": 116,
+        "commits": 4,
+        "lines": 366,
         "path": "registry/scripts/build-anchors.mjs"
       },
       {
-        "commits": 3,
-        "lines": 175,
+        "commits": 4,
+        "lines": 459,
         "path": "registry/scripts/build-badges.mjs"
       },
       {
-        "commits": 1,
-        "lines": 136,
+        "commits": 2,
+        "lines": 138,
         "path": "registry/scripts/build-snippets.mjs"
       },
       {
@@ -1250,8 +1305,8 @@
         "path": "registry/scripts/event-cache.mjs"
       },
       {
-        "commits": 3,
-        "lines": 112,
+        "commits": 4,
+        "lines": 846,
         "path": "registry/scripts/verify-trust.mjs"
       },
       {
@@ -1271,6 +1326,11 @@
       },
       {
         "commits": 1,
+        "lines": 148,
+        "path": "registry/tests/policy-scoring.fuzz.test.mjs"
+      },
+      {
+        "commits": 1,
         "lines": 473,
         "path": "registry/tests/registry-amend-wave2.test.mjs"
       },
@@ -1285,18 +1345,18 @@
         "path": "registry/tests/registry-ci-follower.test.mjs"
       },
       {
-        "commits": 1,
-        "lines": 228,
+        "commits": 2,
+        "lines": 232,
         "path": "registry/tests/registry-disputes.test.mjs"
       },
       {
-        "commits": 2,
-        "lines": 272,
+        "commits": 3,
+        "lines": 275,
         "path": "registry/tests/registry-humanize.test.mjs"
       },
       {
-        "commits": 2,
-        "lines": 958,
+        "commits": 3,
+        "lines": 1913,
         "path": "registry/tests/registry-key-window.test.mjs"
       },
       {
@@ -1315,8 +1375,8 @@
         "path": "registry/tests/registry-scoring-amend.test.mjs"
       },
       {
-        "commits": 2,
-        "lines": 360,
+        "commits": 3,
+        "lines": 720,
         "path": "registry/tests/registry-untrusted-cause.test.mjs"
       },
       {
@@ -1430,13 +1490,18 @@
         "path": "tools/init-node.mjs"
       },
       {
+        "commits": 1,
+        "lines": 300,
+        "path": "tools/join-node.mjs"
+      },
+      {
         "commits": 2,
         "lines": 28,
         "path": "tools/keygen.mjs"
       },
       {
-        "commits": 1,
-        "lines": 46,
+        "commits": 2,
+        "lines": 578,
         "path": "tools/register-node.mjs"
       },
       {
@@ -1460,9 +1525,14 @@
         "path": "tools/tests/event-schema-conditional.test.mjs"
       },
       {
-        "commits": 2,
-        "lines": 1162,
+        "commits": 3,
+        "lines": 2320,
         "path": "tools/tests/forged-window-probe.test.mjs"
+      },
+      {
+        "commits": 1,
+        "lines": 124,
+        "path": "tools/tests/init-register-keygen.test.mjs"
       },
       {
         "commits": 2,
@@ -1485,13 +1555,13 @@
         "path": "tools/tests/satisfied-alignment.test.mjs"
       },
       {
-        "commits": 4,
-        "lines": 1256,
+        "commits": 5,
+        "lines": 1259,
         "path": "tools/tests/sec-b2-composed-cross-layer-probe.test.mjs"
       },
       {
-        "commits": 3,
-        "lines": 1302,
+        "commits": 4,
+        "lines": 2599,
         "path": "tools/tests/sec-b3-end-to-end-exploit-probe.test.mjs"
       },
       {
@@ -1505,8 +1575,8 @@
         "path": "tools/tests/verify-action.test.mjs"
       },
       {
-        "commits": 11,
-        "lines": 1553,
+        "commits": 12,
+        "lines": 1557,
         "path": "tools/verify-release.mjs"
       },
       {
@@ -1570,13 +1640,13 @@
         "path": "verifiers/package.json"
       },
       {
-        "commits": 1,
-        "lines": 180,
+        "commits": 2,
+        "lines": 972,
         "path": "verifiers/repro/scripts/verify-repro.mjs"
       },
       {
-        "commits": 1,
-        "lines": 348,
+        "commits": 2,
+        "lines": 1118,
         "path": "verifiers/security/scripts/verify-security.mjs"
       },
       {
@@ -1590,9 +1660,14 @@
         "path": "verifiers/tests/anchor-notes-parser.test.mjs"
       },
       {
-        "commits": 5,
-        "lines": 1829,
+        "commits": 6,
+        "lines": 1831,
         "path": "verifiers/tests/key-window.test.mjs"
+      },
+      {
+        "commits": 1,
+        "lines": 197,
+        "path": "verifiers/tests/license-security-branches.test.mjs"
       },
       {
         "commits": 1,
@@ -1625,8 +1700,8 @@
         "path": "verifiers/tests/sec-008-readevents.test.mjs"
       },
       {
-        "commits": 2,
-        "lines": 326,
+        "commits": 3,
+        "lines": 651,
         "path": "verifiers/tests/sec-b2-nodejson-strip.test.mjs"
       },
       {
@@ -1645,8 +1720,8 @@
         "path": "verifiers/tests/sec-d15-failseverities-union.test.mjs"
       },
       {
-        "commits": 2,
-        "lines": 346,
+        "commits": 3,
+        "lines": 688,
         "path": "verifiers/tests/sec-keywindow-common.test.mjs"
       },
       {
@@ -1690,9 +1765,9 @@
     "level": "low",
     "reason": "fewer than 25 source files reach 10 revisions in the window"
   },
-  "generatedAt": "2026-12-10T16:24:45.973Z",
+  "generatedAt": "2026-12-10T17:04:22.033Z",
   "generatedFrom": {
-    "commit": "a527c07afab67ce31b494ab261528aa00ef00189"
+    "commit": "9d3fd280d4f211325051d2aef28cf761a2b2980e"
   },
   "packageImports": {
     "filesWithLeftOutImports": 0,
@@ -2036,8 +2111,8 @@
     "floor": "fallen",
     "floorHeld": false,
     "floorTrigger": "revision-depth",
-    "headDate": "2026-12-10T11:01:54-05:00",
-    "inScopeFiles": 330,
+    "headDate": "2026-12-10T11:28:46-05:00",
+    "inScopeFiles": 334,
     "pinnedStart": null,
     "priorFloor": "fallen",
     "qualifyingCommits": 110,
@@ -2045,7 +2120,7 @@
     "revisions": 5,
     "shared": 10,
     "sharedFloorUsed": 3,
-    "since": "2026-06-13T16:01:54.000Z",
+    "since": "2026-06-13T16:28:46.000Z",
     "sourceExtensions": [
       ".js",
       ".mjs",

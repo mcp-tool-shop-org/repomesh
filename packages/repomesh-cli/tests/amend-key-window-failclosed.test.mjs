@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // STAGE-A AMEND — fail-closed hardening of the key-validity predicate.
 //   VER-A-001: a non-usable (NaN/Invalid Date) trusted time must FAIL CLOSED for a windowed key.
 //   VER-A-002: revocationReason must be canonicalized (trim+lowercase) and any unknown/mis-cased

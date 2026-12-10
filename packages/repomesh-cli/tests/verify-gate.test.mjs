@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // Full-invariant tests for the published-CLI verify-release gate:
 //   D1  — repo-bound signer resolution for ReleasePublished
 //   D5  — attestation gate (CLI-001 headline + CLI-003 latest-per-(type,signer))

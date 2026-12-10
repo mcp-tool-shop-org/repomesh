@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // init — Generate onboarding files for a repo joining RepoMesh.
 // Works standalone (from npm install) — uses packaged templates/profiles.
 import fs from "node:fs";

@@ -1,3 +1,5 @@
+// Copyright (c) 2026 MCP Tool Shop
+// SPDX-License-Identifier: MIT
 // SEC-003 — repomesh.overrides.json must validate against its schema at load; reject on failure.
 // The bare-string ignoreVulns branch is GONE — entries must be {id, justification(minLen 10)}.
 // List size is capped. A path-traversal repo id is rejected.
