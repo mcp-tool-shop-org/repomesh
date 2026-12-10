@@ -5,7 +5,20 @@ sidebar:
   order: 5
 ---
 
-This page covers 2.4.0 and 2.5.0, which ship together as 2.5.0, and the 2.5.1 hardening release. The full list is in the repository's [CHANGELOG.md](https://github.com/mcp-tool-shop-org/repomesh/blob/main/CHANGELOG.md).
+This page covers the 2.4 and 2.5 releases through **2.5.4**. The full list is in the repository's [CHANGELOG.md](https://github.com/mcp-tool-shop-org/repomesh/blob/main/CHANGELOG.md).
+
+## 2.5.4: strict linting, fuzzing, coverage floors, and SPDX governance
+
+- **Strict ESLint 9 (`eslint.config.mjs`)** wired into `ledger-ci.yml` with zero errors and zero warnings across every tracked `.mjs` module.
+- **Property-based fuzzing (`fast-check`)**: 3 seeded fuzz suites covering ledger schema validation, Ed25519/Merkle proofs, and policy scoring.
+- **Merged V8 coverage floors via `c8`**: ratcheted from unmerged `57%` lines to **`85%` lines and `75%` branches** across all 10 test suites (`1,152` passing tests).
+- **Per-verifier attribution & D6 digest binding**: `attestor-ci.yml` and `anchor-xrpl.yml` regenerate `all.json`, `trust.json`, and `verifiers.json` together, attribute attestations with per-verifier `REPOMESH_KEY_ID`, and bind SBOM/provenance artifacts by SHA-256 digest in broadcast templates.
+- **Verifier hardening & XRPL baseline sync**: `STGB-VER-004` fail-closed SBOM fetch handling in `verify-license.mjs` and `rippled 3.5.0` (`BatchV1_1`) watch baseline.
+- **SPDX & governance**: CI-enforced per-file Copyright + `SPDX-License-Identifier: MIT` headers (`scripts/check-spdx.mjs`) plus `MAINTAINERS.md`, `GOVERNANCE.md`, `CONTRIBUTING.md`, and `ROADMAP.md`.
+
+## 2.5.2–2.5.3: OpenSSF Scorecard & supply-chain hardening
+
+- Pinned all GitHub Actions to 40-character commit SHAs, enforced top-level `permissions: {}` across every workflow, digest-pinned the `Dockerfile` base image, switched `release.yml` to Node 24 OIDC Trusted Publishing, and added Sigstore SLSA build provenance (`actions/attest-build-provenance`).
 
 ## 2.5.1: verification hardening
 
@@ -27,7 +40,7 @@ The guard's functions (`KNOWN_TESTNET_WS_URLS`, `normalizeWsUrl`, `assertPosting
 
 ## 2.5.0: a required test gate
 
-`ledger-ci.yml` runs all 9 `node --test` suites on every pull request and on pushes to `main` that touch code. It measures coverage (`--experimental-test-coverage`) against a line floor of 57%, then runs `npm audit --audit-level=high --omit=dev` for the root, `anchor/xrpl` and `ledger`. Its `validate-ledger` and `test` jobs are required checks on `main`, and `registry-ci.yml` follows `ledger-ci` via `workflow_run` only after a green push on `main`.
+`ledger-ci.yml` runs strict ESLint 9 (`npm run lint`), per-file SPDX verification (`node scripts/check-spdx.mjs`), and all 10 `node --test` suites (including 3 `fast-check` fuzz suites) on every pull request and on pushes to `main` that touch code. It measures merged V8 coverage via `c8` against floors of **85% lines and 75% branches**, then runs `npm audit --audit-level=high --omit=dev` for the root, `anchor/xrpl` and `ledger`. Its `validate-ledger` and `test` jobs are required checks on `main`, and `registry-ci.yml` follows `ledger-ci` via `workflow_run` only after a green push on `main`.
 
 ## 2.4.0: run attestations from Cognate
 

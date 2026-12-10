@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [2.5.4] - 2026-12-10
+
+### Security & Quality
+
+- Bound SBOM and provenance attestations by D6 `sha256` digest in the bundled `repomesh-broadcast.yml` template ([#184](https://github.com/mcp-tool-shop-org/repomesh/pull/184)).
+- Added strict ESLint 9, 3 deterministic `fast-check` fuzz suites, merged `c8` `85%` line / `75%` branch CI coverage floors, per-file SPDX header enforcement (`scripts/check-spdx.mjs`), and `MAINTAINERS.md` / `GOVERNANCE.md` / `CONTRIBUTING.md` / `ROADMAP.md` ([#189](https://github.com/mcp-tool-shop-org/repomesh/pull/189), [#190](https://github.com/mcp-tool-shop-org/repomesh/pull/190)).
+
 ## [2.5.3] - 2026-12-08
 
 ### Security

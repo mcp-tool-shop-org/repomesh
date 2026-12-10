@@ -31,12 +31,13 @@ Attestia, Cognate, and RepoMesh are three products.
 
 ## What's new in 2.4 and 2.5
 
-**Version 2.5.1.**
+**Version 2.5.4.**
 
+- **2.5.4: strict linting, fuzzing, coverage floors, and SPDX governance.** Added flat ESLint 9 (`eslint.config.mjs`, 0 errors/warnings), 3 deterministic `fast-check` fuzz suites (`ledger-schema`, `crypto-merkle`, `policy-scoring`), merged `c8` V8 coverage gates (`>= 85%` lines, `>= 75%` branches across all 10 test suites / 1,152 tests), per-file SPDX header enforcement (`scripts/check-spdx.mjs`), D6 `sha256` digest binding in broadcast templates, `STGB-VER-004` SBOM fetch handling, and `MAINTAINERS.md` / `GOVERNANCE.md` / `CONTRIBUTING.md` / `ROADMAP.md`.
+- **2.5.2–2.5.3: OpenSSF Scorecard & supply-chain hardening.** Pinned all GitHub Actions to 40-character SHAs, scoped top-level `permissions: {}` across every workflow, digest-pinned the `Dockerfile` base image, enabled Sigstore SLSA build provenance (`actions/attest-build-provenance`), and published the OpenSSF Best Practices badge (`#17688`).
 - **2.5.1: verification hardening.** When a verifier signs more than one verdict for the same check, every consumer now picks the latest by ledger position, not by the signer's own timestamp. A missing or malformed `verifier.policy.json` now fails closed, and any check type the policy does not know is treated as closed in every mode.
-
 - **2.5.0: anchor posting fails closed.** `post-anchor.mjs` refuses to post, and opens no connection, unless the config says `testnet` and the WebSocket URL is a known testnet endpoint. An environment variable alone can't switch posting to mainnet. See [XRPL Anchoring (Testnet Guard)](#xrpl-anchoring-testnet-guard).
-- **2.5.0: a required test gate.** Every pull request runs all 9 `node --test` suites with a line-coverage floor and a production `npm audit` at `high`. `validate-ledger` and `test` are required checks on `main`, and `registry-ci.yml` now runs only after `ledger-ci` succeeds on `main`.
+- **2.5.0: a required test gate.** `validate-ledger` and `test` are required checks on `main`, and `registry-ci.yml` now runs only after `ledger-ci` succeeds on `main`.
 - **2.4.0: run attestations from Cognate.** The ledger accepts three new attestation types, `run.preregistered`, `run.outcome` and `cognate.root.anchored`, each with a `sha256` digest and a `urn:cognate:...` URI. Only a `governance` node on both `trustedAttestors` and `trustedRunAttestors` (today, `mcp-tool-shop-org/cognate`) may sign them, and it may sign nothing else. Every `run.outcome` must reference a `run.preregistered` event already on the ledger.
 - **2.4.0: the signing contract is checked.** An Ed25519 signature must be over the 32 raw bytes of `canonicalHash`. The validator names and refuses a signature made over the canonical JSON text or over the 64-character hex string.
 
@@ -474,16 +475,20 @@ verification, the trusted-attestor allowlist, and input validation across the CL
 anchor, verifier, and tools layers.
 
 ```bash
-# Run every suite and read the exact pass/fail counts from the summary footer:
-node --test $(git ls-files '*.test.mjs')
+# Run lint, SPDX header verification, and all 10 test suites (including fast-check fuzzing) under c8 coverage floors:
+npm run lint
+npm run check:spdx
+npm run test:coverage
 ```
 
 The test count grows as suites are added — run the command above for the current total
 rather than relying on a number that drifts out of date.
 
-CI runs the same 9 suites on every pull request (`ledger-ci.yml`, the required `test` check), with
-`--experimental-test-coverage` and a line-coverage floor (`--test-coverage-lines=57`), then
-`npm audit --audit-level=high --omit=dev` for the root, `anchor/xrpl` and `ledger`.
+CI runs strict ESLint 9 (`npm run lint`), per-file SPDX verification (`node scripts/check-spdx.mjs`),
+all 10 test suites (including 3 deterministic `fast-check` fuzz suites) under `c8` merged V8 coverage
+floors (`--lines 85 --branches 75`), `validate-ledger`, and `npm audit --audit-level=high --omit=dev`
+for the root, `anchor/xrpl` and `ledger` on every pull request (`ledger-ci.yml`, required `validate-ledger`
+and `test` checks).
 
 ## License
 

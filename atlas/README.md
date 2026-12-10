@@ -1,18 +1,14 @@
 # repomesh: how it works
 
-Mapped at 2026-12-10 from commit 9d3fd28 by Atlas 1.28.0.
+Mapped at 2026-12-10 from commit eb164a3 by Atlas 1.28.0.
 
 ## What this is
 
 18 parts, mostly JavaScript (195 files), CSS (3), TypeScript (2), Astro (1) and shell (1). Work enters through 12 doors; the busiest is ledger-ci, which reaches 11 parts. It publishes @mcptoolshop/repomesh to npm and a container image. It deploys a site to GitHub Pages. People run repomesh. People import @mcptoolshop/repomesh. Other repositories use the RepoMesh verify-release action.
 
-## What changed since 2026-12-10 (a527c07)
+## What changed since 2026-12-10 (9d3fd28)
 
-- ledger-ci now also runs scripts/check-spdx.mjs.
-- anchor/xrpl/ is now read by CONTRIBUTING.md.
-- ledger/ is now also read by CONTRIBUTING.md and GOVERNANCE.md.
-- packages/repomesh-cli/ is now also read by CONTRIBUTING.md and GOVERNANCE.md.
-- 4 files added and 197 changed content, across 13 parts.
+Nothing structural changed since 2026-12-10; 13 files changed content.
 
 ## What comes in
 
