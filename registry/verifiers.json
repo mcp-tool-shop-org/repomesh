@@ -30,7 +30,7 @@
       "checks": [
         "ledger.anchor"
       ],
-      "lastRun": null
+      "lastRun": "2026-12-10T16:00:43.431Z"
     }
   ],
   "coverage": {
@@ -192,6 +192,11 @@
           "security.scan",
           "repro.build"
         ],
+        "expected": [],
+        "missing": []
+      },
+      "0.0.0-since-2026-11-26T00-26-38.871Z": {
+        "completed": [],
         "expected": [],
         "missing": []
       }

@@ -1,0 +1,14 @@
+{
+  "v": 1,
+  "algo": "sha256-merkle-v2",
+  "partitionId": "since:2026-11-26T00:26:38.871Z",
+  "network": "testnet",
+  "prev": "1c8e84c01b03633f092276b2287bd94d03f073503ea1aa5dee54ed0f73a0b703",
+  "range": [
+    "ae1b1e47b2c98b1e96117782a53c8cbca484801e9c7d991652f8ddebd0492158",
+    "195cb99996b7a0bdb20076a518551e594833116346188c867b39c9590f281a22"
+  ],
+  "count": 22,
+  "root": "6613626a8dde81537481d06e4be3c9d324e264256291718fa56d62404c177296",
+  "manifestHash": "75b09f122e2c82490677e637ed5465256f3b9e9ef59c5acdd2af9d18f94aeea3"
+}
