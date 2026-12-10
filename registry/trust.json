@@ -5,14 +5,112 @@
     "commit": "1c107e2996af8a67bdc0ed1a0fde26b0f03180f2",
     "timestamp": "2026-12-09T04:35:20.070Z",
     "artifactCount": 1,
-    "attestations": [],
-    "attestationSources": {},
+    "attestations": [
+      {
+        "kind": "sbom.present",
+        "result": "pass",
+        "reason": "Release includes SBOM attestation"
+      },
+      {
+        "kind": "provenance.present",
+        "result": "pass",
+        "reason": "Release includes build provenance"
+      },
+      {
+        "kind": "signature.chain",
+        "result": "pass",
+        "reason": ""
+      },
+      {
+        "kind": "license.audit",
+        "result": "unscored",
+        "reason": "SBOM could not be fetched/parsed from https://github.com/mcp-tool-shop-org/repomesh/releases/download/v2.5.3/sbom.json: HTTP 404 Not Found"
+      },
+      {
+        "kind": "security.scan",
+        "result": "unscored",
+        "reason": "SBOM could not be fetched/parsed from https://github.com/mcp-tool-shop-org/repomesh/releases/download/v2.5.3/sbom.json: HTTP 404 Not Found"
+      },
+      {
+        "kind": "repro.build",
+        "result": "unscored",
+        "reason": "Build/clone failed: Docker build failed for mcp-tool-shop-org/repomesh@v2.5.3 in node:22-bookworm: Command failed: docker run --rm -v /tmp/repro-JanY7U/source:/w -w /w node:22-bookworm sh -c npm ci && npm run build && np"
+      }
+    ],
+    "attestationSources": {
+      "sbom.present": {
+        "consensus": "pass",
+        "sources": [
+          {
+            "result": "pass",
+            "reason": "Release includes SBOM attestation",
+            "node": "mcp-tool-shop-org/repomesh",
+            "timestamp": "2026-12-10T15:45:58.702Z"
+          }
+        ]
+      },
+      "provenance.present": {
+        "consensus": "pass",
+        "sources": [
+          {
+            "result": "pass",
+            "reason": "Release includes build provenance",
+            "node": "mcp-tool-shop-org/repomesh",
+            "timestamp": "2026-12-10T15:45:58.702Z"
+          }
+        ]
+      },
+      "signature.chain": {
+        "consensus": "pass",
+        "sources": [
+          {
+            "result": "pass",
+            "reason": "",
+            "node": "mcp-tool-shop-org/repomesh",
+            "timestamp": "2026-12-10T15:45:58.702Z"
+          }
+        ]
+      },
+      "license.audit": {
+        "consensus": "unscored",
+        "sources": [
+          {
+            "result": "unscored",
+            "reason": "SBOM could not be fetched/parsed from https://github.com/mcp-tool-shop-org/repomesh/releases/download/v2.5.3/sbom.json: HTTP 404 Not Found",
+            "node": "mcp-tool-shop-org/repomesh-license-verifier",
+            "timestamp": "2026-12-10T15:46:01.577Z"
+          }
+        ]
+      },
+      "security.scan": {
+        "consensus": "unscored",
+        "sources": [
+          {
+            "result": "unscored",
+            "reason": "SBOM could not be fetched/parsed from https://github.com/mcp-tool-shop-org/repomesh/releases/download/v2.5.3/sbom.json: HTTP 404 Not Found",
+            "node": "mcp-tool-shop-org/repomesh-security-verifier",
+            "timestamp": "2026-12-10T15:46:03.617Z"
+          }
+        ]
+      },
+      "repro.build": {
+        "consensus": "unscored",
+        "sources": [
+          {
+            "result": "unscored",
+            "reason": "Build/clone failed: Docker build failed for mcp-tool-shop-org/repomesh@v2.5.3 in node:22-bookworm: Command failed: docker run --rm -v /tmp/repro-JanY7U/source:/w -w /w node:22-bookworm sh -c npm ci && npm run build && np",
+            "node": "mcp-tool-shop-org/repomesh-repro-verifier",
+            "timestamp": "2026-12-10T15:46:29.735Z"
+          }
+        ]
+      }
+    },
     "policyViolations": [],
     "disputes": [],
     "ignoredDisputes": [],
     "disputed": false,
-    "trustScore": 45,
-    "integrityScore": 45,
+    "trustScore": 100,
+    "integrityScore": 100,
     "assuranceScore": 0,
     "profileId": null,
     "expectedChecks": [
@@ -31,17 +129,17 @@
     },
     "assuranceBreakdown": {
       "license.audit": {
-        "result": "missing",
+        "result": "unscored",
         "points": 0,
         "max": 30
       },
       "security.scan": {
-        "result": "missing",
+        "result": "unscored",
         "points": 0,
         "max": 40
       },
       "repro.build": {
-        "result": "missing",
+        "result": "unscored",
         "points": 0,
         "max": 30
       }
@@ -49,16 +147,82 @@
     "completedChecks": [
       "signed",
       "hasArtifacts",
-      "noPolicyViolations"
-    ],
-    "missingChecks": [
+      "noPolicyViolations",
       "sbom.present",
       "provenance.present",
       "signature.chain"
     ],
-    "verdict": "PARTIAL",
-    "trustSummary": "PARTIAL (integrity 45/100) — missing: sbom.present, provenance.present, signature.chain",
-    "assuranceConsensus": {}
+    "missingChecks": [],
+    "verdict": "VERIFIED",
+    "trustSummary": "VERIFIED (integrity 100/100) — all required checks satisfied",
+    "assuranceConsensus": {
+      "sbom.present": {
+        "consensus": "pass",
+        "sourceCount": 1,
+        "sources": [
+          {
+            "node": "mcp-tool-shop-org/repomesh",
+            "result": "pass",
+            "reason": "Release includes SBOM attestation"
+          }
+        ]
+      },
+      "provenance.present": {
+        "consensus": "pass",
+        "sourceCount": 1,
+        "sources": [
+          {
+            "node": "mcp-tool-shop-org/repomesh",
+            "result": "pass",
+            "reason": "Release includes build provenance"
+          }
+        ]
+      },
+      "signature.chain": {
+        "consensus": "pass",
+        "sourceCount": 1,
+        "sources": [
+          {
+            "node": "mcp-tool-shop-org/repomesh",
+            "result": "pass",
+            "reason": ""
+          }
+        ]
+      },
+      "license.audit": {
+        "consensus": "unscored",
+        "sourceCount": 1,
+        "sources": [
+          {
+            "node": "mcp-tool-shop-org/repomesh-license-verifier",
+            "result": "unscored",
+            "reason": "SBOM could not be fetched/parsed from https://github.com/mcp-tool-shop-org/repomesh/releases/download/v2.5.3/sbom.json: HTTP 404 Not Found"
+          }
+        ]
+      },
+      "security.scan": {
+        "consensus": "unscored",
+        "sourceCount": 1,
+        "sources": [
+          {
+            "node": "mcp-tool-shop-org/repomesh-security-verifier",
+            "result": "unscored",
+            "reason": "SBOM could not be fetched/parsed from https://github.com/mcp-tool-shop-org/repomesh/releases/download/v2.5.3/sbom.json: HTTP 404 Not Found"
+          }
+        ]
+      },
+      "repro.build": {
+        "consensus": "unscored",
+        "sourceCount": 1,
+        "sources": [
+          {
+            "node": "mcp-tool-shop-org/repomesh-repro-verifier",
+            "result": "unscored",
+            "reason": "Build/clone failed: Docker build failed for mcp-tool-shop-org/repomesh@v2.5.3 in node:22-bookworm: Command failed: docker run --rm -v /tmp/repro-JanY7U/source:/w -w /w node:22-bookworm sh -c npm ci && npm run build && np"
+          }
+        ]
+      }
+    }
   },
   {
     "repo": "mcp-tool-shop-org/repomesh",
@@ -66,14 +230,112 @@
     "commit": "1ab1b9f39bcc1f6ff01d3da1d022cb41fdae4f52",
     "timestamp": "2026-12-07T17:05:10.526Z",
     "artifactCount": 1,
-    "attestations": [],
-    "attestationSources": {},
+    "attestations": [
+      {
+        "kind": "sbom.present",
+        "result": "pass",
+        "reason": "Release includes SBOM attestation"
+      },
+      {
+        "kind": "provenance.present",
+        "result": "pass",
+        "reason": "Release includes build provenance"
+      },
+      {
+        "kind": "signature.chain",
+        "result": "pass",
+        "reason": ""
+      },
+      {
+        "kind": "license.audit",
+        "result": "unscored",
+        "reason": "SBOM attestation carries no sha256 digest; cannot bind license audit to fetched SBOM bytes. No assurance credit."
+      },
+      {
+        "kind": "security.scan",
+        "result": "unscored",
+        "reason": "SBOM attestation carries no sha256 digest; cannot bind trust to fetched SBOM bytes. No assurance credit."
+      },
+      {
+        "kind": "repro.build",
+        "result": "unscored",
+        "reason": "Build/clone failed: Docker build failed for mcp-tool-shop-org/repomesh@v2.5.2 in node:22-bookworm: Command failed: docker run --rm -v /tmp/repro-4uDOxQ/source:/w -w /w node:22-bookworm sh -c npm ci && npm run build && np"
+      }
+    ],
+    "attestationSources": {
+      "sbom.present": {
+        "consensus": "pass",
+        "sources": [
+          {
+            "result": "pass",
+            "reason": "Release includes SBOM attestation",
+            "node": "mcp-tool-shop-org/repomesh",
+            "timestamp": "2026-12-10T15:45:58.701Z"
+          }
+        ]
+      },
+      "provenance.present": {
+        "consensus": "pass",
+        "sources": [
+          {
+            "result": "pass",
+            "reason": "Release includes build provenance",
+            "node": "mcp-tool-shop-org/repomesh",
+            "timestamp": "2026-12-10T15:45:58.701Z"
+          }
+        ]
+      },
+      "signature.chain": {
+        "consensus": "pass",
+        "sources": [
+          {
+            "result": "pass",
+            "reason": "",
+            "node": "mcp-tool-shop-org/repomesh",
+            "timestamp": "2026-12-10T15:45:58.701Z"
+          }
+        ]
+      },
+      "license.audit": {
+        "consensus": "unscored",
+        "sources": [
+          {
+            "result": "unscored",
+            "reason": "SBOM attestation carries no sha256 digest; cannot bind license audit to fetched SBOM bytes. No assurance credit.",
+            "node": "mcp-tool-shop-org/repomesh-license-verifier",
+            "timestamp": "2026-12-10T15:45:59.864Z"
+          }
+        ]
+      },
+      "security.scan": {
+        "consensus": "unscored",
+        "sources": [
+          {
+            "result": "unscored",
+            "reason": "SBOM attestation carries no sha256 digest; cannot bind trust to fetched SBOM bytes. No assurance credit.",
+            "node": "mcp-tool-shop-org/repomesh-security-verifier",
+            "timestamp": "2026-12-10T15:46:02.004Z"
+          }
+        ]
+      },
+      "repro.build": {
+        "consensus": "unscored",
+        "sources": [
+          {
+            "result": "unscored",
+            "reason": "Build/clone failed: Docker build failed for mcp-tool-shop-org/repomesh@v2.5.2 in node:22-bookworm: Command failed: docker run --rm -v /tmp/repro-4uDOxQ/source:/w -w /w node:22-bookworm sh -c npm ci && npm run build && np",
+            "node": "mcp-tool-shop-org/repomesh-repro-verifier",
+            "timestamp": "2026-12-10T15:46:27.071Z"
+          }
+        ]
+      }
+    },
     "policyViolations": [],
     "disputes": [],
     "ignoredDisputes": [],
     "disputed": false,
-    "trustScore": 45,
-    "integrityScore": 45,
+    "trustScore": 100,
+    "integrityScore": 100,
     "assuranceScore": 0,
     "profileId": null,
     "expectedChecks": [
@@ -92,17 +354,17 @@
     },
     "assuranceBreakdown": {
       "license.audit": {
-        "result": "missing",
+        "result": "unscored",
         "points": 0,
         "max": 30
       },
       "security.scan": {
-        "result": "missing",
+        "result": "unscored",
         "points": 0,
         "max": 40
       },
       "repro.build": {
-        "result": "missing",
+        "result": "unscored",
         "points": 0,
         "max": 30
       }
@@ -110,16 +372,82 @@
     "completedChecks": [
       "signed",
       "hasArtifacts",
-      "noPolicyViolations"
-    ],
-    "missingChecks": [
+      "noPolicyViolations",
       "sbom.present",
       "provenance.present",
       "signature.chain"
     ],
-    "verdict": "PARTIAL",
-    "trustSummary": "PARTIAL (integrity 45/100) — missing: sbom.present, provenance.present, signature.chain",
-    "assuranceConsensus": {}
+    "missingChecks": [],
+    "verdict": "VERIFIED",
+    "trustSummary": "VERIFIED (integrity 100/100) — all required checks satisfied",
+    "assuranceConsensus": {
+      "sbom.present": {
+        "consensus": "pass",
+        "sourceCount": 1,
+        "sources": [
+          {
+            "node": "mcp-tool-shop-org/repomesh",
+            "result": "pass",
+            "reason": "Release includes SBOM attestation"
+          }
+        ]
+      },
+      "provenance.present": {
+        "consensus": "pass",
+        "sourceCount": 1,
+        "sources": [
+          {
+            "node": "mcp-tool-shop-org/repomesh",
+            "result": "pass",
+            "reason": "Release includes build provenance"
+          }
+        ]
+      },
+      "signature.chain": {
+        "consensus": "pass",
+        "sourceCount": 1,
+        "sources": [
+          {
+            "node": "mcp-tool-shop-org/repomesh",
+            "result": "pass",
+            "reason": ""
+          }
+        ]
+      },
+      "license.audit": {
+        "consensus": "unscored",
+        "sourceCount": 1,
+        "sources": [
+          {
+            "node": "mcp-tool-shop-org/repomesh-license-verifier",
+            "result": "unscored",
+            "reason": "SBOM attestation carries no sha256 digest; cannot bind license audit to fetched SBOM bytes. No assurance credit."
+          }
+        ]
+      },
+      "security.scan": {
+        "consensus": "unscored",
+        "sourceCount": 1,
+        "sources": [
+          {
+            "node": "mcp-tool-shop-org/repomesh-security-verifier",
+            "result": "unscored",
+            "reason": "SBOM attestation carries no sha256 digest; cannot bind trust to fetched SBOM bytes. No assurance credit."
+          }
+        ]
+      },
+      "repro.build": {
+        "consensus": "unscored",
+        "sourceCount": 1,
+        "sources": [
+          {
+            "node": "mcp-tool-shop-org/repomesh-repro-verifier",
+            "result": "unscored",
+            "reason": "Build/clone failed: Docker build failed for mcp-tool-shop-org/repomesh@v2.5.2 in node:22-bookworm: Command failed: docker run --rm -v /tmp/repro-4uDOxQ/source:/w -w /w node:22-bookworm sh -c npm ci && npm run build && np"
+          }
+        ]
+      }
+    }
   },
   {
     "repo": "mcp-tool-shop-org/repomesh",
@@ -127,14 +455,112 @@
     "commit": "3c04d9625571a3b7f9192b47a6eaa7ea57c1d395",
     "timestamp": "2026-11-07T18:21:27.292Z",
     "artifactCount": 1,
-    "attestations": [],
-    "attestationSources": {},
+    "attestations": [
+      {
+        "kind": "sbom.present",
+        "result": "pass",
+        "reason": "Release includes SBOM attestation"
+      },
+      {
+        "kind": "provenance.present",
+        "result": "pass",
+        "reason": "Release includes build provenance"
+      },
+      {
+        "kind": "signature.chain",
+        "result": "pass",
+        "reason": ""
+      },
+      {
+        "kind": "license.audit",
+        "result": "unscored",
+        "reason": "SBOM attestation carries no sha256 digest; cannot bind license audit to fetched SBOM bytes. No assurance credit."
+      },
+      {
+        "kind": "security.scan",
+        "result": "unscored",
+        "reason": "SBOM attestation carries no sha256 digest; cannot bind trust to fetched SBOM bytes. No assurance credit."
+      },
+      {
+        "kind": "repro.build",
+        "result": "unscored",
+        "reason": "Build/clone failed: Docker build failed for mcp-tool-shop-org/repomesh@v2.5.1 in node:22-bookworm: Command failed: docker run --rm -v /tmp/repro-pDnpoS/source:/w -w /w node:22-bookworm sh -c npm ci && npm run build && np"
+      }
+    ],
+    "attestationSources": {
+      "sbom.present": {
+        "consensus": "pass",
+        "sources": [
+          {
+            "result": "pass",
+            "reason": "Release includes SBOM attestation",
+            "node": "mcp-tool-shop-org/repomesh",
+            "timestamp": "2026-12-10T15:45:58.700Z"
+          }
+        ]
+      },
+      "provenance.present": {
+        "consensus": "pass",
+        "sources": [
+          {
+            "result": "pass",
+            "reason": "Release includes build provenance",
+            "node": "mcp-tool-shop-org/repomesh",
+            "timestamp": "2026-12-10T15:45:58.700Z"
+          }
+        ]
+      },
+      "signature.chain": {
+        "consensus": "pass",
+        "sources": [
+          {
+            "result": "pass",
+            "reason": "",
+            "node": "mcp-tool-shop-org/repomesh",
+            "timestamp": "2026-12-10T15:45:58.700Z"
+          }
+        ]
+      },
+      "license.audit": {
+        "consensus": "unscored",
+        "sources": [
+          {
+            "result": "unscored",
+            "reason": "SBOM attestation carries no sha256 digest; cannot bind license audit to fetched SBOM bytes. No assurance credit.",
+            "node": "mcp-tool-shop-org/repomesh-license-verifier",
+            "timestamp": "2026-12-10T15:45:59.580Z"
+          }
+        ]
+      },
+      "security.scan": {
+        "consensus": "unscored",
+        "sources": [
+          {
+            "result": "unscored",
+            "reason": "SBOM attestation carries no sha256 digest; cannot bind trust to fetched SBOM bytes. No assurance credit.",
+            "node": "mcp-tool-shop-org/repomesh-security-verifier",
+            "timestamp": "2026-12-10T15:46:01.955Z"
+          }
+        ]
+      },
+      "repro.build": {
+        "consensus": "unscored",
+        "sources": [
+          {
+            "result": "unscored",
+            "reason": "Build/clone failed: Docker build failed for mcp-tool-shop-org/repomesh@v2.5.1 in node:22-bookworm: Command failed: docker run --rm -v /tmp/repro-pDnpoS/source:/w -w /w node:22-bookworm sh -c npm ci && npm run build && np",
+            "node": "mcp-tool-shop-org/repomesh-repro-verifier",
+            "timestamp": "2026-12-10T15:46:24.421Z"
+          }
+        ]
+      }
+    },
     "policyViolations": [],
     "disputes": [],
     "ignoredDisputes": [],
     "disputed": false,
-    "trustScore": 45,
-    "integrityScore": 45,
+    "trustScore": 100,
+    "integrityScore": 100,
     "assuranceScore": 0,
     "profileId": null,
     "expectedChecks": [
@@ -153,17 +579,17 @@
     },
     "assuranceBreakdown": {
       "license.audit": {
-        "result": "missing",
+        "result": "unscored",
         "points": 0,
         "max": 30
       },
       "security.scan": {
-        "result": "missing",
+        "result": "unscored",
         "points": 0,
         "max": 40
       },
       "repro.build": {
-        "result": "missing",
+        "result": "unscored",
         "points": 0,
         "max": 30
       }
@@ -171,16 +597,82 @@
     "completedChecks": [
       "signed",
       "hasArtifacts",
-      "noPolicyViolations"
-    ],
-    "missingChecks": [
+      "noPolicyViolations",
       "sbom.present",
       "provenance.present",
       "signature.chain"
     ],
-    "verdict": "PARTIAL",
-    "trustSummary": "PARTIAL (integrity 45/100) — missing: sbom.present, provenance.present, signature.chain",
-    "assuranceConsensus": {}
+    "missingChecks": [],
+    "verdict": "VERIFIED",
+    "trustSummary": "VERIFIED (integrity 100/100) — all required checks satisfied",
+    "assuranceConsensus": {
+      "sbom.present": {
+        "consensus": "pass",
+        "sourceCount": 1,
+        "sources": [
+          {
+            "node": "mcp-tool-shop-org/repomesh",
+            "result": "pass",
+            "reason": "Release includes SBOM attestation"
+          }
+        ]
+      },
+      "provenance.present": {
+        "consensus": "pass",
+        "sourceCount": 1,
+        "sources": [
+          {
+            "node": "mcp-tool-shop-org/repomesh",
+            "result": "pass",
+            "reason": "Release includes build provenance"
+          }
+        ]
+      },
+      "signature.chain": {
+        "consensus": "pass",
+        "sourceCount": 1,
+        "sources": [
+          {
+            "node": "mcp-tool-shop-org/repomesh",
+            "result": "pass",
+            "reason": ""
+          }
+        ]
+      },
+      "license.audit": {
+        "consensus": "unscored",
+        "sourceCount": 1,
+        "sources": [
+          {
+            "node": "mcp-tool-shop-org/repomesh-license-verifier",
+            "result": "unscored",
+            "reason": "SBOM attestation carries no sha256 digest; cannot bind license audit to fetched SBOM bytes. No assurance credit."
+          }
+        ]
+      },
+      "security.scan": {
+        "consensus": "unscored",
+        "sourceCount": 1,
+        "sources": [
+          {
+            "node": "mcp-tool-shop-org/repomesh-security-verifier",
+            "result": "unscored",
+            "reason": "SBOM attestation carries no sha256 digest; cannot bind trust to fetched SBOM bytes. No assurance credit."
+          }
+        ]
+      },
+      "repro.build": {
+        "consensus": "unscored",
+        "sourceCount": 1,
+        "sources": [
+          {
+            "node": "mcp-tool-shop-org/repomesh-repro-verifier",
+            "result": "unscored",
+            "reason": "Build/clone failed: Docker build failed for mcp-tool-shop-org/repomesh@v2.5.1 in node:22-bookworm: Command failed: docker run --rm -v /tmp/repro-pDnpoS/source:/w -w /w node:22-bookworm sh -c npm ci && npm run build && np"
+          }
+        ]
+      }
+    }
   },
   {
     "repo": "mcp-tool-shop-org/repomesh",
@@ -188,14 +680,112 @@
     "commit": "f1acd6443dce49cd500289e17542cd35c79bcbb7",
     "timestamp": "2026-10-25T08:42:28.344Z",
     "artifactCount": 1,
-    "attestations": [],
-    "attestationSources": {},
+    "attestations": [
+      {
+        "kind": "sbom.present",
+        "result": "pass",
+        "reason": "Release includes SBOM attestation"
+      },
+      {
+        "kind": "provenance.present",
+        "result": "pass",
+        "reason": "Release includes build provenance"
+      },
+      {
+        "kind": "signature.chain",
+        "result": "pass",
+        "reason": ""
+      },
+      {
+        "kind": "license.audit",
+        "result": "unscored",
+        "reason": "SBOM attestation carries no sha256 digest; cannot bind license audit to fetched SBOM bytes. No assurance credit."
+      },
+      {
+        "kind": "security.scan",
+        "result": "unscored",
+        "reason": "SBOM attestation carries no sha256 digest; cannot bind trust to fetched SBOM bytes. No assurance credit."
+      },
+      {
+        "kind": "repro.build",
+        "result": "unscored",
+        "reason": "Build/clone failed: Docker build failed for mcp-tool-shop-org/repomesh@v2.5.0 in node:22-bookworm: Command failed: docker run --rm -v /tmp/repro-zOeCOP/source:/w -w /w node:22-bookworm sh -c npm ci && npm run build && np"
+      }
+    ],
+    "attestationSources": {
+      "sbom.present": {
+        "consensus": "pass",
+        "sources": [
+          {
+            "result": "pass",
+            "reason": "Release includes SBOM attestation",
+            "node": "mcp-tool-shop-org/repomesh",
+            "timestamp": "2026-12-10T15:45:58.698Z"
+          }
+        ]
+      },
+      "provenance.present": {
+        "consensus": "pass",
+        "sources": [
+          {
+            "result": "pass",
+            "reason": "Release includes build provenance",
+            "node": "mcp-tool-shop-org/repomesh",
+            "timestamp": "2026-12-10T15:45:58.698Z"
+          }
+        ]
+      },
+      "signature.chain": {
+        "consensus": "pass",
+        "sources": [
+          {
+            "result": "pass",
+            "reason": "",
+            "node": "mcp-tool-shop-org/repomesh",
+            "timestamp": "2026-12-10T15:45:58.698Z"
+          }
+        ]
+      },
+      "license.audit": {
+        "consensus": "unscored",
+        "sources": [
+          {
+            "result": "unscored",
+            "reason": "SBOM attestation carries no sha256 digest; cannot bind license audit to fetched SBOM bytes. No assurance credit.",
+            "node": "mcp-tool-shop-org/repomesh-license-verifier",
+            "timestamp": "2026-12-10T15:45:59.366Z"
+          }
+        ]
+      },
+      "security.scan": {
+        "consensus": "unscored",
+        "sources": [
+          {
+            "result": "unscored",
+            "reason": "SBOM attestation carries no sha256 digest; cannot bind trust to fetched SBOM bytes. No assurance credit.",
+            "node": "mcp-tool-shop-org/repomesh-security-verifier",
+            "timestamp": "2026-12-10T15:46:01.907Z"
+          }
+        ]
+      },
+      "repro.build": {
+        "consensus": "unscored",
+        "sources": [
+          {
+            "result": "unscored",
+            "reason": "Build/clone failed: Docker build failed for mcp-tool-shop-org/repomesh@v2.5.0 in node:22-bookworm: Command failed: docker run --rm -v /tmp/repro-zOeCOP/source:/w -w /w node:22-bookworm sh -c npm ci && npm run build && np",
+            "node": "mcp-tool-shop-org/repomesh-repro-verifier",
+            "timestamp": "2026-12-10T15:46:21.605Z"
+          }
+        ]
+      }
+    },
     "policyViolations": [],
     "disputes": [],
     "ignoredDisputes": [],
     "disputed": false,
-    "trustScore": 45,
-    "integrityScore": 45,
+    "trustScore": 100,
+    "integrityScore": 100,
     "assuranceScore": 0,
     "profileId": null,
     "expectedChecks": [
@@ -214,17 +804,17 @@
     },
     "assuranceBreakdown": {
       "license.audit": {
-        "result": "missing",
+        "result": "unscored",
         "points": 0,
         "max": 30
       },
       "security.scan": {
-        "result": "missing",
+        "result": "unscored",
         "points": 0,
         "max": 40
       },
       "repro.build": {
-        "result": "missing",
+        "result": "unscored",
         "points": 0,
         "max": 30
       }
@@ -232,16 +822,82 @@
     "completedChecks": [
       "signed",
       "hasArtifacts",
-      "noPolicyViolations"
-    ],
-    "missingChecks": [
+      "noPolicyViolations",
       "sbom.present",
       "provenance.present",
       "signature.chain"
     ],
-    "verdict": "PARTIAL",
-    "trustSummary": "PARTIAL (integrity 45/100) — missing: sbom.present, provenance.present, signature.chain",
-    "assuranceConsensus": {}
+    "missingChecks": [],
+    "verdict": "VERIFIED",
+    "trustSummary": "VERIFIED (integrity 100/100) — all required checks satisfied",
+    "assuranceConsensus": {
+      "sbom.present": {
+        "consensus": "pass",
+        "sourceCount": 1,
+        "sources": [
+          {
+            "node": "mcp-tool-shop-org/repomesh",
+            "result": "pass",
+            "reason": "Release includes SBOM attestation"
+          }
+        ]
+      },
+      "provenance.present": {
+        "consensus": "pass",
+        "sourceCount": 1,
+        "sources": [
+          {
+            "node": "mcp-tool-shop-org/repomesh",
+            "result": "pass",
+            "reason": "Release includes build provenance"
+          }
+        ]
+      },
+      "signature.chain": {
+        "consensus": "pass",
+        "sourceCount": 1,
+        "sources": [
+          {
+            "node": "mcp-tool-shop-org/repomesh",
+            "result": "pass",
+            "reason": ""
+          }
+        ]
+      },
+      "license.audit": {
+        "consensus": "unscored",
+        "sourceCount": 1,
+        "sources": [
+          {
+            "node": "mcp-tool-shop-org/repomesh-license-verifier",
+            "result": "unscored",
+            "reason": "SBOM attestation carries no sha256 digest; cannot bind license audit to fetched SBOM bytes. No assurance credit."
+          }
+        ]
+      },
+      "security.scan": {
+        "consensus": "unscored",
+        "sourceCount": 1,
+        "sources": [
+          {
+            "node": "mcp-tool-shop-org/repomesh-security-verifier",
+            "result": "unscored",
+            "reason": "SBOM attestation carries no sha256 digest; cannot bind trust to fetched SBOM bytes. No assurance credit."
+          }
+        ]
+      },
+      "repro.build": {
+        "consensus": "unscored",
+        "sourceCount": 1,
+        "sources": [
+          {
+            "node": "mcp-tool-shop-org/repomesh-repro-verifier",
+            "result": "unscored",
+            "reason": "Build/clone failed: Docker build failed for mcp-tool-shop-org/repomesh@v2.5.0 in node:22-bookworm: Command failed: docker run --rm -v /tmp/repro-zOeCOP/source:/w -w /w node:22-bookworm sh -c npm ci && npm run build && np"
+          }
+        ]
+      }
+    }
   },
   {
     "repo": "mcp-tool-shop-org/repomesh",
@@ -249,14 +905,112 @@
     "commit": "9d80fbbebf4a2d4010f884d58b6bd23aba6581ec",
     "timestamp": "2026-10-14T23:02:41.198Z",
     "artifactCount": 1,
-    "attestations": [],
-    "attestationSources": {},
+    "attestations": [
+      {
+        "kind": "sbom.present",
+        "result": "pass",
+        "reason": "Release includes SBOM attestation"
+      },
+      {
+        "kind": "provenance.present",
+        "result": "pass",
+        "reason": "Release includes build provenance"
+      },
+      {
+        "kind": "signature.chain",
+        "result": "pass",
+        "reason": ""
+      },
+      {
+        "kind": "license.audit",
+        "result": "unscored",
+        "reason": "SBOM attestation carries no sha256 digest; cannot bind license audit to fetched SBOM bytes. No assurance credit."
+      },
+      {
+        "kind": "security.scan",
+        "result": "unscored",
+        "reason": "SBOM attestation carries no sha256 digest; cannot bind trust to fetched SBOM bytes. No assurance credit."
+      },
+      {
+        "kind": "repro.build",
+        "result": "unscored",
+        "reason": "Build/clone failed: Docker build failed for mcp-tool-shop-org/repomesh@v2.3.3 in node:22-bookworm: Command failed: docker run --rm -v /tmp/repro-SobOfX/source:/w -w /w node:22-bookworm sh -c npm ci && npm run build && np"
+      }
+    ],
+    "attestationSources": {
+      "sbom.present": {
+        "consensus": "pass",
+        "sources": [
+          {
+            "result": "pass",
+            "reason": "Release includes SBOM attestation",
+            "node": "mcp-tool-shop-org/repomesh",
+            "timestamp": "2026-12-10T15:45:58.696Z"
+          }
+        ]
+      },
+      "provenance.present": {
+        "consensus": "pass",
+        "sources": [
+          {
+            "result": "pass",
+            "reason": "Release includes build provenance",
+            "node": "mcp-tool-shop-org/repomesh",
+            "timestamp": "2026-12-10T15:45:58.696Z"
+          }
+        ]
+      },
+      "signature.chain": {
+        "consensus": "pass",
+        "sources": [
+          {
+            "result": "pass",
+            "reason": "",
+            "node": "mcp-tool-shop-org/repomesh",
+            "timestamp": "2026-12-10T15:45:58.696Z"
+          }
+        ]
+      },
+      "license.audit": {
+        "consensus": "unscored",
+        "sources": [
+          {
+            "result": "unscored",
+            "reason": "SBOM attestation carries no sha256 digest; cannot bind license audit to fetched SBOM bytes. No assurance credit.",
+            "node": "mcp-tool-shop-org/repomesh-license-verifier",
+            "timestamp": "2026-12-10T15:45:59.131Z"
+          }
+        ]
+      },
+      "security.scan": {
+        "consensus": "unscored",
+        "sources": [
+          {
+            "result": "unscored",
+            "reason": "SBOM attestation carries no sha256 digest; cannot bind trust to fetched SBOM bytes. No assurance credit.",
+            "node": "mcp-tool-shop-org/repomesh-security-verifier",
+            "timestamp": "2026-12-10T15:46:01.854Z"
+          }
+        ]
+      },
+      "repro.build": {
+        "consensus": "unscored",
+        "sources": [
+          {
+            "result": "unscored",
+            "reason": "Build/clone failed: Docker build failed for mcp-tool-shop-org/repomesh@v2.3.3 in node:22-bookworm: Command failed: docker run --rm -v /tmp/repro-SobOfX/source:/w -w /w node:22-bookworm sh -c npm ci && npm run build && np",
+            "node": "mcp-tool-shop-org/repomesh-repro-verifier",
+            "timestamp": "2026-12-10T15:46:18.922Z"
+          }
+        ]
+      }
+    },
     "policyViolations": [],
     "disputes": [],
     "ignoredDisputes": [],
     "disputed": false,
-    "trustScore": 45,
-    "integrityScore": 45,
+    "trustScore": 100,
+    "integrityScore": 100,
     "assuranceScore": 0,
     "profileId": null,
     "expectedChecks": [
@@ -275,17 +1029,17 @@
     },
     "assuranceBreakdown": {
       "license.audit": {
-        "result": "missing",
+        "result": "unscored",
         "points": 0,
         "max": 30
       },
       "security.scan": {
-        "result": "missing",
+        "result": "unscored",
         "points": 0,
         "max": 40
       },
       "repro.build": {
-        "result": "missing",
+        "result": "unscored",
         "points": 0,
         "max": 30
       }
@@ -293,16 +1047,82 @@
     "completedChecks": [
       "signed",
       "hasArtifacts",
-      "noPolicyViolations"
-    ],
-    "missingChecks": [
+      "noPolicyViolations",
       "sbom.present",
       "provenance.present",
       "signature.chain"
     ],
-    "verdict": "PARTIAL",
-    "trustSummary": "PARTIAL (integrity 45/100) — missing: sbom.present, provenance.present, signature.chain",
-    "assuranceConsensus": {}
+    "missingChecks": [],
+    "verdict": "VERIFIED",
+    "trustSummary": "VERIFIED (integrity 100/100) — all required checks satisfied",
+    "assuranceConsensus": {
+      "sbom.present": {
+        "consensus": "pass",
+        "sourceCount": 1,
+        "sources": [
+          {
+            "node": "mcp-tool-shop-org/repomesh",
+            "result": "pass",
+            "reason": "Release includes SBOM attestation"
+          }
+        ]
+      },
+      "provenance.present": {
+        "consensus": "pass",
+        "sourceCount": 1,
+        "sources": [
+          {
+            "node": "mcp-tool-shop-org/repomesh",
+            "result": "pass",
+            "reason": "Release includes build provenance"
+          }
+        ]
+      },
+      "signature.chain": {
+        "consensus": "pass",
+        "sourceCount": 1,
+        "sources": [
+          {
+            "node": "mcp-tool-shop-org/repomesh",
+            "result": "pass",
+            "reason": ""
+          }
+        ]
+      },
+      "license.audit": {
+        "consensus": "unscored",
+        "sourceCount": 1,
+        "sources": [
+          {
+            "node": "mcp-tool-shop-org/repomesh-license-verifier",
+            "result": "unscored",
+            "reason": "SBOM attestation carries no sha256 digest; cannot bind license audit to fetched SBOM bytes. No assurance credit."
+          }
+        ]
+      },
+      "security.scan": {
+        "consensus": "unscored",
+        "sourceCount": 1,
+        "sources": [
+          {
+            "node": "mcp-tool-shop-org/repomesh-security-verifier",
+            "result": "unscored",
+            "reason": "SBOM attestation carries no sha256 digest; cannot bind trust to fetched SBOM bytes. No assurance credit."
+          }
+        ]
+      },
+      "repro.build": {
+        "consensus": "unscored",
+        "sourceCount": 1,
+        "sources": [
+          {
+            "node": "mcp-tool-shop-org/repomesh-repro-verifier",
+            "result": "unscored",
+            "reason": "Build/clone failed: Docker build failed for mcp-tool-shop-org/repomesh@v2.3.3 in node:22-bookworm: Command failed: docker run --rm -v /tmp/repro-SobOfX/source:/w -w /w node:22-bookworm sh -c npm ci && npm run build && np"
+          }
+        ]
+      }
+    }
   },
   {
     "repo": "mcp-tool-shop-org/repomesh",
