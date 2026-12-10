@@ -166,23 +166,35 @@ jobs:
               };
             });
 
-          // Build attestations from generated SBOM + provenance
+          // Build attestations from generated SBOM + provenance (with D6 sha256 binding when hash files exist)
           const attestations = [];
           const releaseUrl = `https://github.com/${repo}/releases/download/v${version}`;
+          const readSha = (p) => {
+            try {
+              const h = fs.readFileSync(p, "utf8").trim().toLowerCase();
+              return /^[0-9a-f]{64}$/.test(h) ? h : undefined;
+            } catch {
+              return undefined;
+            }
+          };
 
           try {
             fs.accessSync("/tmp/repomesh/sbom.json");
+            const sha256 = readSha("/tmp/repomesh/sbom-hash.txt");
             attestations.push({
               type: "sbom",
-              uri: `${releaseUrl}/sbom.json`
+              uri: `${releaseUrl}/sbom.json`,
+              ...(sha256 ? { sha256 } : {})
             });
           } catch {}
 
           try {
             fs.accessSync("/tmp/repomesh/provenance.json");
+            const sha256 = readSha("/tmp/repomesh/provenance-hash.txt");
             attestations.push({
               type: "provenance",
-              uri: `${releaseUrl}/provenance.json`
+              uri: `${releaseUrl}/provenance.json`,
+              ...(sha256 ? { sha256 } : {})
             });
           } catch {}
 

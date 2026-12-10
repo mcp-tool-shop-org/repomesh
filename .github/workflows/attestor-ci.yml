@@ -6,8 +6,8 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ledger-write-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions: {}
 
@@ -46,7 +46,7 @@ jobs:
       - name: Run license verifier
         env:
           REPOMESH_SIGNING_KEY: ${{ secrets.REPOMESH_SIGNING_KEY }}
-          REPOMESH_KEY_ID: ci-repomesh-2026
+          REPOMESH_KEY_ID: ci-repomesh-license-verifier-2026
         run: |
           node verifiers/license/scripts/verify-license.mjs --scan-new --sign --output /tmp/repomesh-ci/license.jsonl 2>/tmp/repomesh-ci/logs/license.log || { echo "::warning::License verifier crashed (see logs)"; echo "license" >> /tmp/repomesh-ci/failures.txt; }
 
@@ -54,7 +54,7 @@ jobs:
       - name: Run security verifier
         env:
           REPOMESH_SIGNING_KEY: ${{ secrets.REPOMESH_SIGNING_KEY }}
-          REPOMESH_KEY_ID: ci-repomesh-2026
+          REPOMESH_KEY_ID: ci-repomesh-security-verifier-2026
         run: |
           node verifiers/security/scripts/verify-security.mjs --scan-new --sign --output /tmp/repomesh-ci/security.jsonl 2>/tmp/repomesh-ci/logs/security.log || { echo "::warning::Security verifier crashed (see logs)"; echo "security" >> /tmp/repomesh-ci/failures.txt; }
 
@@ -62,7 +62,7 @@ jobs:
       - name: Run reproducibility verifier
         env:
           REPOMESH_SIGNING_KEY: ${{ secrets.REPOMESH_SIGNING_KEY }}
-          REPOMESH_KEY_ID: ci-repomesh-2026
+          REPOMESH_KEY_ID: ci-repomesh-repro-verifier-2026
         run: |
           node verifiers/repro/scripts/verify-repro.mjs --scan-new --sign --output /tmp/repomesh-ci/repro.jsonl 2>/tmp/repomesh-ci/logs/repro.log || { echo "::warning::Reproducibility verifier crashed (see logs)"; echo "repro" >> /tmp/repomesh-ci/failures.txt; }
 
@@ -203,6 +203,13 @@ jobs:
             echo "Ledger unchanged after blank-line normalize — nothing to append."
             exit 0
           fi
+          # Regenerate whole-ledger manifest (LEDGER-A-001) and derived trust/verifier indexes (#7 gate)
+          # so ledger-ci's drift guard, truncation check, and build-trust regression gate pass on the attestor PR.
+          rm -f anchor/xrpl/manifests/all.json
+          node anchor/xrpl/scripts/compute-root.mjs --all
+          node registry/scripts/build-trust.mjs
+          node registry/scripts/build-verifiers.mjs
+          git add ledger/events/events.jsonl anchor/xrpl/manifests/all.json registry/trust.json registry/verifiers.json
           git commit -m "attestor: ${{ steps.check.outputs.attestations }} attestation(s), ${{ steps.check.outputs.license }} license, ${{ steps.check.outputs.security }} security, ${{ steps.check.outputs.repro }} repro, ${{ steps.check.outputs.violations }} violation(s)"
           git push origin "$BRANCH"
 

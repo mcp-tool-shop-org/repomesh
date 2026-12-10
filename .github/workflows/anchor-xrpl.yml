@@ -6,8 +6,8 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ledger-write-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions: {}
 
@@ -63,7 +63,7 @@ jobs:
         if: success() && steps.compute.outputs.idle != 'true'
         env:
           REPOMESH_SIGNING_KEY: ${{ secrets.REPOMESH_SIGNING_KEY }}
-          REPOMESH_KEY_ID: ci-repomesh-2026
+          REPOMESH_KEY_ID: ci-repomesh-xrpl-anchor-2026
         run: |
           mkdir -p /tmp/repomesh-ci
           node anchor/xrpl/scripts/emit-anchor-event.mjs --sign --output /tmp/repomesh-ci/anchor.jsonl
@@ -92,12 +92,13 @@ jobs:
           # dogfood swarm closed. (ledger/tests/immutability-coverage.test.mjs is the drift guard.)
           rm -f anchor/xrpl/manifests/all.json
           node anchor/xrpl/scripts/compute-root.mjs --all
-          # ANC-B02: rebuild registry/anchors.json from the just-appended anchor event so
-          # display surfaces (Pages dashboard, badges, snippets) pick up the new partition's
-          # txHash in the SAME commit. Without this, anchors.json lags by a cycle and live
-          # partitions render txHash:null ("not yet anchored") even after the on-chain post.
+          # ANC-B02: rebuild registry/anchors.json (and trust/verifiers indexes) from the just-appended
+          # anchor event so display surfaces (Pages dashboard, badges, snippets) pick up the new
+          # partition's txHash and anchor lastRun in the SAME commit, and the #7 build-trust gate stays green.
           node registry/scripts/build-anchors.mjs
-          git add ledger/events/events.jsonl anchor/xrpl/manifests/*.json registry/anchors.json
+          node registry/scripts/build-trust.mjs
+          node registry/scripts/build-verifiers.mjs
+          git add ledger/events/events.jsonl anchor/xrpl/manifests/*.json registry/anchors.json registry/trust.json registry/verifiers.json
           git commit -m "anchor: XRPL partition $(date -u +%Y-%m-%d)"
           git push origin "$BRANCH"
           PR_URL=$(gh pr create \
