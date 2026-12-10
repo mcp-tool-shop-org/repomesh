@@ -24,7 +24,6 @@ import * as policyLib from "../../verifiers/lib/policy.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, "..", "..");
 const VALIDATOR = path.join(HERE, "..", "scripts", "validate-ledger.mjs");
-const BUILD_TRUST_PATH = path.join(REPO_ROOT, "registry", "scripts", "build-trust.mjs");
 const TOOLS_VERIFY_PATH = path.join(REPO_ROOT, "tools", "verify-release.mjs");
 const EVENT_SCHEMA_PATH = path.join(REPO_ROOT, "schemas", "event.schema.json");
 const CLI_EVENT_SCHEMA_PATH = path.join(REPO_ROOT, "packages", "repomesh-cli", "schemas", "event.schema.json");
@@ -136,12 +135,10 @@ function sandbox(events, { nodes, policy } = {}) {
 
 let COGNATE_KEYS;
 let RELEASE_KEYS;
-let ATTESTOR_KEYS;
 
 before(() => {
   COGNATE_KEYS = genKeyPair();
   RELEASE_KEYS = genKeyPair();
-  ATTESTOR_KEYS = genKeyPair();
 });
 
 const PREREG_HASH = "1".repeat(64);

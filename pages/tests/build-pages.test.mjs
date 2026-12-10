@@ -19,7 +19,6 @@ import {
   renderReposIndex,
   buildProofChain,
   renderVersionPage,
-  esc,
   npxVerifyCommand,
 } from "../build-pages.mjs";
 

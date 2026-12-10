@@ -111,7 +111,7 @@ export function resolvePartition(events, partitionId) {
 }
 
 // Backward-compatible thin wrapper (returns just the events array).
-function partitionEvents(events, partitionId) {
+export function partitionEvents(events, partitionId) {
   return resolvePartition(events, partitionId).events;
 }
 

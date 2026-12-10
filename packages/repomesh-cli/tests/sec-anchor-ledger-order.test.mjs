@@ -4,7 +4,7 @@
 // decides anchor trust with the shared isBundledTrustedAnchorEvent rule in both --local
 // and remote (default) modes, failing closed when events or nodes needed to place and
 // judge the anchor cannot be loaded, and agreeing with VL, LVR, and AR across all cases.
-import { describe, it, before, after } from "node:test";
+import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";

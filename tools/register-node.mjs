@@ -55,7 +55,7 @@ export function registerNode({ repoId, nodeJsonPath, profileJsonPath, overridesJ
     throw new Error(`Invalid repoId: org and repo must match ${SAFE_NAME}`);
   }
   const ledger = ledgerRepo || "mcp-tool-shop-org/repomesh";
-  const SAFE_LEDGER = /^[a-zA-Z0-9_.\/-]+$/;
+  const SAFE_LEDGER = /^[a-zA-Z0-9_./-]+$/;
   if (!SAFE_LEDGER.test(ledger)) {
     throw new Error(`Invalid ledgerRepo: must match ${SAFE_LEDGER}`);
   }

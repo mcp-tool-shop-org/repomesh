@@ -33,10 +33,7 @@ import { fileURLToPath } from "node:url";
 import { canonicalizeForHash } from "../../ledger/scripts/canonicalize.mjs";
 import { buildTrust } from "../../registry/scripts/build-trust.mjs";
 import { getPublicKeyForKeyId } from "../../verifiers/lib/common.mjs";
-import {
-  isKeyValidForSignature,
-  resolveTrustedSignatureTimeSync,
-} from "../../verifiers/lib/key-window.mjs";
+import { isKeyValidForSignature } from "../../verifiers/lib/key-window.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, "..", "..");
@@ -333,7 +330,6 @@ describe("forged-window probe — LAYER attestor sig-chain (subprocess)", () => 
 
   // Parse the dry-run JSON events for the signature.chain check on the emitted attestation.
   function sigChainResult(stdout) {
-    const start = stdout.indexOf("[");
     // dry-run prints each attestation event as pretty JSON; find the signature.chain attestation.
     const m = stdout.match(/"type":\s*"signature\.chain"[\s\S]*?"result":\s*"(pass|fail)"/);
     if (m) return m[1];

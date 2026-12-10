@@ -690,7 +690,7 @@ function b3Opts(nodeJson, { trustedPolicy = new Set() } = {}) {
       signerKeyId: ev?.signature?.keyId ?? null,
       signerNodeRepo: ev?.repo ?? null,
     }),
-    getMaintainer: (keyId, nodeRepo) => nodeJson[keyId] ?? null,
+    getMaintainer: (keyId, _nodeRepo) => nodeJson[keyId] ?? null,
     timeOf: (ev) => ({ time: new Date(ev.timestamp), provable: true, source: "anchor-event" }),
     trustedPolicy,
   };

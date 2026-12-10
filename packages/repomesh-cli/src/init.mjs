@@ -173,7 +173,7 @@ export async function init({ repo, profile, dir, keyId, secondKey, secondKeyId, 
   const templatePath = path.join(PKG_ROOT, "templates", "repomesh-broadcast.yml");
 
   // Security: validate values before injecting into YAML template (prevents template injection)
-  const safePattern = /^[a-zA-Z0-9._\/-]+$/;
+  const safePattern = /^[a-zA-Z0-9._/-]+$/;
   if (!safePattern.test(resolvedKeyId)) {
     console.error(`Error: keyId contains invalid characters: ${resolvedKeyId}`);
     process.exit(1);

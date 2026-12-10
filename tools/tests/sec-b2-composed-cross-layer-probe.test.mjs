@@ -54,7 +54,6 @@ import { computeVerifyResult } from "../../packages/repomesh-cli/src/verify/veri
 import {
   keyWindow,
   isKeyValidForSignature,
-  deriveKeyWindowConstraints,
   __deriveLegacyForTests,
   mergeStricterWindow,
 } from "../../verifiers/lib/key-window.mjs";
@@ -105,7 +104,7 @@ function sign(ev, keyId, privateKey) {
 }
 
 // ---- event builders --------------------------------------------------------------------------
-function release({ keyId, timestamp = PRE_SELF } = {}) {
+function release({ timestamp = PRE_SELF } = {}) {
   return {
     type: "ReleasePublished", repo: RELEASE, version: "1.0.0", commit: "a".repeat(40),
     timestamp,

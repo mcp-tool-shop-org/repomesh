@@ -36,7 +36,6 @@ function signEvent(body, keyId, privateKey) {
 }
 
 let tmpRoot;
-const writers = [];
 
 function setupRoot() {
   tmpRoot = fs.mkdtempSync(join(os.tmpdir(), "repomesh-gate-"));

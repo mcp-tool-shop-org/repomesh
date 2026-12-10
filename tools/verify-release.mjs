@@ -321,7 +321,7 @@ function resolveKeyEventSigner(keyEvent, trustedPolicy) {
 //   timeOf(ev) -> trustedTime   — the SYNC offline resolver (no anchor in the authorization pass =>
 //       self time; sufficient for the ③ ordering — see the §13.1 note in the packages copy).
 //   trustedPolicy: Set<nodeRepo>   — the governance floor from verifier.policy.json.
-function makeDeriveOpts(events) {
+function makeDeriveOpts(_events) {
   const trustedPolicy = readTrustedPolicyNodes();
   return {
     verifySignature: (ev) => {
@@ -572,7 +572,7 @@ function checkLedgerImmutability(events) {
   try {
     if (!fs.existsSync(MANIFESTS_DIR)) return { ok: true };
     manifestFiles = fs.readdirSync(MANIFESTS_DIR).filter(f => f.endsWith(".json"));
-  } catch (e) {
+  } catch (_e) {
     return { ok: true }; // no readable manifests dir => nothing pinned (matches validate-ledger warn)
   }
   if (manifestFiles.length === 0) return { ok: true };
