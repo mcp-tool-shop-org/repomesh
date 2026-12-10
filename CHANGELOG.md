@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [2.5.4] - 2026-12-10
+
+### Security & Governance
+
+- **Per-verifier attribution, digest binding, and automated manifest sync** ([#184](https://github.com/mcp-tool-shop-org/repomesh/pull/184)):
+  - Regenerated `anchor/xrpl/manifests/all.json`, `registry/trust.json`, and `registry/verifiers.json` inside `attestor-ci.yml` and `anchor-xrpl.yml` so automated ledger PRs never drift.
+  - Added per-verifier `REPOMESH_KEY_ID` attribution across `attestor-ci.yml` and `ledger.anchor` tracking in `registry/scripts/build-verifiers.mjs`.
+  - Added D6 `sha256` digest binding for SBOM and provenance attestations across `.github/workflows/repomesh-broadcast.yml`, `templates/repomesh-broadcast.yml`, and `packages/repomesh-cli/templates/repomesh-broadcast.yml`.
+- **Verifier resilience & XRPL baseline sync** ([#185](https://github.com/mcp-tool-shop-org/repomesh/pull/185)):
+  - Added `STGB-VER-004` fail-closed SBOM fetch error handling in `verifiers/license/scripts/verify-license.mjs`.
+  - Updated `anchor/xrpl/watch-baseline.json` to `rippled 3.5.0` with `BatchV1_1` (`batchEnabled: true`).
+- **Per-file SPDX headers & governance documentation** ([#190](https://github.com/mcp-tool-shop-org/repomesh/pull/190)):
+  - Added `scripts/check-spdx.mjs` (`npm run check:spdx`) enforcing `Copyright (c) 2026 MCP Tool Shop` and `SPDX-License-Identifier: MIT` across all tracked `.mjs` files in `ledger-ci.yml`.
+  - Added `MAINTAINERS.md`, `GOVERNANCE.md`, `CONTRIBUTING.md`, and `ROADMAP.md` for OpenSSF Silver/Gold & OSPS Baseline Level 2 readiness.
+
+### Quality & Tests
+
+- **Strict ESLint 9, `fast-check` fuzzing, and `c8` coverage floors** ([#189](https://github.com/mcp-tool-shop-org/repomesh/pull/189)):
+  - Added flat `eslint.config.mjs` (`npm run lint`, 0 errors / 0 warnings) wired into `ledger-ci.yml`.
+  - Added 3 deterministic `fast-check` property-based fuzz suites (`ledger-schema`, `crypto-merkle`, `policy-scoring`).
+  - Ratcheted CI coverage measurement from unmerged `57%` lines to merged V8 `c8` floors of **`85%` lines and `75%` branches** across all 10 test directories (`1,152` tests).
+
+### Docs
+
+- Updated `README.md`, Starlight handbook (`whats-new.md`, `index.md`), and all 7 translated READMEs for `v2.5.4`.
+
 ## [2.5.3] - 2026-12-08
 
 ### Security

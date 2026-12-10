@@ -2992,7 +2992,7 @@
       "externals": 0,
       "files": [
         {
-          "hash": "9193e381673b71f3f3dbf16b8ce2890ac0b98f1c09861c21de3915bc6db3dc60",
+          "hash": "695b6b0edf0738605b4ed0dfa70163eb1bca30f1eaaa298f82cbad39dff39c8f",
           "path": "packages/repomesh-cli/CHANGELOG.md"
         },
         {
@@ -3004,7 +3004,7 @@
           "path": "packages/repomesh-cli/README.md"
         },
         {
-          "hash": "30f911183a9939aae1b6fa9c45c17eeff367ea88a910de92ee08e5bb7472aecf",
+          "hash": "b23619d0bc4f38065a99bc56f3ba9a198c157799c32722146f487741e6239542",
           "path": "packages/repomesh-cli/package.json"
         },
         {
@@ -4370,7 +4370,7 @@
           "path": ".gitignore"
         },
         {
-          "hash": "dbe62ae903b836c50c603f3e7a787e0d5d048f66cb13d4d57f0aad4f928b7922",
+          "hash": "e3f4d03581b73fc17de135293877257de91488ce1a45ba47596ee0a784f3650a",
           "path": "CHANGELOG.md"
         },
         {
@@ -4394,35 +4394,35 @@
           "path": "MAINTAINERS.md"
         },
         {
-          "hash": "43094c09a49d29b25527322212310f1495d12559b5937d6905407cc6c896f1ea",
+          "hash": "349a66a7de28bded2b9419e9ec5461a7bb3ad0f1cedfc5092af953ce9bfe8421",
           "path": "README.es.md"
         },
         {
-          "hash": "b2841e867b16beb0fc53b0a2038d02ef63b37dcb70433613c2f62b78a115e2b4",
+          "hash": "bb547d40eb6c24b605706929ffc2e56098b09e5623acd03422f7f6530362e399",
           "path": "README.fr.md"
         },
         {
-          "hash": "f0c587e5c6a868459173d44c7d8d6d9c87443db0af2becdba33f6c387ce67ed1",
+          "hash": "1c60a6bd384827ce8c1dc249f9a833209e7949938d9e39b0c1742ef5e28529e7",
           "path": "README.hi.md"
         },
         {
-          "hash": "7cf54e9c618ddb01af94cee4295e45aeca812feaf72de67c506ce46854b86a91",
+          "hash": "e95ed579d82e75885c36ad60ffef4fb40086a33077fab220aa6661714f0a514d",
           "path": "README.it.md"
         },
         {
-          "hash": "24374bb4a8e94c3acf472ffd5d0952cd40aeee34ee18932c1418d09ebd74b07d",
+          "hash": "6087b2e558f22d3b29d0a24a88532539a814bc835666b15d3598e3bbe5a5bfd2",
           "path": "README.ja.md"
         },
         {
-          "hash": "88c02ab83237be902dcb6d102eadcd4a52a737ca6f889a4d65273834e3db2102",
+          "hash": "1f75c1ef2a64feeba069df35fdb8bcbd71f8f79aa501feb2b32ce78dd7225158",
           "path": "README.md"
         },
         {
-          "hash": "ee42103399168fd6526b7c2300789b78a264148c2cd1d7451d600ca0becdfca4",
+          "hash": "883e5322674eb4a76af583b9a6137773f690ee30c339c0d337dfb79e0fa43227",
           "path": "README.pt-BR.md"
         },
         {
-          "hash": "4dba0934abf9c29c2175bd835e2c89e6df14a363fd9c718f24e67603393510af",
+          "hash": "cbd305982f73203f2dee689191220792df54d7d1df0228eb9a7995c24630ac2f",
           "path": "README.zh.md"
         },
         {
@@ -4482,7 +4482,7 @@
           "path": "node.json"
         },
         {
-          "hash": "cbcd8b4afd6419202a439e009782491259b2986a95e90a8eef9f6858c47073fa",
+          "hash": "e64bd39f24efdc12c166a393513caa8d6b52d29634557780c4aaaab218677054",
           "path": "package-lock.json"
         },
         {
@@ -4746,7 +4746,7 @@
           "path": "site/src/content/docs/handbook/verification.md"
         },
         {
-          "hash": "999d447677d5b22685276629c07303d322eb998d8810289563f8c143f568eb0b",
+          "hash": "084def523cad2dcd6a8dfe1463fe0f78ddcbcd6e74190136173a5705ca572458",
           "path": "site/src/content/docs/handbook/whats-new.md"
         },
         {
@@ -14123,7 +14123,7 @@
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "9d3fd280d4f211325051d2aef28cf761a2b2980e",
+    "commit": "eb164a3e1e2a7b27455af302770120b55b8f581f",
     "tracked": 329
   },
   "landings": [
@@ -18036,7 +18036,7 @@
       "path": "packages/repomesh-cli/package.json",
       "role": "member",
       "roleFrom": "workspaces in package.json",
-      "version": "2.5.3"
+      "version": "2.5.4"
     },
     {
       "name": "site",
@@ -18258,7 +18258,7 @@
       "name": "@mcptoolshop/repomesh",
       "purl": "pkg:npm/%40mcptoolshop/repomesh",
       "repository": "https://github.com/mcp-tool-shop-org/repomesh",
-      "version": "2.5.3"
+      "version": "2.5.4"
     }
   ],
   "submodules": [],
