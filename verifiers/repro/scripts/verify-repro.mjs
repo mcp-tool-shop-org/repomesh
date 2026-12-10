@@ -64,7 +64,7 @@ function hashFile(filePath, algorithm) {
   return crypto.createHash(algorithm).update(data).digest("hex");
 }
 
-function hashDirectory(dirPath, algorithm, extensions) {
+export function hashDirectory(dirPath, algorithm, _extensions) {
   const hashes = {};
   if (!fs.existsSync(dirPath)) return hashes;
 
@@ -166,7 +166,6 @@ async function runOne({ repo, version, sign, keyId, signingKeyPath, out }) {
   let result = "fail";
   let reason = "";
   let details = {};
-  let nonScoring = false;
 
   try {
     // Validate repo format to prevent command injection (R-F-001)
@@ -298,7 +297,6 @@ async function runOne({ repo, version, sign, keyId, signingKeyPath, out }) {
     // non-scoring, never 'warn'. We tag clone/build failures explicitly (err.nonScoring); any other
     // unexpected error before the comparison loop finished is likewise non-scoring (we have no real
     // comparison result to report). Distinct reason code so it doesn't read like a partial match.
-    nonScoring = Boolean(err.nonScoring);
     result = "unscored";
     const reasonCode = err.nonScoring ? "build-or-clone-failed" : "rebuild-error";
     reason = `Build/clone failed: ${String(err.message || err).slice(0, 200)}`;

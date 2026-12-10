@@ -101,7 +101,7 @@ describe("error hints in verify-release", () => {
     let output = "";
     const origLog = console.log;
     console.log = (msg) => { output += msg; };
-    process.exit = (code) => { throw new Error("EXIT"); };
+    process.exit = (_code) => { throw new Error("EXIT"); };
     process.cwd = () => tmpDir;
 
     try {

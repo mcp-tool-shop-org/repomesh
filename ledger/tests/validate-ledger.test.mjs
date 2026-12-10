@@ -106,7 +106,7 @@ describe("Append-only enforcement", () => {
     const ev2 = signAndAttach(makeBaseEvent({ version: "1.0.1" }));
 
     const baseLine1 = JSON.stringify(ev1);
-    const baseLine2 = JSON.stringify(ev2);
+    const _baseLine2 = JSON.stringify(ev2);
 
     // Tamper with the first event
     const tampered = JSON.parse(baseLine1);

@@ -24,11 +24,8 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { canonicalizeForHash } from "../../ledger/scripts/canonicalize.mjs";
 import { buildTrust } from "../scripts/build-trust.mjs";
-
-const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 // --- crypto + event helpers (mirror the validator/ledger canonicalization exactly) -------------
 function genKeyPair() {

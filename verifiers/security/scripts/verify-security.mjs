@@ -20,7 +20,7 @@ import {
   loadSigningKeyFromEnvOrFile
 } from "../../lib/common.mjs";
 import { findSbomAttestation, fetchCycloneDxComponentsBound } from "../../lib/fetch-sbom.mjs";
-import { osvQueryAll, severityBucket, severityBucketWithReason, isIgnored } from "../../lib/osv.mjs";
+import { osvQueryAll, severityBucketWithReason, isIgnored } from "../../lib/osv.mjs";
 import { loadValidatedOverrides } from "../../lib/load-overrides.mjs";
 
 // Severity buckets, worst → least. "unknown" is appended LAST and is treated as FAILING by default

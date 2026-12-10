@@ -12,7 +12,7 @@ import { noteRippledBuild } from "../trusted-anchor-accounts.mjs";
 import { canonicalize } from "./canonicalize.mjs";
 import { merkleRootForAlgo, isSupportedMerkleAlgo } from "./merkle.mjs";
 import { parseStrictJson } from "./safe-json.mjs";
-import { isDebug, debug as debugLog } from "../log.mjs";
+import { debug as debugLog } from "../log.mjs";
 
 const TRUST_FETCH_OPTS = { manualRedirect: true };
 

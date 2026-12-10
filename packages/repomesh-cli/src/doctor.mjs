@@ -59,7 +59,6 @@ export async function doctor({ dir, repo, json }) {
       return { ok: false, message: `node.id="${node.id}" does not match --repo "${repo}"` };
     }
 
-    const hasMaintainers = (node.maintainers || []).length > 0;
     const hasPublicKey = (node.maintainers || []).some(m => m.publicKey);
     return {
       ok: true,

@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const ROOT = path.resolve(import.meta.dirname, "..");
+const ROOT = process.env.REPOMESH_ROOT ? path.resolve(process.env.REPOMESH_ROOT) : path.resolve(import.meta.dirname, "..");
 const METRICS_PATH = path.join(ROOT, "registry", "metrics.json");
 
 // B-1: Safe JSON loading with try-catch and descriptive errors

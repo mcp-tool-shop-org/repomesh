@@ -28,6 +28,19 @@
       "partLabel": "verifiers"
     },
     {
+      "doors": 6,
+      "importedBy": [
+        "pages",
+        "tools"
+      ],
+      "importedByTests": [
+        "repomesh-cli"
+      ],
+      "kind": "part",
+      "name": "anchor",
+      "partLabel": "anchor"
+    },
+    {
       "doors": 5,
       "importedBy": [
         "anchor",
@@ -41,18 +54,7 @@
       "partLabel": "repomesh-cli"
     },
     {
-      "doors": 5,
-      "importedBy": [
-        "pages",
-        "tools"
-      ],
-      "importedByTests": [],
-      "kind": "part",
-      "name": "anchor",
-      "partLabel": "anchor"
-    },
-    {
-      "doors": 5,
+      "doors": 6,
       "importedBy": [
         "registry"
       ],
@@ -64,7 +66,7 @@
       "partLabel": "ledger"
     },
     {
-      "doors": 5,
+      "doors": 6,
       "importedBy": [],
       "importedByTests": [
         "ledger",
@@ -105,7 +107,7 @@
         "tools"
       ],
       "target": "ledger/events/events.jsonl",
-      "tests": 8,
+      "tests": 9,
       "writers": [
         ".github",
         "attestor",
@@ -130,26 +132,100 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 0,
+      "added": 12,
       "assigned": 0,
-      "changed": 9,
+      "changed": 59,
       "moved": 0,
-      "parts": 6,
+      "parts": 10,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
+        "kind": "cycle",
+        "sentence": "repomesh-cli now imports anchor, which closes the cycle repomesh-cli → anchor → repomesh-cli.",
+        "subjects": [
+          "repomesh-cli",
+          "anchor"
+        ]
+      },
+      {
+        "kind": "door",
+        "sentence": "anchor-xrpl now also runs registry/scripts/build-trust.mjs and registry/scripts/build-verifiers.mjs.",
+        "subjects": [
+          ".github/workflows/anchor-xrpl.yml",
+          "registry/scripts/build-trust.mjs",
+          "registry/scripts/build-verifiers.mjs"
+        ]
+      },
+      {
+        "kind": "door",
+        "sentence": "attestor-ci now also runs anchor/xrpl/scripts/compute-root.mjs, registry/scripts/build-trust.mjs and registry/scripts/build-verifiers.mjs.",
+        "subjects": [
+          ".github/workflows/attestor-ci.yml",
+          "anchor/xrpl/scripts/compute-root.mjs",
+          "registry/scripts/build-trust.mjs",
+          "registry/scripts/build-verifiers.mjs"
+        ]
+      },
+      {
+        "kind": "door",
+        "sentence": "ledger-ci now also checks anchor/, attestor/, eslint.config.mjs and 8 more.",
+        "subjects": [
+          ".github/workflows/ledger-ci.yml",
+          "anchor/",
+          "attestor/",
+          "eslint.config.mjs",
+          "ledger/",
+          "packages/",
+          "pages/",
+          "policy/",
+          "registry/",
+          "scripts/",
+          "tools/",
+          "verifiers/"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": "anchor/xrpl/manifests/all.json is now written by .github/workflows/attestor-ci.yml.",
+        "subjects": [
+          "anchor/xrpl/manifests/all.json",
+          ".github/workflows/attestor-ci.yml"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": ".github/workflows/anchor-xrpl.yml is now also read by ledger/tests/attestor-pr-manifest.test.mjs.",
+        "subjects": [
+          ".github/workflows/anchor-xrpl.yml",
+          "ledger/tests/attestor-pr-manifest.test.mjs"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": ".github/workflows/attestor-ci.yml is now also read by ledger/tests/attestor-pr-manifest.test.mjs.",
+        "subjects": [
+          ".github/workflows/attestor-ci.yml",
+          "ledger/tests/attestor-pr-manifest.test.mjs"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": "And 28 more new writers and readers of places.",
+        "subjects": []
+      },
+      {
         "kind": "counts",
-        "sentence": "Nothing structural changed since 2026-12-07; 9 files changed content.",
+        "sentence": "12 files added and 59 changed content, across 10 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "53f8c199eb351139382d5df0184355effbb596db",
-      "generatedAt": "2026-12-07T16:57:57.922Z"
+      "commit": "d6ec6b16f3b028e48423419b63dee6d35691819c",
+      "generatedAt": "2026-12-09T04:31:49.551Z"
     },
-    "unchanged": true
+    "unchanged": false
   },
   "changesTogether": [
     {
@@ -233,17 +309,30 @@
     "Window: 180 days; a pair counts from 3 shared commits, since 0 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "d6ec6b16f3b028e48423419b63dee6d35691819c",
+  "commit": "a527c07afab67ce31b494ab261528aa00ef00189",
   "defaultBranch": "main",
-  "derived": "18 parts, mostly JavaScript (183 files), CSS (3), TypeScript (2), Astro (1) and shell (1). Work enters through 12 doors; the busiest is ledger-ci, which reaches 10 parts. It publishes @mcptoolshop/repomesh to npm and a container image. It deploys a site to GitHub Pages. People run repomesh. People import @mcptoolshop/repomesh. Other repositories use the RepoMesh verify-release action.",
+  "derived": "18 parts, mostly JavaScript (194 files), CSS (3), TypeScript (2), Astro (1) and shell (1). Work enters through 12 doors; the busiest is ledger-ci, which reaches 11 parts. It publishes @mcptoolshop/repomesh to npm and a container image. It deploys a site to GitHub Pages. People run repomesh. People import @mcptoolshop/repomesh. Other repositories use the RepoMesh verify-release action.",
   "doors": [
     {
-      "checks": [],
-      "checksCount": 0,
-      "checksMore": 0,
+      "checks": [
+        "anchor/",
+        "attestor/",
+        "eslint.config.mjs",
+        "ledger/",
+        "packages/",
+        "pages/",
+        "policy/",
+        "registry/",
+        "scripts/",
+        "tools/",
+        "verifiers/"
+      ],
+      "checksCount": 11,
+      "checksMore": 164,
       "file": ".github/workflows/ledger-ci.yml",
       "id": ".github/workflows/ledger-ci.yml",
       "landings": [
+        "ledger/events/events.jsonl",
         "ledger/nodes/",
         "registry/anchors.json",
         "registry/trust.json"
@@ -254,22 +343,22 @@
         {
           "boundary": "anchor",
           "depth": 0,
-          "files": 17
+          "files": 19
         },
         {
           "boundary": "attestor",
           "depth": 0,
-          "files": 8
+          "files": 9
         },
         {
           "boundary": "ledger",
           "depth": 0,
-          "files": 9
+          "files": 12
         },
         {
           "boundary": "pages",
           "depth": 0,
-          "files": 8
+          "files": 11
         },
         {
           "boundary": "policy",
@@ -279,12 +368,17 @@
         {
           "boundary": "registry",
           "depth": 0,
-          "files": 15
+          "files": 22
         },
         {
           "boundary": "repomesh-cli",
           "depth": 0,
-          "files": 53
+          "files": 60
+        },
+        {
+          "boundary": "root",
+          "depth": 0,
+          "files": 1
         },
         {
           "boundary": "scripts",
@@ -294,12 +388,12 @@
         {
           "boundary": "tools",
           "depth": 0,
-          "files": 15
+          "files": 19
         },
         {
           "boundary": "verifiers",
           "depth": 0,
-          "files": 33
+          "files": 34
         }
       ],
       "runs": [
@@ -317,7 +411,7 @@
         "verifiers/tests/"
       ],
       "runsCount": 12,
-      "runsMore": 104,
+      "runsMore": 113,
       "sends": [],
       "stages": [],
       "triggers": [
@@ -346,6 +440,15 @@
       ],
       "id": ".github/workflows/release.yml",
       "landings": [],
+      "landingsHeld": [
+        {
+          "lead": "on a release event",
+          "places": [
+            "ledger/events/events.jsonl"
+          ],
+          "when": "on a release event"
+        }
+      ],
       "name": "Release",
       "packs": [
         "anchor/xrpl/config.json",
@@ -367,7 +470,7 @@
         {
           "boundary": "repomesh-cli",
           "depth": 0,
-          "files": 59
+          "files": 61
         },
         {
           "boundary": "root",
@@ -426,7 +529,8 @@
         "anchor/xrpl/manifests/",
         "ledger/events/events.jsonl",
         "registry/anchors.json",
-        "registry/trust.json"
+        "registry/trust.json",
+        "registry/verifiers.json"
       ],
       "name": "anchor-xrpl",
       "packs": [
@@ -450,17 +554,22 @@
         {
           "boundary": "registry",
           "depth": 0,
-          "files": 4
+          "files": 5
         },
         {
           "boundary": "repomesh-cli",
           "depth": 0,
-          "files": 59
+          "files": 61
         },
         {
           "boundary": "root",
           "depth": 0,
           "files": 2
+        },
+        {
+          "boundary": "ledger",
+          "depth": 1,
+          "files": 1
         },
         {
           "boundary": "pages",
@@ -476,21 +585,18 @@
           "boundary": "verifiers",
           "depth": 1,
           "files": 4
-        },
-        {
-          "boundary": "ledger",
-          "depth": 3,
-          "files": 1
         }
       ],
       "runs": [
         "anchor/xrpl/scripts/compute-root.mjs",
         "anchor/xrpl/scripts/emit-anchor-event.mjs",
         "packages/repomesh-cli/scripts/build.mjs",
-        "registry/scripts/build-anchors.mjs"
+        "registry/scripts/build-anchors.mjs",
+        "registry/scripts/build-trust.mjs",
+        "registry/scripts/build-verifiers.mjs"
       ],
-      "runsCount": 4,
-      "runsMore": 1,
+      "runsCount": 6,
+      "runsMore": 3,
       "sends": [
         "opens an issue when it fails",
         "opens a pull request"
@@ -498,13 +604,101 @@
       "stages": [
         "anchor/xrpl/manifests/*.json",
         "ledger/events/events.jsonl",
-        "registry/anchors.json"
+        "registry/anchors.json",
+        "registry/trust.json",
+        "registry/verifiers.json"
       ],
       "triggers": [
         "on a schedule (`0 0 * * 1`), Monday at 00:00 UTC",
         "or by hand"
       ],
       "untracked": "anchor/xrpl/partition-root.json and packages/repomesh-cli/dist/, which are not tracked"
+    },
+    {
+      "checks": [
+        "LICENSE"
+      ],
+      "checksCount": 1,
+      "checksMore": 0,
+      "file": ".github/workflows/attestor-ci.yml",
+      "id": ".github/workflows/attestor-ci.yml",
+      "landings": [
+        "anchor/xrpl/manifests/",
+        "ledger/events/events.jsonl",
+        "registry/anchors.json",
+        "registry/trust.json",
+        "registry/verifiers.json"
+      ],
+      "name": "attestor-ci",
+      "programs": [
+        "git"
+      ],
+      "pushes": false,
+      "pushesForReview": true,
+      "reach": [
+        {
+          "boundary": "anchor",
+          "depth": 0,
+          "files": 2
+        },
+        {
+          "boundary": "attestor",
+          "depth": 0,
+          "files": 1
+        },
+        {
+          "boundary": "policy",
+          "depth": 0,
+          "files": 1
+        },
+        {
+          "boundary": "registry",
+          "depth": 0,
+          "files": 2
+        },
+        {
+          "boundary": "root",
+          "depth": 0,
+          "files": 1
+        },
+        {
+          "boundary": "verifiers",
+          "depth": 0,
+          "files": 12
+        },
+        {
+          "boundary": "ledger",
+          "depth": 1,
+          "files": 1
+        }
+      ],
+      "runs": [
+        "anchor/xrpl/scripts/compute-root.mjs",
+        "attestor/scripts/attest-release.mjs",
+        "policy/scripts/check-policy.mjs",
+        "registry/scripts/build-trust.mjs",
+        "registry/scripts/build-verifiers.mjs",
+        "verifiers/license/scripts/verify-license.mjs",
+        "verifiers/repro/scripts/verify-repro.mjs",
+        "verifiers/security/scripts/verify-security.mjs"
+      ],
+      "runsCount": 8,
+      "runsMore": 5,
+      "sends": [
+        "opens an issue when it fails",
+        "opens a pull request"
+      ],
+      "stages": [
+        "anchor/xrpl/manifests/all.json",
+        "ledger/events/events.jsonl",
+        "registry/trust.json",
+        "registry/verifiers.json"
+      ],
+      "triggers": [
+        "on a schedule (`0 6 * * 1`), Monday at 06:00 UTC",
+        "or by hand"
+      ],
+      "untracked": "anchor/xrpl/partition-root.json, which is not tracked"
     },
     {
       "checks": [],
@@ -575,68 +769,6 @@
         "or by hand"
       ],
       "untracked": "pages/out/, registry/metrics.json, registry/timeline.json and 2 more places, which are not tracked"
-    },
-    {
-      "checks": [
-        "LICENSE"
-      ],
-      "checksCount": 1,
-      "checksMore": 0,
-      "file": ".github/workflows/attestor-ci.yml",
-      "id": ".github/workflows/attestor-ci.yml",
-      "landings": [
-        "ledger/events/events.jsonl",
-        "registry/anchors.json",
-        "registry/trust.json"
-      ],
-      "name": "attestor-ci",
-      "programs": [
-        "git"
-      ],
-      "pushes": false,
-      "pushesForReview": true,
-      "reach": [
-        {
-          "boundary": "attestor",
-          "depth": 0,
-          "files": 1
-        },
-        {
-          "boundary": "policy",
-          "depth": 0,
-          "files": 1
-        },
-        {
-          "boundary": "root",
-          "depth": 0,
-          "files": 1
-        },
-        {
-          "boundary": "verifiers",
-          "depth": 0,
-          "files": 10
-        }
-      ],
-      "runs": [
-        "attestor/scripts/attest-release.mjs",
-        "policy/scripts/check-policy.mjs",
-        "verifiers/license/scripts/verify-license.mjs",
-        "verifiers/repro/scripts/verify-repro.mjs",
-        "verifiers/security/scripts/verify-security.mjs"
-      ],
-      "runsCount": 5,
-      "runsMore": 2,
-      "sends": [
-        "opens an issue when it fails",
-        "opens a pull request"
-      ],
-      "stages": [
-        "ledger/events/events.jsonl"
-      ],
-      "triggers": [
-        "on a schedule (`0 6 * * 1`), Monday at 06:00 UTC",
-        "or by hand"
-      ]
     },
     {
       "checks": [],
@@ -978,6 +1110,11 @@
     {
       "from": "repomesh-cli",
       "fromTests": true,
+      "to": "anchor"
+    },
+    {
+      "from": "repomesh-cli",
+      "fromTests": true,
       "to": "verifiers"
     }
   ],
@@ -987,6 +1124,12 @@
       "place": "anchor/xrpl/manifests/",
       "writers": [
         "anchor/xrpl/scripts/compute-root.mjs"
+      ]
+    },
+    {
+      "place": "anchor/xrpl/manifests/all.json",
+      "writers": [
+        ".github/workflows/attestor-ci.yml"
       ]
     },
     {
@@ -1057,16 +1200,16 @@
       ]
     }
   ],
-  "generatedAt": "2026-12-09T04:31:49.551Z",
+  "generatedAt": "2026-12-10T16:24:45.973Z",
   "limits": [
     "108 imports could not be resolved: `attestor/tests/emit-key-event.test.mjs` imports a path built at run time, twice; `packages/repomesh-cli/tests/anchor-leaf-window.test.mjs` imports a path built at run time; `packages/repomesh-cli/tests/anchor-prev-chain.test.mjs` imports a path built at run time, twice; and 103 more.",
-    "6 reads use paths built at run time and are not named here.",
+    "2 reads use paths built at run time and are not named here.",
     "23 writes go to places this repository does not track, so they are not listed as generated.",
-    "38 writes and 154 reads go to a path their caller passes, not to this repository.",
+    "66 writes and 171 reads go to a path their caller passes, not to this repository.",
     "7 writes and 13 reads go to the directory the command is run in (.repomesh-tmp/, anchor/ and ledger/) or a path their caller passes, not to this repository.",
     "12 reads go to the directory the command is run in (anchor/, ledger/ and verifiers/), not to this repository.",
     "1 read goes to a temporary directory, not to this repository.",
-    "16 commands are built at run time and not followed, all of them in tests.",
+    "20 commands are built at run time and not followed, all of them in tests.",
     "Readers marked (found by text) come from scanning unparsed files.",
     "Statistics confidence is low: fewer than 25 source files reach 10 revisions in the window."
   ],
@@ -1095,15 +1238,19 @@
   "readers": [
     {
       "readers": [
+        ".github/workflows/repomesh-broadcast.yml",
+        "anchor/xrpl/scripts/compute-root.mjs",
+        "anchor/xrpl/scripts/verify-anchor.mjs",
         "attestor/scripts/attest-release.mjs",
-        "ledger/scripts/validate-ledger.mjs",
-        "ledger/scripts/verify-release.mjs",
+        "packages/repomesh-cli/src/verify/verify-all.mjs",
+        "pages/build-status.mjs",
         "policy/scripts/check-policy.mjs",
-        "registry (5 files)",
+        "registry (6 files)",
+        "scripts/ci/event-path-guard.mjs",
         "tools/verify-release.mjs"
       ],
-      "target": "ledger/nodes/",
-      "tests": 6
+      "target": "ledger/",
+      "tests": 9
     },
     {
       "readers": [
@@ -1113,7 +1260,7 @@
         "scripts/verify.sh (found by text)"
       ],
       "target": "registry/",
-      "tests": 1
+      "tests": 2
     }
   ],
   "repo": "mcp-tool-shop-org/repomesh",
@@ -1125,17 +1272,17 @@
   ],
   "summary": null,
   "summaryFrom": null,
-  "testFiles": 115,
+  "testFiles": 125,
   "testedBy": {
-    "anchor": 19,
+    "anchor": 22,
     "attestor": 9,
-    "ledger": 23,
-    "pages": 5,
+    "ledger": 25,
+    "pages": 6,
     "policy": 3,
-    "registry": 17,
-    "repomesh-cli": 31,
-    "tools": 13,
-    "verifiers": 58
+    "registry": 20,
+    "repomesh-cli": 33,
+    "tools": 16,
+    "verifiers": 62
   },
   "testedCodeParts": 9,
   "unnamedWrites": 0,
@@ -1163,5 +1310,5 @@
   "unreadNote": [],
   "untested": [],
   "untestedNote": [],
-  "written": 11
+  "written": 12
 }

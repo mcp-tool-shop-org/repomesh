@@ -177,8 +177,6 @@ const disputed = entry.disputed === true || entry.verdict === "DISPUTED";
 const iBadge = disputed ? "\u26D4"
   : integrityScore >= INTEGRITY_BANDS.GREEN ? "\u2705"
   : integrityScore >= INTEGRITY_BANDS.YELLOW ? "\u26A0\uFE0F" : "\u274C";
-const aBadge = assuranceScore >= INTEGRITY_BANDS.GREEN ? "\u2705"
-  : assuranceScore >= 30 ? "\u26A0\uFE0F" : "\u274C";
 console.log(`\n${iBadge} ${entry.repo}@${entry.version}`);
 if (disputed) {
   const disputes = Array.isArray(entry.disputes) ? entry.disputes : [];

@@ -27,7 +27,6 @@ import { canonicalizeForHash } from "../scripts/canonicalize.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const VALIDATOR = path.join(HERE, "..", "scripts", "validate-ledger.mjs");
-const VERIFY_RELEASE = path.join(HERE, "..", "scripts", "verify-release.mjs");
 
 // ---------------------------------------------------------------------------
 // Crypto + event helpers (mirror the validator's canonicalization exactly)

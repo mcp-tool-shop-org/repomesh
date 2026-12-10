@@ -49,7 +49,6 @@ if (fs.existsSync(MANIFESTS_DIR)) {
     // on root would bind a single on-chain txHash to several distinct manifests. manifestHash is the
     // unique partition identity. If no on-chain memo carries this manifestHash, txHash stays null.
     let txHash = null;
-    let network = null;
     let walletAddress = null;
     for (const ev of events) {
       if (ev.type !== "AttestationPublished") continue;
@@ -68,7 +67,6 @@ if (fs.existsSync(MANIFESTS_DIR)) {
       }
       if (meta.manifestHash === manifest.manifestHash) {
         txHash = meta.txHash || null;
-        network = meta.network || null;
         walletAddress = meta.walletAddress || null;
         break;
       }

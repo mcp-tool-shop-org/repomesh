@@ -30,7 +30,6 @@ import { getPublicKeyForKeyId } from "../lib/common.mjs";
 
 const C = "2026-06-18T00:00:00.000Z";
 const HASH_REL = "a".repeat(64); // the release leaf (anchored)
-const HASH_REV = "e".repeat(64); // the revocation event leaf (unanchored — irrelevant to its authority)
 
 // Build the crypto keypairs once.
 const compromisedKp = crypto.generateKeyPairSync("ed25519");

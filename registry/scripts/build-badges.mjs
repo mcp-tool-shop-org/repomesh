@@ -9,9 +9,9 @@ import path from "node:path";
 // a THIRD threshold set that disagreed with build-trust's VERIFIED ≥70 / PARTIAL ≥40, so a 70-79
 // VERIFIED release got a RED badge and a 40-49 PARTIAL release a RED badge. Importing the shared bands
 // (and the shared bandColor mapping) makes the badge color track the producer's verdict exactly.
-import { INTEGRITY_BANDS, bandColor } from "./build-trust.mjs";
+import { bandColor } from "./build-trust.mjs";
 
-const ROOT = path.resolve(import.meta.dirname, "..", "..");
+const ROOT = process.env.REPOMESH_ROOT ? path.resolve(process.env.REPOMESH_ROOT) : path.resolve(import.meta.dirname, "..", "..");
 const REGISTRY_DIR = path.join(ROOT, "registry");
 
 // REG-003: XML-escape any value interpolated into the SVG. trust.json is generated from

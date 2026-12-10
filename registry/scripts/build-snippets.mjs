@@ -9,7 +9,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-const ROOT = path.resolve(import.meta.dirname, "..", "..");
+const ROOT = process.env.REPOMESH_ROOT ? path.resolve(process.env.REPOMESH_ROOT) : path.resolve(import.meta.dirname, "..", "..");
 const REGISTRY_DIR = path.join(ROOT, "registry");
 const LEDGER_REPO = "mcp-tool-shop-org/repomesh";
 const CLI_PKG = "@mcptoolshop/repomesh";

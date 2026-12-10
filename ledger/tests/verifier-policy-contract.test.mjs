@@ -137,11 +137,9 @@ function v1Policy(trustedAttestors = ["test-org/attestor"]) {
 }
 
 let ATTKEY; // a trusted attestor node key
-let POLKEY; // a trustedPolicy node key
 
 before(() => {
   ATTKEY = genKeyPair();
-  POLKEY = genKeyPair();
 });
 
 const ATTESTOR_NODE = (kind = "attestor") =>

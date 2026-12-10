@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { isDebug, log, debug as debugLog } from "../log.mjs";
+import { debug as debugLog } from "../log.mjs";
 
 function progress(step, msg) { console.error(`[verify] step ${step}: ${msg}`); }
 
@@ -46,7 +46,7 @@ import { isRepoMeshCheckout } from "../mode.mjs";
 import { fetchText, fetchJson } from "../http.mjs";
 import {
   DEFAULT_LEDGER_URL, DEFAULT_NODES_URL,
-  DEFAULT_MANIFESTS_URL, DEFAULT_ANCHORS_URL,
+  DEFAULT_MANIFESTS_URL,
   BUNDLED_TRUSTED_ATTESTORS, BUNDLED_TRUSTED_RUN_ATTESTORS, BUNDLED_ATTESTOR_KINDS,
   BUNDLED_RUN_ATTESTATION_TYPES, BUNDLED_CHECK_POLICIES,
   preloadVerifierPolicy, readVerifierPolicy, checkPolicyForCli,
@@ -58,7 +58,7 @@ import { merkleRootForAlgo, isSupportedMerkleAlgo } from "./merkle.mjs";
 // drift test (tests/anchor-notes-drift.test.mjs) pins the two copies byte-identical. The local
 // parseAnchorMeta below keeps this site's field-type validation around the canonical parse.
 import { parseAnchorPartitionMeta } from "./anchor-notes.mjs";
-import { parseStrictJson, displayCanonical, isPathInside } from "./safe-json.mjs";
+import { parseStrictJson, isPathInside } from "./safe-json.mjs";
 import { verifyAnchorTx } from "./verify-anchor.mjs";
 // Key-lifecycle trust predicate + trusted-time resolvers (the shared stable secret, contract §5).
 // Imported from the LOCAL CLI mirror (the published package is self-contained). The online CLI
@@ -74,7 +74,7 @@ import {
   selectLatestVerdictPerSigner,
 } from "./key-window.mjs";
 import {
-  EXIT, exitCodeForStatus, normalizeFailOn, normalizeFormat,
+  exitCodeForStatus, normalizeFailOn, normalizeFormat,
   buildSarif, buildMarkdown,
 } from "./format.mjs";
 
@@ -427,7 +427,7 @@ function makeDeriveOpts(events, opts) {
 // sufficient for the ③ ordering: a key whose compromise invalidity date precedes the event's
 // (self-asserted) signing time fails the predicate's `t >= boundary` check regardless of provability,
 // and an authorized same-node signer is a grandfathered/valid key whose self time validates it.
-function buildKeyWindowCtxSyncForAuth(ev, events, opts) {
+function buildKeyWindowCtxSyncForAuth(_ev, _events, _opts) {
   return {
     findEarliestAnchorForLeaf: () => null,
     isBundledTrustedAnchor: () => false,

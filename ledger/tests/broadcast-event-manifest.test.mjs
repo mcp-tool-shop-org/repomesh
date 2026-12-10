@@ -198,7 +198,7 @@ function isUntrustedMustacheExpr(expr) {
   if (/(?:^|[^.\w-])inputs\b/i.test(stripped)) {
     return true;
   }
-  if (/(?:^|[^.\w-])github\b(?!\s*[.\[])/i.test(stripped)) {
+  if (/(?:^|[^.\w-])github\b(?!\s*[.[])/i.test(stripped)) {
     return true;
   }
   return false;

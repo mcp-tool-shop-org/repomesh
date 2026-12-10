@@ -18,10 +18,6 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { getPublicKeyForKeyId, signEvent, computeCanonicalHash } from "../lib/common.mjs";
-import {
-  isKeyValidForSignature,
-  resolveTrustedSignatureTimeSync,
-} from "../lib/key-window.mjs";
 
 const C = "2026-06-18T00:00:00.000Z";
 const HASH_A = "a".repeat(64);

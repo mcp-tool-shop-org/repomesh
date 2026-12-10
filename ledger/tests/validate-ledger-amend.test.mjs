@@ -137,7 +137,7 @@ function sandbox(events, opts = {}) {
   }
 
   // Optional trustedAttestors policy override.
-  let env = {
+  const env = {
     ...process.env,
     REPOMESH_NODES_PATH: nodesDir,
     REPOMESH_MANIFESTS_PATH: manifestsDir,

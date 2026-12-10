@@ -11,9 +11,9 @@ import { fileURLToPath } from "node:url";
 import { writeStatus } from "./build-status.mjs";
 import { explorerTxUri } from "../anchor/xrpl/scripts/explorer.mjs";
 
-const ROOT = path.resolve(import.meta.dirname, "..");
+const ROOT = process.env.REPOMESH_ROOT ? path.resolve(process.env.REPOMESH_ROOT) : path.resolve(import.meta.dirname, "..");
 const REGISTRY_DIR = path.join(ROOT, "registry");
-const OUT_DIR = path.join(import.meta.dirname, "out");
+const OUT_DIR = process.env.REPOMESH_PAGES_OUT_DIR ? path.resolve(process.env.REPOMESH_PAGES_OUT_DIR) : path.join(import.meta.dirname, "out");
 const ASSETS_DIR = path.join(import.meta.dirname, "assets");
 
 // Base path for GitHub Pages (matches repo name)
@@ -267,7 +267,7 @@ export function renderReposIndex(rows) {
   // ("</") so the data can't terminate the <script> element early (XSS via JSON island).
   const dataJson = JSON.stringify(safeRows).replace(/</g, "\\u003c");
 
-  let html = `<h2>Trust Index — Browse Repos</h2>
+  const html = `<h2>Trust Index — Browse Repos</h2>
 <p style="color:var(--text-muted);margin-bottom:1rem">Every release tracked by the network, with its trust verdict, integrity &amp; assurance scores, and anchor status. Search, filter, and sort below — the table works with JavaScript disabled.</p>
 
 <div class="browse-controls">
