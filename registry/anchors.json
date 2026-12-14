@@ -17,14 +17,14 @@
     },
     {
       "partitionId": "all",
-      "root": "b1bb1ead3a62eb37c179eecc66ffafed4fda2fddd17161e0c086089baa8bf15b",
-      "manifestHash": "f4951d6bcae95100c47e0e059a1f8065d94762dfa0916936ad7aaf468ff94449",
-      "prev": "6613626a8dde81537481d06e4be3c9d324e264256291718fa56d62404c177296",
+      "root": "d3c49bc30eb6d65954415a15358aeb0612b2a361aa16d6fa0f9f6540087e80e6",
+      "manifestHash": "4ddc3b563af3bf6baeffe85d0a61db6ee5b579d94ccedc9dc3d9eb8c6f25e55c",
+      "prev": "5ca08f369ea257745db9492e40904cb24bad313df93143635f2a07e13d19434e",
       "range": [
         "c29e3f557b4900c77b47c43012ebb4e9e6f5531746afbd748338cc45f2b5c9e6",
-        "ca94968b8ccb6d31204ebd65aaf33d5e04157931fe01d665dc0d180f4dc6cad5"
+        "21ebf6a96121175e5a9fc6317fc80f0abdb837fa2eab426963b081f4e88ffe5f"
       ],
-      "count": 121,
+      "count": 122,
       "network": "testnet",
       "txHash": null,
       "walletAddress": null,
@@ -134,6 +134,21 @@
       "txHash": "946F701D66E62C4E1F2FD9B7A6045B01FC139B9C4D4AE2E68491FEA4EB911476",
       "walletAddress": "rJmh6kBzcaAPdiQNMCxS3i548fn95ByN8W",
       "manifestFile": "since-2026-11-26T00-26-38.871Z.json"
+    },
+    {
+      "partitionId": "since:2026-12-10T16:00:43.431Z",
+      "root": "5ca08f369ea257745db9492e40904cb24bad313df93143635f2a07e13d19434e",
+      "manifestHash": "8ede456bda97ebae3a13822fe287f867a5e9d5e3e320a47f903ca4aed8e294b1",
+      "prev": "6613626a8dde81537481d06e4be3c9d324e264256291718fa56d62404c177296",
+      "range": [
+        "9cf2973d44fa2cb05d813016d7d0f4cfbabfe7c2b87b981a734cdff2a2946c21",
+        "ca94968b8ccb6d31204ebd65aaf33d5e04157931fe01d665dc0d180f4dc6cad5"
+      ],
+      "count": 5,
+      "network": "testnet",
+      "txHash": "E45C1967A295BBDB169024837C636C0E0B402178F118D1F363A216AC300D50A0",
+      "walletAddress": "rJmh6kBzcaAPdiQNMCxS3i548fn95ByN8W",
+      "manifestFile": "since-2026-12-10T16-00-43.431Z.json"
     }
   ],
   "releaseAnchors": {
@@ -162,8 +177,8 @@
       "version": "2.0.0",
       "canonicalHash": "cca5e8584010a4a770c3e20a083395fe43b5b133d7d5b0a0b4f3ff19aaddb0f4",
       "partitionId": "all",
-      "root": "b1bb1ead3a62eb37c179eecc66ffafed4fda2fddd17161e0c086089baa8bf15b",
-      "manifestHash": "f4951d6bcae95100c47e0e059a1f8065d94762dfa0916936ad7aaf468ff94449",
+      "root": "d3c49bc30eb6d65954415a15358aeb0612b2a361aa16d6fa0f9f6540087e80e6",
+      "manifestHash": "4ddc3b563af3bf6baeffe85d0a61db6ee5b579d94ccedc9dc3d9eb8c6f25e55c",
       "txHash": null,
       "network": "testnet"
     },
@@ -172,8 +187,8 @@
       "version": "2.1.0",
       "canonicalHash": "01dc2e84347c055b4deaafdd22f012d1fec7bb63f080ae1ef711fd0e60dbbd56",
       "partitionId": "all",
-      "root": "b1bb1ead3a62eb37c179eecc66ffafed4fda2fddd17161e0c086089baa8bf15b",
-      "manifestHash": "f4951d6bcae95100c47e0e059a1f8065d94762dfa0916936ad7aaf468ff94449",
+      "root": "d3c49bc30eb6d65954415a15358aeb0612b2a361aa16d6fa0f9f6540087e80e6",
+      "manifestHash": "4ddc3b563af3bf6baeffe85d0a61db6ee5b579d94ccedc9dc3d9eb8c6f25e55c",
       "txHash": null,
       "network": "testnet"
     },
@@ -182,8 +197,8 @@
       "version": "2.2.0",
       "canonicalHash": "c4374937ffcf40b5127c71e2d8d4516ce850b688bdd4489ca28592e1b103d842",
       "partitionId": "all",
-      "root": "b1bb1ead3a62eb37c179eecc66ffafed4fda2fddd17161e0c086089baa8bf15b",
-      "manifestHash": "f4951d6bcae95100c47e0e059a1f8065d94762dfa0916936ad7aaf468ff94449",
+      "root": "d3c49bc30eb6d65954415a15358aeb0612b2a361aa16d6fa0f9f6540087e80e6",
+      "manifestHash": "4ddc3b563af3bf6baeffe85d0a61db6ee5b579d94ccedc9dc3d9eb8c6f25e55c",
       "txHash": null,
       "network": "testnet"
     },
@@ -192,8 +207,8 @@
       "version": "2.3.0",
       "canonicalHash": "f0f16d0a6d1eb2d4b6093b2df98062b8e80592b7b5ea998466aa6c0de6a7c0de",
       "partitionId": "all",
-      "root": "b1bb1ead3a62eb37c179eecc66ffafed4fda2fddd17161e0c086089baa8bf15b",
-      "manifestHash": "f4951d6bcae95100c47e0e059a1f8065d94762dfa0916936ad7aaf468ff94449",
+      "root": "d3c49bc30eb6d65954415a15358aeb0612b2a361aa16d6fa0f9f6540087e80e6",
+      "manifestHash": "4ddc3b563af3bf6baeffe85d0a61db6ee5b579d94ccedc9dc3d9eb8c6f25e55c",
       "txHash": null,
       "network": "testnet"
     },
@@ -202,8 +217,8 @@
       "version": "2.3.1",
       "canonicalHash": "04c9fdd81299befb06dc761d69f7691104f570f98021e896c288270ca42a6b77",
       "partitionId": "all",
-      "root": "b1bb1ead3a62eb37c179eecc66ffafed4fda2fddd17161e0c086089baa8bf15b",
-      "manifestHash": "f4951d6bcae95100c47e0e059a1f8065d94762dfa0916936ad7aaf468ff94449",
+      "root": "d3c49bc30eb6d65954415a15358aeb0612b2a361aa16d6fa0f9f6540087e80e6",
+      "manifestHash": "4ddc3b563af3bf6baeffe85d0a61db6ee5b579d94ccedc9dc3d9eb8c6f25e55c",
       "txHash": null,
       "network": "testnet"
     },
@@ -212,8 +227,8 @@
       "version": "2.3.2",
       "canonicalHash": "e763e5a0284e631da43293d04f56397503b6dbff7841b2936a992cd3421f001e",
       "partitionId": "all",
-      "root": "b1bb1ead3a62eb37c179eecc66ffafed4fda2fddd17161e0c086089baa8bf15b",
-      "manifestHash": "f4951d6bcae95100c47e0e059a1f8065d94762dfa0916936ad7aaf468ff94449",
+      "root": "d3c49bc30eb6d65954415a15358aeb0612b2a361aa16d6fa0f9f6540087e80e6",
+      "manifestHash": "4ddc3b563af3bf6baeffe85d0a61db6ee5b579d94ccedc9dc3d9eb8c6f25e55c",
       "txHash": null,
       "network": "testnet"
     },
@@ -222,8 +237,8 @@
       "version": "2.3.3",
       "canonicalHash": "2a48055f9b3b040f9ac002c1de6cf7527de4458c622567439b622660a98b20d7",
       "partitionId": "all",
-      "root": "b1bb1ead3a62eb37c179eecc66ffafed4fda2fddd17161e0c086089baa8bf15b",
-      "manifestHash": "f4951d6bcae95100c47e0e059a1f8065d94762dfa0916936ad7aaf468ff94449",
+      "root": "d3c49bc30eb6d65954415a15358aeb0612b2a361aa16d6fa0f9f6540087e80e6",
+      "manifestHash": "4ddc3b563af3bf6baeffe85d0a61db6ee5b579d94ccedc9dc3d9eb8c6f25e55c",
       "txHash": null,
       "network": "testnet"
     },
@@ -232,8 +247,8 @@
       "version": "2.5.0",
       "canonicalHash": "84ec873cb46cfb7d697011e0f706ac96226d6eb98d3f7fc940fbbaa185ac8fc3",
       "partitionId": "all",
-      "root": "b1bb1ead3a62eb37c179eecc66ffafed4fda2fddd17161e0c086089baa8bf15b",
-      "manifestHash": "f4951d6bcae95100c47e0e059a1f8065d94762dfa0916936ad7aaf468ff94449",
+      "root": "d3c49bc30eb6d65954415a15358aeb0612b2a361aa16d6fa0f9f6540087e80e6",
+      "manifestHash": "4ddc3b563af3bf6baeffe85d0a61db6ee5b579d94ccedc9dc3d9eb8c6f25e55c",
       "txHash": null,
       "network": "testnet"
     },
@@ -242,8 +257,8 @@
       "version": "2.5.1",
       "canonicalHash": "70839fd04c21bc6e71c0070898986ed86adf653acd753da5bae391a0065a653c",
       "partitionId": "all",
-      "root": "b1bb1ead3a62eb37c179eecc66ffafed4fda2fddd17161e0c086089baa8bf15b",
-      "manifestHash": "f4951d6bcae95100c47e0e059a1f8065d94762dfa0916936ad7aaf468ff94449",
+      "root": "d3c49bc30eb6d65954415a15358aeb0612b2a361aa16d6fa0f9f6540087e80e6",
+      "manifestHash": "4ddc3b563af3bf6baeffe85d0a61db6ee5b579d94ccedc9dc3d9eb8c6f25e55c",
       "txHash": null,
       "network": "testnet"
     },
@@ -252,8 +267,8 @@
       "version": "2.5.2",
       "canonicalHash": "ae1b1e47b2c98b1e96117782a53c8cbca484801e9c7d991652f8ddebd0492158",
       "partitionId": "all",
-      "root": "b1bb1ead3a62eb37c179eecc66ffafed4fda2fddd17161e0c086089baa8bf15b",
-      "manifestHash": "f4951d6bcae95100c47e0e059a1f8065d94762dfa0916936ad7aaf468ff94449",
+      "root": "d3c49bc30eb6d65954415a15358aeb0612b2a361aa16d6fa0f9f6540087e80e6",
+      "manifestHash": "4ddc3b563af3bf6baeffe85d0a61db6ee5b579d94ccedc9dc3d9eb8c6f25e55c",
       "txHash": null,
       "network": "testnet"
     },
@@ -262,8 +277,8 @@
       "version": "2.5.3",
       "canonicalHash": "f6579e473931c6f667346147ab2e7c7ee2291efe5e2a944a64cc3ad04a5bfc97",
       "partitionId": "all",
-      "root": "b1bb1ead3a62eb37c179eecc66ffafed4fda2fddd17161e0c086089baa8bf15b",
-      "manifestHash": "f4951d6bcae95100c47e0e059a1f8065d94762dfa0916936ad7aaf468ff94449",
+      "root": "d3c49bc30eb6d65954415a15358aeb0612b2a361aa16d6fa0f9f6540087e80e6",
+      "manifestHash": "4ddc3b563af3bf6baeffe85d0a61db6ee5b579d94ccedc9dc3d9eb8c6f25e55c",
       "txHash": null,
       "network": "testnet"
     },
@@ -272,8 +287,8 @@
       "version": "2.5.4",
       "canonicalHash": "9cf2973d44fa2cb05d813016d7d0f4cfbabfe7c2b87b981a734cdff2a2946c21",
       "partitionId": "all",
-      "root": "b1bb1ead3a62eb37c179eecc66ffafed4fda2fddd17161e0c086089baa8bf15b",
-      "manifestHash": "f4951d6bcae95100c47e0e059a1f8065d94762dfa0916936ad7aaf468ff94449",
+      "root": "d3c49bc30eb6d65954415a15358aeb0612b2a361aa16d6fa0f9f6540087e80e6",
+      "manifestHash": "4ddc3b563af3bf6baeffe85d0a61db6ee5b579d94ccedc9dc3d9eb8c6f25e55c",
       "txHash": null,
       "network": "testnet"
     }
