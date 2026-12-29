@@ -5,7 +5,13 @@ sidebar:
   order: 5
 ---
 
-This page covers the 2.4 and 2.5 releases through **2.5.4**. The full list is in the repository's [CHANGELOG.md](https://github.com/mcp-tool-shop-org/repomesh/blob/main/CHANGELOG.md).
+This page covers the 2.4–2.6 releases through **2.6.0**. The full list is in the repository's [CHANGELOG.md](https://github.com/mcp-tool-shop-org/repomesh/blob/main/CHANGELOG.md).
+
+## 2.6.0: programmatic batch API, bundled TypeScript types, verifier hardening & WCAG 2.2 AA
+
+- **Programmatic batch API & bundled types (`@mcptoolshop/repomesh`):** Exported non-exiting `computeVerifyAllResult()` and `createVerifyContext()` (pooled XRPL client + hoisted immutability/key-window caches), bundled `dist/index.d.ts`, bounded historical XRPL anchor partitions, added `profileOverrides` with path-traversal guards, and added CLI flag aliases ([#201](https://github.com/mcp-tool-shop-org/repomesh/pull/201)).
+- **Verifiers, anchor index & ledger hardening:** Added `profile-resolver.mjs`, verified `anchor-index.mjs`, SSRF + 10 MiB streaming cap in `fetch-sbom.mjs`, unscannable-SBOM `unscored` downgrade, hardened `verify-repro.mjs`, `path-safety.mjs`, eager manifest validation, and fail-closed `overridesPath` in `doctor.mjs` (`1,270` tests, `89.86%` lines / `80.12%` branches; [#202](https://github.com/mcp-tool-shop-org/repomesh/pull/202)).
+- **WCAG 2.2 AA pages/site & supply-chain parity:** Fixed contrast, ARIA, keyboard scrollability, and mobile reflow across all 26+ `pages/` and Astro `site/` views with `0` site advisories, enforced `persist-credentials: false` across all 12 checkouts, and added release CI parity + GHCR SLSA build provenance ([#199](https://github.com/mcp-tool-shop-org/repomesh/pull/199), [#200](https://github.com/mcp-tool-shop-org/repomesh/pull/200)).
 
 ## 2.5.4: strict linting, fuzzing, coverage floors, and SPDX governance
 
