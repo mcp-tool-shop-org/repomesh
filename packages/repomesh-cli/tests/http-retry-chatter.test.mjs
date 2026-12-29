@@ -8,9 +8,8 @@
 //   - stay SILENT under --quiet,
 //   - still appear in a normal (non-quiet, non-json) run so an interactive operator sees progress.
 //
-// We point fetchText at a loopback URL on a closed port so the connection fails transiently and
-// the retry loop engages (a connection-refused is NOT deterministic, so it retries). We toggle the
-// flags via process.argv and capture stderr.
+// Deterministic (R22): injects a failing fetchImpl and a zero-delay sleepImpl so the full retry
+// loop runs with zero real network probes (no port-9 sockets) and zero wall-clock sleep.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { resolve, dirname } from "node:path";
@@ -20,48 +19,58 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const srcDir = resolve(__dirname, "..", "src");
 function toURL(p) { return pathToFileURL(p).href; }
 
-// A loopback http URL on a port nothing is listening on => connection refused (transient, retried).
-// http://127.0.0.1 is allowed by assertScheme (loopback exception), so we reach the retry loop.
-const DEAD_URL = "http://127.0.0.1:9/repomesh-test";
+const LOOPBACK_URL = "http://127.0.0.1:41234/repomesh-test";
 
 async function runFetchWithFlags(flags) {
   const savedArgv = process.argv;
   process.argv = ["node", "cli", ...flags];
-  // Short timeout so the (failing) fetch returns fast; positive so env validation passes.
-  const saved = process.env.REPOMESH_FETCH_TIMEOUT;
-  process.env.REPOMESH_FETCH_TIMEOUT = "300";
   const origErr = console.error;
   let stderr = "";
+  let attempts = 0;
+  let sleeps = 0;
   console.error = (m) => { stderr += (typeof m === "string" ? m : JSON.stringify(m)) + "\n"; };
   try {
     const mod = await import(toURL(resolve(srcDir, "http.mjs")) + `?t=${Date.now()}${Math.random()}`);
-    try { await mod.fetchText(DEAD_URL); } catch { /* expected to fail */ }
+    try {
+      await mod.fetchText(LOOPBACK_URL, {
+        retries: 2,
+        sleepImpl: async () => { sleeps++; },
+        fetchImpl: async () => {
+          attempts++;
+          throw new Error("fetch failed: ECONNREFUSED");
+        },
+      });
+    } catch { /* expected to fail after retries */ }
   } finally {
     console.error = origErr;
     process.argv = savedArgv;
-    if (saved === undefined) delete process.env.REPOMESH_FETCH_TIMEOUT; else process.env.REPOMESH_FETCH_TIMEOUT = saved;
   }
-  return stderr;
+  return { stderr, attempts, sleeps };
 }
 
 describe("STGB-CLI-005: retry chatter respects --quiet / --json", () => {
   it("normal mode prints 'Retrying...'", async () => {
-    const stderr = await runFetchWithFlags([]);
+    const { stderr, attempts, sleeps } = await runFetchWithFlags([]);
+    assert.equal(attempts, 3, "should attempt initial + 2 retries");
+    assert.equal(sleeps, 2, "should back off between retries via injected sleepImpl");
     assert.match(stderr, /Retrying\.\.\./, "interactive run should show retry progress");
   });
 
   it("--json suppresses 'Retrying...' chatter", async () => {
-    const stderr = await runFetchWithFlags(["--json"]);
+    const { stderr, attempts } = await runFetchWithFlags(["--json"]);
+    assert.equal(attempts, 3);
     assert.doesNotMatch(stderr, /Retrying\.\.\./, "JSON consumers must not see retry chatter");
   });
 
   it("--quiet suppresses 'Retrying...' chatter", async () => {
-    const stderr = await runFetchWithFlags(["--quiet"]);
+    const { stderr, attempts } = await runFetchWithFlags(["--quiet"]);
+    assert.equal(attempts, 3);
     assert.doesNotMatch(stderr, /Retrying\.\.\./, "--quiet means quiet");
   });
 
   it("-q (short quiet) suppresses 'Retrying...' chatter", async () => {
-    const stderr = await runFetchWithFlags(["-q"]);
+    const { stderr, attempts } = await runFetchWithFlags(["-q"]);
+    assert.equal(attempts, 3);
     assert.doesNotMatch(stderr, /Retrying\.\.\./);
   });
 });

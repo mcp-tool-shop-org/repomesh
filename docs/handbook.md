@@ -234,7 +234,7 @@ After the ledger PR merges and registry-ci runs:
 node registry/scripts/verify-trust.mjs --repo your-org/your-repo
 ```
 
-You should see your release with an integrity score. Assurance checks will show as "pending" until the attestor cycle runs (every 6 hours, or trigger manually).
+You should see your release with an integrity score. Assurance checks will show as "pending" until the next attestor cycle runs (weekly on Mondays at 06:00 UTC, or trigger manually).
 
 Common "oops" moments:
 
@@ -246,7 +246,7 @@ Common "oops" moments:
 | Assurance score is 0 | Attestor hasn't run yet — wait for the next cycle or trigger `attestor-ci` manually |
 
 **Do this next:**
-- Wait for the next attestor-ci run (every 6 hours) or trigger it: `gh workflow run attestor-ci -R mcp-tool-shop-org/repomesh`
+- Wait for the next `attestor-ci` run (weekly on Mondays at 06:00 UTC) or trigger it: `gh workflow run attestor-ci -R mcp-tool-shop-org/repomesh`
 - Check your scores again: `node registry/scripts/verify-trust.mjs --repo your-org/your-repo`
 
 ---
@@ -538,13 +538,13 @@ root/manifest-hash/count. On success it adds:
   Anchored: YES (partition=2026-02-28, root=d9cc5dd2..., tx=A1B2C3...)
 ```
 
-When the network is unreachable, strict `--anchored` **fails** rather than printing a fabricated
-transaction id:
+When the network is unreachable, strict `--anchored` returns **`UNVERIFIED`** (exit `3`, failing the gate under default `--fail-on=unverified`) rather than printing a fabricated transaction id:
 
 ```
-  XRPL NOT verified — network unavailable; on-chain tx ... was not fetched.
-  Anchored: LOCAL-MANIFEST-ONLY (XRPL NOT verified)
-  Verification: FAIL
+    anchored: local-manifest-only (XRPL NOT verified: offline (XRPL NOT verified))
+    Hint: Re-run online for on-chain XRPL verification, or use --anchored-or-local to accept the locally-recomputed manifest.
+
+  Verification: UNVERIFIED — XRPL not verified: offline (XRPL NOT verified)
 ```
 
 Pass `--anchored-or-local` to accept a locally-verified manifest (no on-chain proof) for offline use.
@@ -575,34 +575,39 @@ Returns:
   "attestations": [
     { "type": "license.audit", "result": "pass", "signatureValid": true, "signerNode": "mcp-tool-shop-org/repomesh-license-verifier" }
   ],
-  "gate": {
-    "profile": "open-source",
-    "requiredAttestationTypes": ["sbom.present", "provenance.present", "license.audit", "security.scan"],
-    "satisfied": ["sbom.present", "provenance.present", "license.audit", "security.scan"],
-    "missing": [],
-    "failed": [],
-    "independentAttestor": true,
-    "verdict": "PASS"
-  },
   "anchor": {
     "anchored": true,
     "manifestValid": true,
-    "rootValid": true,
+    "rootMatch": true,
     "partition": "2026-02-28",
     "root": "d9cc5dd2...",
     "manifestHash": "75823866...",
-    "algo": "sha256-merkle-v1",
     "txHash": "A1B2C3...",
     "network": "testnet",
-    "xrplVerified": true
+    "xrplVerified": true,
+    "signerTrusted": true,
+    "signerNode": "mcp-tool-shop-org/repomesh-xrpl-anchor"
+  },
+  "gate": {
+    "profile": "open-source",
+    "requiredTypes": ["sbom.present", "provenance.present", "license.audit", "security.scan"],
+    "satisfied": ["sbom.present", "provenance.present", "license.audit", "security.scan"],
+    "failures": [],
+    "independentAttestors": [
+      "mcp-tool-shop-org/repomesh",
+      "mcp-tool-shop-org/repomesh-license-verifier",
+      "mcp-tool-shop-org/repomesh-security-verifier"
+    ],
+    "status": "PASS"
   }
 }
 ```
 
-Gate on `ok === true` in your CI. That's the single boolean that means "everything checks out." The
-`gate.verdict` distinguishes `PASS` from `UNVERIFIED` (a self-signed release with no independent
-attestor) and `FAIL`; `anchor.xrplVerified` is `false` whenever the on-chain proof was not fetched
-(offline / `--anchored-or-local`).
+Gate on `ok === true` in your CI. That's the single boolean that means "everything checks out."
+`gate.status` distinguishes `PASS` from `UNVERIFIED` (e.g., a self-signed release with no independent
+witness or strict `--anchored` run while offline) and `FAIL`; `anchor.rootMatch` confirms the locally
+recomputed Merkle root matches the manifest, and `anchor.xrplVerified` is `false` whenever the
+on-chain proof was not fetched (offline / `--anchored-or-local`).
 
 #### Exit codes and `--fail-on`
 
@@ -686,7 +691,7 @@ summary, and (optionally) uploads SARIF. Full input/output reference:
 npx @mcptoolshop/repomesh verify-anchor --tx <xrpl-tx-hash>
 ```
 
-This fetches the transaction from XRPL, decodes the memo, recomputes the Merkle root from local ledger events, and confirms they match. If they match, it means the ledger contents at anchoring time haven't been altered.
+This fetches the XRPL `AccountSet` anchor transaction, decodes its memo, recomputes the Merkle root from local ledger events, and confirms they match. If they match, it means the ledger contents at anchoring time haven't been altered.
 
 What success proves:
 - The Merkle root in the XRPL transaction matches what you compute locally
@@ -791,12 +796,14 @@ cat registry/snippets/your-org/your-repo.md
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| `ledger-ci` | PR to `ledger/**` or `schemas/**` | Validates ledger: schema, signatures, uniqueness, timestamps |
-| `registry-ci` | Push to `main` touching `ledger/**` or `registry/scripts/**` | Rebuilds registry indexes (nodes, trust, deps, verifiers, anchors, badges, snippets) |
-| `attestor-ci` | Every 6 hours + manual | Runs attestor + all verifiers, opens PR with new events |
-| `anchor-xrpl` | Daily at midnight UTC + manual | Computes Merkle root, posts to XRPL from the container image, commits manifest |
-| `xrpl-watch` | Weekly + manual | Reads the latest rippled release, the connected server build, and whether Batch or Sponsor is enabled. Opens an issue when that differs from `anchor/xrpl/watch-baseline.json` |
-| `pages-ci` | Push to `main` touching `registry/**`, `pages/**`, `site/**`, `docs/**` | Builds landing page + registry explorer, deploys to GitHub Pages |
+| `ledger-ci` | Every PR + pushes to `main` (code/ledger/schema/policy paths) + manual | Runs `validate-ledger` (atlas + append-only/schema/signatures/manifests) and `test` (ESLint, SPDX, 10 test suites under `c8` floors, `npm audit` on root/`anchor/xrpl`/`ledger`) |
+| `registry-ci` | `workflow_run` after `ledger-ci` succeeds on `main` (watching `ledger/nodes/**`, `ledger/events/**`, `registry/scripts/**`, `profiles/**`, `verifier.policy.json`, workflow) + manual | Rebuilds registry indexes (nodes, trust, deps, verifiers, anchors, badges, snippets) and opens an auto-merging PR |
+| `attestor-ci` | Weekly (Mondays at 06:00 UTC) + manual | Runs attestor + all verifiers + policy check, opens auto-merging PR with new events |
+| `anchor-xrpl` | Weekly (Mondays at 00:00 UTC) + manual | Computes Merkle root, posts `AccountSet` memo tx to XRPL from the container image, opens auto-merging PR with manifest + anchor event |
+| `xrpl-watch` | Weekly (Mondays at 12:00 UTC) + manual | Reads the latest rippled release, the connected server build, and whether Batch or Sponsor is enabled. Opens an issue when that differs from `anchor/xrpl/watch-baseline.json` |
+| `pages-ci` | PRs + pushes to `main` touching `registry/**`, `anchor/xrpl/manifests/**`, `pages/**`, `docs/**`, `site/**` + manual | Audits `site/` dependencies (`npm audit --audit-level=high`), builds landing page + registry explorer, deploys to GitHub Pages on `main` |
+| `release` | `release: published` + `workflow_dispatch` on `v*` tag | Enforces lint/SPDX/tests/pack/audits (root, `anchor/xrpl`, `ledger`, `site`), publishes npm via OIDC provenance, pushes GHCR image with Sigstore provenance |
+| `scorecard` | Weekly + `branch_protection_rule` + manual | Runs OpenSSF Scorecard analysis and uploads SARIF |
 
 All workflows use `ubuntu-latest`, have concurrency guards, and include `workflow_dispatch` for manual triggers.
 
@@ -875,7 +882,7 @@ Moving the post to mainnet is an operator step after that address is in a publis
 
 ### 8.5 Performance and scaling
 
-**Batching PRs:** The attestor-ci rate limiter prevents PR pile-up. If you need faster throughput, increase the cron frequency (currently every 6 hours).
+**Batching PRs:** The attestor-ci rate limiter prevents PR pile-up. If you need faster throughput, increase the cron frequency (currently weekly on Mondays at 06:00 UTC).
 
 **Incremental parsing:** The event cache (`registry/.event-cache.json`) avoids reparsing the full ledger on every registry build. Only new lines get parsed. If the cache gets stale, delete it — the next build will do a full parse.
 
@@ -951,9 +958,11 @@ them but no node emits them yet. They are listed so the roadmap is visible witho
 | Type | When | Who signs |
 |---|---|---|
 | `ReleasePublished` | New version released | Repo maintainer |
-| `AttestationPublished` | Verifier checks a release | Verifier node |
+| `AttestationPublished` | Verifier checks a release (also carries Cognate run attestations) | Verifier or governance node |
 | `ledger.anchor` | A partition is sealed (Merkle root + XRPL memo) | Anchor node |
 | `attestation.dispute` | A trusted node disputes an attestation | Trusted node |
+| `KeyRotation` | A maintainer key is rotated prospectively to a successor | Retiring key or `trustedPolicy` node |
+| `KeyRevocation` | A maintainer key is revoked (compromise = retroactive) | Surviving same-node key or `trustedPolicy` node |
 
 **Reserved / planned (not yet emitted):**
 
@@ -980,8 +989,22 @@ them but no node emits them yet. They are listed so the roadmap is visible witho
 ### CLI command cheat sheet
 
 ```bash
-# Onboarding (published CLI — no clone needed; init generates the keypair and prints the secrets)
-npx @mcptoolshop/repomesh init --repo org/repo --profile open-source
+# Onboarding & key management (published CLI — no clone needed for init/keygen/doctor)
+npx @mcptoolshop/repomesh init --repo org/repo --profile open-source [--second-key]
+npx @mcptoolshop/repomesh keygen --repo org/repo --out repomesh-private.pem
+npx @mcptoolshop/repomesh doctor --dir . --repo org/repo
+npx @mcptoolshop/repomesh completion --shell bash >> ~/.bashrc
+npx @mcptoolshop/repomesh completion --shell zsh >> ~/.zshrc
+
+# Key lifecycle (operates on a local ledger checkout)
+npx @mcptoolshop/repomesh key rotate --repo org/repo \
+  --retiring-key-id ci-repo-2026-01 --new-key-id ci-repo-2026-06 \
+  --new-public-key-file new.pem --signing-key-id ci-repo-2026-01 \
+  --signing-key-file old-private.pem --local ./repomesh
+npx @mcptoolshop/repomesh key revoke --repo org/repo \
+  --revoked-key-id ci-repo-2026-01 --reason compromise \
+  --invalid-after 2026-06-18T00:00:00Z --signing-key-id ci-repo-2026-02 \
+  --signing-key-file surviving-private.pem --local ./repomesh
 
 # Verification (published CLI — fetches the public ledger)
 npx @mcptoolshop/repomesh verify-release --repo org/repo --version 1.0.0
@@ -1072,17 +1095,17 @@ node tools/repomesh.mjs build-pages
 
 ### Global CLI flags
 
-These flags work on all `repomesh` subcommands:
+These top-level flags work on all `repomesh` subcommands:
 
 | Flag | Short | Effect |
 |---|---|---|
-| `--quiet` | `-q` | Suppress all non-error output |
-| `--verbose` | `-v` | Show additional diagnostic info |
-| `--debug` | | Show internal trace-level messages (prefixed `[debug]`) |
+| `--cli-version` | `-V` | Print the CLI version |
+| `--quiet` | `-q` | Suppress informational output |
+| `--verbose` | | Show verbose output |
+| `--debug` | | Show internal trace-level messages and stack traces |
 | `--no-color` | | Strip ANSI codes and emoji from output (also respects `NO_COLOR` env var) |
-| `--json` | | Emit machine-readable JSON instead of human-friendly text |
 
-`--quiet` and `--verbose`/`--debug` are mutually exclusive by convention. If both are present, `--quiet` wins for `log()` output while `debug()` still emits.
+`--quiet` and `--verbose`/`--debug` are mutually exclusive by convention. If both are present, `--quiet` wins for `log()` output while `debug()` still emits. Note that `--json` is a **per-command** option (supported on `verify-release`, `verify-all`, `verify-anchor`, `init`, `keygen`, `doctor`, `key rotate`, and `key revoke`), not a top-level flag before the subcommand.
 
 ### Shell completion
 
@@ -1090,13 +1113,13 @@ Generate a completion script for your shell:
 
 ```bash
 # Bash — add to ~/.bashrc
-repomesh completion >> ~/.bashrc
+repomesh completion --shell bash >> ~/.bashrc
 
 # Zsh — add to ~/.zshrc
 repomesh completion --shell zsh >> ~/.zshrc
 ```
 
-The completion script covers all subcommands (`verify-release`, `init`, `keygen`, `build-pages`, etc.) and their flags.
+The completion script covers all CLI subcommands (`verify-release`, `verify-all`, `verify-anchor`, `init`, `keygen`, `doctor`, `key`, `completion`, and dev commands) and their flags.
 
 ### Environment variables
 
@@ -1116,43 +1139,34 @@ The completion script covers all subcommands (`verify-release`, `init`, `keygen`
 
 ## 11. Testing
 
-RepoMesh has 58 tests across 3 suites, all using the Node.js built-in test runner (`node:test`). No external test framework required.
+RepoMesh runs 10 `node:test` suites (including 3 deterministic `fast-check` property/fuzz suites) under merged `c8` V8 coverage floors (`--lines 85 --branches 75`), plus strict ESLint 9 and per-file SPDX header checks.
 
-### Running tests
+### Running checks and tests
 
 ```bash
-# Ledger validation suite (27 tests)
-node --test ledger/tests/validate-ledger.test.mjs
+# Lint and SPDX header verification
+npm run lint
+npm run check:spdx
 
-# Tools integration suite (11 tests)
-node --test tools/tests/tools.test.mjs
+# Full workspace test suite with c8 coverage floors (10 test directories)
+npm run test:coverage
 
-# CLI suite (20 tests across 3 files)
+# Validate the live ledger against base + schemas + signatures + manifests
+npm --prefix ledger run validate:ledger
+
+# Run a single suite directly
+node --test ledger/tests/*.test.mjs
 node --test packages/repomesh-cli/tests/*.test.mjs
+node --test tools/tests/*.test.mjs
 ```
 
-### What each suite covers
+### What the suites cover
 
-**Ledger validation** (`ledger/tests/validate-ledger.test.mjs`) — 27 tests covering:
-- Append-only enforcement (shrink detection, modification detection, valid appends)
-- Ed25519 signature verification (valid, wrong key, tampered body, corrupted signature)
-- Schema validation (missing fields, invalid enums, malformed repo patterns)
-- Uniqueness constraints (duplicate detection, distinct version acceptance)
-- Timestamp bounds (future drift, stale events, valid range)
-- Canonical hash computation (determinism, key-order independence, known-value pinning)
-- Merkle tree correctness (single leaf, two leaf, odd leaf promotion, balanced tree, leaf mutation)
-
-**Tools integration** (`tools/tests/tools.test.mjs`) — 11 tests covering:
-- Keygen (Ed25519 PEM generation, no-overwrite guard)
-- Policy checker (semver monotonicity violation and pass)
-- Verify-release end-to-end (valid signature pass, tampered hash rejection)
-- Input validation (bad repo formats, missing required flags)
-- Path traversal guards (relative `..` traversal and absolute path escape both blocked)
-
-**CLI** (`packages/repomesh-cli/tests/`) — 20 tests across 3 files:
-- `version.test.mjs` (7): semver consistency, CHANGELOG presence, dynamic version reading, shebang
-- `hardening.test.mjs` (6): malformed JSON.parse resilience, missing node.json graceful failure, HTTP timeout behavior, env var URL overrides
-- `cli-flags.test.mjs` (7): log helper exports, `--quiet`/`--debug` flag behavior, bash/zsh completion output, `--help` flag listing, error hints for missing public keys
+- **`anchor/xrpl/tests/`** — RFC-6962 Merkle v2, `fast-check` crypto-merkle fuzzing, fail-closed testnet guard, posting account allowlist, idle epoch skipping, container image contract, `xrpl-watch`
+- **`attestor/tests/`** — presence gating, key-window signature chain, order-aware authorization, `emit-key-event`
+- **`ledger/tests/`** — append-only, Ed25519 signatures, `fast-check` ledger-schema fuzzing, immutability coverage, key lifecycle, Cognate run events & governance permissions, broadcast/attestor PR manifest parity
+- **`packages/repomesh-cli/tests/`** — CLI exit codes, `--local`/`--format`/`--fail-on`/`verify-all`, programmatic library API, keygen/rotate/revoke, HTTP hardening, remote revocation warnings, anchor verification
+- **`pages/tests/`**, **`policy/tests/`**, **`registry/tests/`**, **`scripts/tests/`**, **`tools/tests/`**, **`verifiers/tests/`** — static pages, `status.json`, policy checks, `fast-check` policy scoring fuzzing, `registry-ci` path gate, `event-path-guard`, composite verify Action & docs contract, license/security/repro verifiers
 
 ---
 

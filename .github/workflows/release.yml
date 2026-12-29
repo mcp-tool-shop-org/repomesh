@@ -16,14 +16,14 @@
 #   EXTERNAL_VERIFIER (1)  — n/a to a publish step; CI tests gate in the org CIs.
 #
 # Compensators (irreversible actions — NO skip allowed):
-#   | Action                | Undo                                              | Post-rollback state           | Owner |
-#   |-----------------------|---------------------------------------------------|-------------------------------|-------|
-#   | npm publish <version> | `npm deprecate @mcptoolshop/repomesh@<v> "broken  | version stays on registry but | Mike  |
-#   |                       |  — use <prev>"` (npm forbids unpublish after 72h  | deprecated; consumers pin to  |       |
-#   |                       |  / for depended-on pkgs); then publish <v+1>.     | <prev>; ship fixed <v+1>.     |       |
-#   | GitHub Release create | `gh release delete <tag> --cleanup-tag`           | release + tag removed         | Mike  |
-#   | GHCR image push       | `gh api -X DELETE orgs/mcp-tool-shop-org/packages/ | :<v> and :sha-<sha> removed;  | Mike  |
-#   |                       |  container/repomesh/versions/<id>`                | image job runs after publish  |       |
+#   | Action                | Undo                                              | Post-rollback state           | Owner       |
+#   |-----------------------|---------------------------------------------------|-------------------------------|-------------|
+#   | npm publish <version> | `npm deprecate @mcptoolshop/repomesh@<v> "broken  | version stays on registry but | Maintainers |
+#   |                       |  — use <prev>"` (npm forbids unpublish after 72h  | deprecated; consumers pin to  |             |
+#   |                       |  / for depended-on pkgs); then publish <v+1>.     | <prev>; ship fixed <v+1>.     |             |
+#   | GitHub Release create | `gh release delete <tag> --cleanup-tag`           | release + tag removed         | Maintainers |
+#   | GHCR image push       | `gh api -X DELETE orgs/mcp-tool-shop-org/packages/ | :<v> and :sha-<sha> removed;  | Maintainers |
+#   |                       |  container/repomesh/versions/<id>`                | image job runs after publish  |             |
 #
 # Both irreversible steps above happen only on a release event or a dispatch
 # on a v* tag. A dispatch on main or any branch skips the publish job, and the
@@ -60,6 +60,8 @@ jobs:
         working-directory: packages/repomesh-cli
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # Node 24 (LTS) bundles npm 11.x (>= 11.5), which supports npm OIDC
       # trusted-publishing auth natively without an unpinned `npm install npm@latest`.
@@ -78,9 +80,13 @@ jobs:
             exit 1
           fi
 
-      - name: Install dependencies (workspace root)
+      - name: Install dependencies (workspace + subprojects)
         working-directory: ${{ github.workspace }}
-        run: npm ci
+        run: |
+          npm ci
+          npm --prefix anchor/xrpl ci
+          npm --prefix ledger ci
+          npm --prefix site ci
 
       - name: Verify release tag matches package.json version
         env:
@@ -97,17 +103,27 @@ jobs:
       - name: Build (src -> dist)
         run: node scripts/build.mjs
 
+      - name: Lint
+        working-directory: ${{ github.workspace }}
+        run: npm run lint
+
+      - name: Check SPDX headers
+        working-directory: ${{ github.workspace }}
+        run: node scripts/check-spdx.mjs
+
       - name: Test
         run: node --test tests/*.test.mjs
 
       - name: npm pack dry-run (verify tarball shape)
         run: npm pack --dry-run
 
-      - name: Audit production dependencies
+      - name: Audit dependencies
         working-directory: ${{ github.workspace }}
         run: |
           npm audit --audit-level=high --omit=dev
           npm audit --audit-level=high --omit=dev --prefix anchor/xrpl
+          npm audit --audit-level=high --omit=dev --prefix ledger
+          npm audit --audit-level=high --prefix site
 
       - name: Publish to npm with provenance (OIDC trusted publisher)
         # Auth via npm Trusted Publishing (OIDC) — intentionally NO NODE_AUTH_TOKEN.
@@ -124,8 +140,12 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Image tags
         id: tags
@@ -147,6 +167,7 @@ jobs:
         run: echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
 
       - name: Build and push
+        id: push
         run: |
           docker build \
             -t "${{ steps.tags.outputs.image }}:${{ steps.tags.outputs.version }}" \
@@ -154,3 +175,17 @@ jobs:
             .
           docker push "${{ steps.tags.outputs.image }}:${{ steps.tags.outputs.version }}"
           docker push "${{ steps.tags.outputs.image }}:sha-${GITHUB_SHA}"
+          REPO_DIGEST=$(docker inspect --format='{{index .RepoDigests 0}}' "${{ steps.tags.outputs.image }}:${{ steps.tags.outputs.version }}")
+          DIGEST="${REPO_DIGEST#*@}"
+          if [[ ! "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::Failed to capture pushed GHCR image digest (got: ${REPO_DIGEST:-empty})"
+            exit 1
+          fi
+          echo "digest=${DIGEST}" >> "$GITHUB_OUTPUT"
+
+      - name: Attest container image provenance (Sigstore)
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.tags.outputs.image }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true

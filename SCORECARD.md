@@ -52,3 +52,13 @@
 > signature-verified scoring. Verified by a composed re-audit that converged at 0 CRITICAL + 0 HIGH
 > (a fully internally-consistent forged anchor was rejected). `npx @mcptoolshop/shipcheck audit`
 > passes all hard gates (100%, 19 checked / 0 unchecked). 414 tests, 0 fail.
+>
+> **CI & supply-chain posture (v2.5.4, 2026-12-29).** `ledger-ci.yml` enforces `validate-ledger`
+> and `test` (ESLint 9, SPDX headers, 10 test suites under `c8` floors `>= 85%` lines / `>= 75%`
+> branches, `atlas` check, and `npm audit --audit-level=high --omit=dev` across root, `anchor/xrpl`,
+> and `ledger`). `pages-ci.yml` audits `site/` before building; `release.yml` enforces full lint,
+> SPDX, and audit parity (root, `anchor/xrpl`, `ledger`, `site`) prior to npm OIDC publish and
+> attaches Sigstore SLSA build provenance (`actions/attest-build-provenance`) to the pushed GHCR
+> container image. `.github/dependabot.yml` intentionally sets `open-pull-requests-limit: 0` per
+> org Scorecard policy (GitHub Dependabot security alerts remain active while automated routine
+> version-update PRs are disabled).

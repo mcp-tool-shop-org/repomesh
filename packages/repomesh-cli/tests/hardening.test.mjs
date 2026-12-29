@@ -2,29 +2,41 @@
 // SPDX-License-Identifier: MIT
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { resolve, dirname } from "node:path";
+import { resolve, dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import fs from "node:fs";
+import os from "node:os";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const srcDir = resolve(__dirname, "..", "src");
 
 function toURL(p) { return pathToFileURL(p).href; }
 
+const noopSleep = async () => {};
+
 describe("F1: malformed JSON.parse handling", () => {
   it("fetchJson throws on invalid JSON with clear message", async () => {
     const { fetchJson } = await import(toURL(resolve(srcDir, "http.mjs")));
     await assert.rejects(
-      () => fetchJson("http://127.0.0.1:1/nonexistent"),
+      () => fetchJson("http://127.0.0.1:41235/bad-json", {
+        retries: 0,
+        sleepImpl: noopSleep,
+        fetchImpl: async () => ({
+          ok: true,
+          status: 200,
+          headers: new Headers({ "content-type": "application/json" }),
+          text: async () => "{not valid json",
+        }),
+      }),
       (err) => {
-        assert.ok(err.message.length > 0, "Error should have a message");
+        assert.match(err.message, /Invalid JSON/i, `expected Invalid JSON message, got: ${err.message}`);
         return true;
       }
     );
   });
 
   it("verify-release loadEvents tolerates malformed JSONL lines", async () => {
-    const tmpDir = resolve(__dirname, "..", ".tmp-hardening-test");
+    const tmpDir = fs.mkdtempSync(join(os.tmpdir(), "repomesh-hardening-1-"));
     const eventsDir = resolve(tmpDir, "ledger", "events");
     const registryDir = resolve(tmpDir, "registry");
     const schemasDir = resolve(tmpDir, "schemas");
@@ -41,9 +53,11 @@ describe("F1: malformed JSON.parse handling", () => {
 
     const origExit = process.exit;
     const origCwd = process.cwd;
+    const origLog = console.log;
     let exitCode = null;
     process.exit = (code) => { exitCode = code; throw new Error("EXIT"); };
     process.cwd = () => tmpDir;
+    console.log = () => {};
 
     try {
       await verifyRelease({ repo: "org/test", version: "1.0.0", json: true });
@@ -52,6 +66,7 @@ describe("F1: malformed JSON.parse handling", () => {
     } finally {
       process.exit = origExit;
       process.cwd = origCwd;
+      console.log = origLog;
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
 
@@ -61,7 +76,7 @@ describe("F1: malformed JSON.parse handling", () => {
 
 describe("F2: verify-release with missing node.json", () => {
   it("findPublicKey returns null gracefully when node.json is missing", async () => {
-    const tmpDir = resolve(__dirname, "..", ".tmp-hardening-test-2");
+    const tmpDir = fs.mkdtempSync(join(os.tmpdir(), "repomesh-hardening-2-"));
     const eventsDir = resolve(tmpDir, "ledger", "events");
     const nodesDir = resolve(tmpDir, "ledger", "nodes", "org", "repo");
     const registryDir = resolve(tmpDir, "registry");
@@ -108,27 +123,32 @@ describe("F2: verify-release with missing node.json", () => {
 });
 
 describe("F4+F5: http timeout and debug logging", () => {
-  it("fetchText rejects with timeout message on unreachable host", async () => {
+  it("fetchText rejects with timeout message on AbortError (deterministic, no network probe)", async () => {
     const { fetchText } = await import(toURL(resolve(srcDir, "http.mjs")));
     await assert.rejects(
-      () => fetchText("http://192.0.2.1:1/test"),
+      () => fetchText("https://fixture.repomesh.test/timeout", {
+        retries: 1,
+        timeoutMs: 1000,
+        sleepImpl: noopSleep,
+        fetchImpl: async () => {
+          const err = new Error("The operation was aborted");
+          err.name = "AbortError";
+          throw err;
+        },
+      }),
       (err) => {
-        assert.ok(err.message.length > 0);
-        assert.ok(
-          err.message.includes("192.0.2.1") || err.message.includes("timeout") || err.message.includes("Timeout") || err.message.includes("fetch") || err.message.includes("Network"),
-          `Error message should be descriptive, got: ${err.message}`
-        );
+        assert.match(err.message, /Timeout after 1s/i, `expected timeout message, got: ${err.message}`);
         return true;
       }
     );
   });
 
-  it("fetchJson rejects with clear message on invalid JSON response", async () => {
+  it("fetchJson rejects plaintext non-loopback host deterministically", async () => {
     const { fetchJson } = await import(toURL(resolve(srcDir, "http.mjs")));
     await assert.rejects(
-      () => fetchJson("http://192.0.2.1:1/test"),
+      () => fetchJson("http://192.0.2.1:1/test", { retries: 0, sleepImpl: noopSleep }),
       (err) => {
-        assert.ok(err.message.length > 0);
+        assert.match(err.message, /plaintext|192\.0\.2\.1/i, `expected plaintext rejection, got: ${err.message}`);
         return true;
       }
     );

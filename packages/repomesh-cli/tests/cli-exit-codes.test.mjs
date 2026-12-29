@@ -109,11 +109,13 @@ describe("STGB-CLI-003: typo'd enum flags are rejected (exit 2), never silently 
   });
 
   it("valid --format json still works (regression guard: no over-rejection)", () => {
-    // A valid value must NOT be rejected by the new validation. We point at a non-checkout cwd
-    // with no network, so this will fail downstream — but NOT with the enum-rejection message,
-    // and NOT with exit 2-from-validation. Accept any of: a real verdict (0/1/3) or a
-    // network/env ERROR (2) whose message is NOT about an invalid format value.
-    const { code, stdout, stderr } = run(["verify-release", "--repo", "org/app", "--version", "1.0.0", "--format", "json"]);
+    // A valid value must NOT be rejected by the new validation. We pass a plaintext non-loopback
+    // URL that assertScheme rejects deterministically with zero network probes, proving --format
+    // validation passed cleanly before downstream execution.
+    const { code, stdout, stderr } = run([
+      "verify-release", "--repo", "org/app", "--version", "1.0.0",
+      "--format", "json", "--ledger-url", "http://example.com/ledger.jsonl",
+    ]);
     const all = (stdout + stderr).toLowerCase();
     assert.doesNotMatch(all, /invalid.*format|unknown.*format|--format must be/, "valid format must not be rejected");
     assert.ok([0, 1, 2, 3].includes(code), "exits with a contract code");

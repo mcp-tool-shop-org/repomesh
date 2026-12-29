@@ -24,7 +24,7 @@
 ## B. Error Handling
 
 - [x] `[all]` Errors follow the Structured Error Shape: `code`, `message`, `hint`, `cause?`, `retryable?` (2026-02-28)
-- [x] `[cli]` Exit codes: 0 ok · 1 user error · 2 runtime error · 3 partial success (2026-02-28)
+- [x] `[cli]` Exit codes: 0 PASS (or UNVERIFIED with `--fail-on=fail`) · 1 trust FAIL · 2 usage/operator/runtime error · 3 UNVERIFIED (2026-12-29)
 - [x] `[cli]` No raw stack traces without `--debug` (2026-02-28)
 - [ ] `[mcp]` SKIP: not an MCP server
 - [ ] `[mcp]` SKIP: not an MCP server
@@ -43,13 +43,13 @@
 
 ## D. Shipping Hygiene
 
-- [x] `[all]` `verify` script exists (test + build + smoke in one command) (2026-02-28)
+- [x] `[all]` Verification scripts exist: `npm run lint`, `npm run check:spdx`, `npm run test:coverage`, and `npm --prefix ledger run validate:ledger` (2026-12-29)
 - [x] `[all]` Version in manifest matches git tag (2026-02-28)
-- [x] `[all]` Dependency scanning runs in CI — `release.yml` runs `npm audit --audit-level=high` before publish (2026-09-23)
-- [x] `[all]` Dependabot updates npm (root, `anchor/xrpl`, `site`) and GitHub Actions monthly (2026-09-23)
+- [x] `[all]` Dependency scanning runs in CI — `ledger-ci.yml` audits root/`anchor/xrpl`/`ledger`, `pages-ci.yml` audits `site`, and `release.yml` audits root/`anchor/xrpl`/`ledger`/`site` before npm OIDC publish + GHCR Sigstore provenance (2026-12-29)
+- [x] `[all]` `.github/dependabot.yml` covers npm (`/`, `/anchor/xrpl`, `/site`) and `github-actions` (`/`) with `open-pull-requests-limit: 0` per org Scorecard policy (GitHub Dependabot security alerts active; routine version-update PRs intentionally disabled) (2026-12-29)
 - [x] `[npm]` `npm pack --dry-run` includes dist/, README.md, CHANGELOG.md, LICENSE (2026-09-23)
 - [x] `[npm]` `engines.node` is `>=22` (2026-09-23)
-- [x] `[npm]` Lockfile committed (`package-lock.json`, `anchor/xrpl/package-lock.json`) (2026-09-23)
+- [x] `[npm]` Lockfiles committed (`package-lock.json`, `anchor/xrpl/package-lock.json`, `ledger/package-lock.json`, `site/package-lock.json`) (2026-12-29)
 - [ ] `[vsix]` SKIP: not a VS Code extension
 - [ ] `[desktop]` SKIP: not a desktop app
 

@@ -114,17 +114,53 @@ describe("keygen — secret discipline (private key never silently committed)", 
 
   it("writes the private key ONLY when an explicit out path is given, with 0600 perms", () => {
     const dir = fs.mkdtempSync(join(os.tmpdir(), "repomesh-keygen-"));
-    const out = join(dir, "signer.private.pem");
-    const res = keygenMod.generateKeyMaterial({ repo: "org/app", keyId: "ci-app-2026-out", privateKeyOut: out });
-    assert.equal(res.privateKeyWritten, out, "reports where the secret was written");
-    const onDisk = fs.readFileSync(out, "utf8");
-    assert.equal(onDisk.trim(), res.privateKey.trim(), "exact private PEM on disk");
-    // restrictive perms on POSIX (best-effort on Windows; assert the bits we set hold on POSIX)
-    if (process.platform !== "win32") {
-      const mode = fs.statSync(out).mode & 0o777;
-      assert.equal(mode, 0o600, "private key file is owner-read/write only");
+    try {
+      const out = join(dir, "signer.private.pem");
+      const res = keygenMod.generateKeyMaterial({ repo: "org/app", keyId: "ci-app-2026-out", privateKeyOut: out });
+      assert.equal(res.privateKeyWritten, out, "reports where the secret was written");
+      const onDisk = fs.readFileSync(out, "utf8");
+      assert.equal(onDisk.trim(), res.privateKey.trim(), "exact private PEM on disk");
+      // restrictive perms on POSIX (best-effort on Windows; assert the bits we set hold on POSIX)
+      if (process.platform !== "win32") {
+        const mode = fs.statSync(out).mode & 0o777;
+        assert.equal(mode, 0o600, "private key file is owner-read/write only");
+      }
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
     }
-    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("deriveKeyId handles empty repo, custom suffix, and >120-char ceiling cleanly", () => {
+    const fallback = keygenMod.deriveKeyId("");
+    assert.match(fallback, KEYID_PATTERN);
+    assert.ok(fallback.includes("node"));
+    const withSuffix = keygenMod.deriveKeyId("org/My_Repo", { suffix: "Signer-B" });
+    assert.match(withSuffix, KEYID_PATTERN);
+    assert.ok(withSuffix.endsWith("-signer-b"));
+    const longRepo = `org/${"a".repeat(150)}`;
+    const trimmed = keygenMod.deriveKeyId(longRepo, { suffix: "b" });
+    assert.ok(trimmed.length <= 120, `derived keyId must fit 120-char ceiling, got ${trimmed.length}`);
+    assert.match(trimmed, KEYID_PATTERN);
+  });
+
+  it("`keygen --out <file>` writes private key and reports path in human and JSON modes", () => {
+    const dir = fs.mkdtempSync(join(os.tmpdir(), "repomesh-keygen-cli-"));
+    try {
+      const outHuman = join(dir, "human.pem");
+      const h = run(["keygen", "--repo", "org/app", "--out", outHuman]);
+      assert.equal(h.code, 0);
+      assert.ok(fs.existsSync(outHuman));
+      assert.match(h.stderr, /Private key written/);
+
+      const outJson = join(dir, "json.pem");
+      const j = run(["keygen", "--repo", "org/app", "--out", outJson, "--json"]);
+      assert.equal(j.code, 0);
+      const parsed = JSON.parse(j.stdout.match(/\{[\s\S]*\}/)[0]);
+      assert.equal(parsed.privateKeyWritten, outJson);
+      assert.ok(fs.existsSync(outJson));
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
@@ -208,10 +244,13 @@ describe("keygen CLI — exit codes + JSON + human modes", () => {
 describe("init — surfaces the SoD advisory for a single-key scaffold", () => {
   it("`init --json` reports keyCount=1 and advise=true for a fresh single-key node", () => {
     const dir = fs.mkdtempSync(join(os.tmpdir(), "repomesh-init-"));
-    const { stdout } = run(["init", "--repo", "org/app", "--dir", dir, "--no-pr", "--json"]);
-    const obj = JSON.parse(stdout.match(/\{[\s\S]*\}/)[0]);
-    assert.equal(obj.keyCount, 1, "a fresh node has exactly one key");
-    assert.equal(obj.sodAdvisory, true, "init surfaces the >=2-key recommendation for a single-key node");
-    fs.rmSync(dir, { recursive: true, force: true });
+    try {
+      const { stdout } = run(["init", "--repo", "org/app", "--dir", dir, "--no-pr", "--json"]);
+      const obj = JSON.parse(stdout.match(/\{[\s\S]*\}/)[0]);
+      assert.equal(obj.keyCount, 1, "a fresh node has exactly one key");
+      assert.equal(obj.sodAdvisory, true, "init surfaces the >=2-key recommendation for a single-key node");
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

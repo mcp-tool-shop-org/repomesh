@@ -636,7 +636,18 @@ describe("D5: attestation gate (CLI-001 + CLI-003)", () => {
     assert.equal(readVerifierPolicyStateSync(null).ok, true);
     assert.equal((await preloadVerifierPolicy(null)).ok, true);
     assert.equal((await preloadVerifierPolicy({ ledgerUrl: "http://x/custom.jsonl" })).ok, true);
-    assert.equal((await preloadVerifierPolicy({ policyUrl: "http://127.0.0.1:1/nope.json" }, { retries: 0, timeoutMs: 50 })).ok, false);
+    assert.equal(
+      (await preloadVerifierPolicy(
+        { policyUrl: "http://127.0.0.1:41236/nope.json" },
+        {
+          retries: 0,
+          timeoutMs: 50,
+          sleepImpl: async () => {},
+          fetchImpl: async () => { throw new Error("fetch failed: ECONNREFUSED"); },
+        },
+      )).ok,
+      false,
+    );
     assert.deepEqual(checkPolicyForCli("repro.build", { ok: false }), { mode: "open", trustedNodes: [] });
     assert.deepEqual(checkPolicyForCli("sbom.present", { ok: false }), { mode: "trusted-set", trustedNodes: [] });
   });

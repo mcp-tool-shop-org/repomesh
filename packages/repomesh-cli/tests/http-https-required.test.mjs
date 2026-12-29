@@ -51,10 +51,16 @@ describe("CLI-A-003: https scheme required for remote trust-data fetches", () =>
 
   it("ALLOWS an https:// URL (passes the scheme guard, fails later on network — not on scheme)", async () => {
     const { fetchText } = await import(toURL(resolve(srcDir, "http.mjs")));
-    // Unresolvable host so we never hit the real network; the point is the scheme
-    // guard must NOT be what rejects it.
+    let reachedFetch = false;
     await assert.rejects(
-      () => fetchText("https://nonexistent.invalid.example/ledger.jsonl"),
+      () => fetchText("https://nonexistent.invalid.example/ledger.jsonl", {
+        retries: 0,
+        sleepImpl: async () => {},
+        fetchImpl: async () => {
+          reachedFetch = true;
+          throw new Error("getaddrinfo ENOTFOUND nonexistent.invalid.example");
+        },
+      }),
       (err) => {
         assert.doesNotMatch(
           err.message,
@@ -64,6 +70,7 @@ describe("CLI-A-003: https scheme required for remote trust-data fetches", () =>
         return true;
       },
     );
+    assert.equal(reachedFetch, true, "https URL must pass the scheme guard and reach fetch");
   });
 
   it("ALLOWS loopback http://127.0.0.1 (local dev + existing fixtures)", async () => {

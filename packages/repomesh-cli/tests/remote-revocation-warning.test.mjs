@@ -77,7 +77,9 @@ function run(args) {
 }
 
 describe("STGB-CLI-001: warning wiring in verify-release", () => {
-  const base = ["verify-release", "--repo", "org/app", "--version", "1.0.0", "--ledger-url", "https://example.com/ledger.jsonl"];
+  // Plaintext non-loopback http:// fails fast in assertScheme (0 network probes, 0 retries),
+  // while still exercising --ledger-url escalation before the fetch runs.
+  const base = ["verify-release", "--repo", "org/app", "--version", "1.0.0", "--ledger-url", "http://example.com/ledger.jsonl"];
 
   it("remote (no --anchored) prints the WARNING to stderr", () => {
     const { stderr } = run(base);
