@@ -135,11 +135,9 @@ a token with write access to the ledger repo) is present in the step environment
   - **Current state:** **not set at the time of writing; verify in the repository settings** for all three:
     the `main` ruleset (PR requirement and code-owner review), the repository `admin` bypass, and moving
     `REPOMESH_LEDGER_TOKEN` to a dedicated non-admin account.
-  - `.github/workflows/repomesh-broadcast.yml` SHA-pins its third-party GitHub Actions, whereas the
-    adopter templates (`templates/repomesh-broadcast.yml` and
-    `packages/repomesh-cli/templates/repomesh-broadcast.yml`) still use major-tag action references (`@v4`),
-    none of the three workflows pin the cloned ledger scripts by commit, and none set
-    `persist-credentials: false` on `actions/checkout`.
+  - `.github/workflows/repomesh-broadcast.yml` and `templates/repomesh-broadcast.yml` SHA-pin their
+    third-party GitHub Actions and set `persist-credentials: false` on `actions/checkout`, whereas
+    none of the broadcast workflows pin the cloned ledger scripts by commit.
 - **What is NOT mitigated:** `gh repo clone` fetches the unpinned `main` tip at runtime with no commit-SHA
   or digest verification. When a compromise or missing rule allows changes onto `main` — including until
   code-owner review is enabled, if `REPOMESH_LEDGER_TOKEN` belongs to an `admin` or `maintain` account, if a

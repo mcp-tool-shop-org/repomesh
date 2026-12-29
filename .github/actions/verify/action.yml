@@ -40,7 +40,7 @@ inputs:
       Pinned @mcptoolshop/repomesh version this action shells. Override only to test a
       different release; the default is pinned for byte-for-byte replayability (PIN_PER_STEP).
     required: false
-    default: "2.3.1"
+    default: "2.5.4"
   sarif:
     description: "When 'true', also write a SARIF report and upload it to the GitHub Security tab."
     required: false
@@ -81,6 +81,16 @@ runs:
       run: |
         set -uo pipefail
 
+        # Validate the requested run-log format (inputs.format -> RM_FORMAT) up front.
+        fmt="$(printf '%s' "${RM_FORMAT:-text}" | tr '[:upper:]' '[:lower:]')"
+        case "$fmt" in
+          text|json|sarif|markdown) ;;
+          *)
+            echo "::error::Unsupported format '${RM_FORMAT}'. Allowed choices: text, json, sarif, markdown."
+            exit 2
+            ;;
+        esac
+
         # Build the argument list. Always emit the markdown summary to the job summary,
         # regardless of the user-chosen run-log format, so the PR/job summary is always populated.
         anchored_arg=""
@@ -92,12 +102,13 @@ runs:
         # FC4: --format markdown produces the job-summary table.
         # 1) Run once in markdown to populate $GITHUB_STEP_SUMMARY (this run does not gate).
         echo "### RepoMesh — \`${RM_REPO}@${RM_VERSION}\`" >> "$GITHUB_STEP_SUMMARY"
-        npx --yes "@mcptoolshop/repomesh@${RM_CLI_VERSION}" verify-release \
+        md_out="$(npx --yes "@mcptoolshop/repomesh@${RM_CLI_VERSION}" verify-release \
           --repo "${RM_REPO}" \
           --version "${RM_VERSION}" \
           ${anchored_arg} \
           --fail-on "${RM_FAIL_ON}" \
-          --format markdown >> "$GITHUB_STEP_SUMMARY" 2>&1 || true
+          --format markdown 2>&1 || true)"
+        printf '%s\n' "$md_out" >> "$GITHUB_STEP_SUMMARY"
 
         # 2) Optional SARIF for the Security tab (FC4 SARIF envelope).
         if [ "${RM_SARIF}" = "true" ]; then
@@ -119,6 +130,36 @@ runs:
           --fail-on "${RM_FAIL_ON}" \
           --format json 2>/dev/null)"
         exit_code=$?
+
+        # 4) Emit the requested run-log output format (inputs.format -> RM_FORMAT).
+        case "$fmt" in
+          json)
+            printf '%s\n' "$json"
+            ;;
+          markdown)
+            printf '%s\n' "$md_out"
+            ;;
+          sarif)
+            if [ "${RM_SARIF}" = "true" ] && [ -s "${RM_SARIF_FILE}" ]; then
+              cat "${RM_SARIF_FILE}"
+            else
+              npx --yes "@mcptoolshop/repomesh@${RM_CLI_VERSION}" verify-release \
+                --repo "${RM_REPO}" \
+                --version "${RM_VERSION}" \
+                ${anchored_arg} \
+                --fail-on "${RM_FAIL_ON}" \
+                --format sarif || true
+            fi
+            ;;
+          text)
+            npx --yes "@mcptoolshop/repomesh@${RM_CLI_VERSION}" verify-release \
+              --repo "${RM_REPO}" \
+              --version "${RM_VERSION}" \
+              ${anchored_arg} \
+              --fail-on "${RM_FAIL_ON}" \
+              --format text || true
+            ;;
+        esac
 
         # Extract the tri-state status from the JSON without requiring jq.
         status="$(printf '%s' "$json" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{const o=JSON.parse(s);process.stdout.write(String(o.gate?.status||o.status||'').toUpperCase())}catch{process.stdout.write('')}})" 2>/dev/null)"

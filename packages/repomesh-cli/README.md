@@ -29,6 +29,18 @@ npx @mcptoolshop/repomesh init --repo your-org/your-repo --profile open-source
 npx @mcptoolshop/repomesh doctor --dir .
 ```
 
+## Global Flags
+
+Accepted by all `repomesh` subcommands:
+
+| Flag | Short | Description |
+|------|-------|-------------|
+| `--cli-version` | `-V` | Print the CLI version |
+| `--quiet` | `-q` | Suppress informational output |
+| `--verbose` | | Show verbose output |
+| `--debug` | | Show debug output with stack traces |
+| `--no-color` | | Disable ANSI colors and emoji (also respects `NO_COLOR`) |
+
 ## Commands
 
 ### `verify-release`
@@ -110,10 +122,55 @@ repomesh verify-anchor --tx <hash> [--network testnet] [--json]
 Generate all onboarding files for a repo joining the RepoMesh network.
 
 ```bash
-repomesh init --repo your-org/your-repo [--profile open-source] [--dir .]
+repomesh init --repo your-org/your-repo [--profile open-source] [--dir .] [--second-key]
 ```
 
-Creates: `node.json`, `repomesh.profile.json`, `repomesh.overrides.json`, `.github/workflows/repomesh-broadcast.yml`, and an Ed25519 signing keypair.
+Creates: `node.json`, `repomesh.profile.json`, `repomesh.overrides.json`, `.github/workflows/repomesh-broadcast.yml`, and an Ed25519 signing keypair (plus `.gitignore` entry for `repomesh-keys/`).
+
+| Flag | Description |
+|------|-------------|
+| `--repo <org/repo>` | Target repository (required) |
+| `--profile <id>` | `baseline`, `open-source` (default), or `regulated` |
+| `--dir <path>` | Target directory (default: `.`) |
+| `--keyid <id>` | Explicit signing key ID |
+| `--second-key` | Mint and register a distinct second maintainer key (separation of duties, TUF §6.1) |
+| `--second-keyid <id>` | Explicit key ID for the second key |
+| `--no-pr` | Skip registration PR instructions |
+| `--json` | Emit structured JSON summary |
+
+### `keygen`
+
+Mint a distinct Ed25519 maintainer keypair and print a paste-ready `node.json` maintainer block (public key to stdout; private key warning/output to stderr or `--out <path>` with mode `0600`).
+
+```bash
+repomesh keygen --repo your-org/your-repo [--keyid <id>] [--name <name>] [--out repomesh-private.pem] [--json]
+```
+
+### `key rotate` & `key revoke`
+
+Emit signed `KeyRotation` / `KeyRevocation` events and update the matching `node.json` maintainer window fields in a **local** ledger checkout (local-only — never broadcasts directly; use `--dry-run` to preview).
+
+```bash
+# Prospective key rotation (sign with retiring key or trustedPolicy governance key)
+repomesh key rotate --repo your-org/your-repo \
+  --retiring-key-id ci-yourrepo-2026-01 \
+  --new-key-id ci-yourrepo-2026-06 \
+  --new-public-key-file new.pem \
+  --signing-key-id ci-yourrepo-2026-01 \
+  --signing-key-file old-private.pem \
+  --local ./repomesh
+
+# Revoke a key (sign with a surviving same-node key or trustedPolicy governance key)
+repomesh key revoke --repo your-org/your-repo \
+  --revoked-key-id ci-yourrepo-2026-01 \
+  --reason compromise \
+  --invalid-after 2026-06-18T00:00:00Z \
+  --signing-key-id ci-yourrepo-2026-02 \
+  --signing-key-file surviving-private.pem \
+  --local ./repomesh
+```
+
+Shared key-lifecycle flags: `--signing-key-id <id>` (required), `--signing-key-file <path>` / `--signing-key <pem>` (or `REPOMESH_SIGNING_KEY` env var), `--local [dir]` / `--dir <path>`, `--timestamp <iso>`, `--dry-run`, `--json`. `key rotate` also accepts `--new-public-key <pem>` and `--effective-at <iso>`. `key revoke` accepts `--reason <rotation|compromise|retirement>` and `--invalid-after <iso>`.
 
 ### `doctor`
 
@@ -124,6 +181,47 @@ repomesh doctor [--dir .] [--repo org/repo] [--json]
 ```
 
 Checks: node.json schema, profile schema, overrides schema, broadcast workflow, .gitignore for keys.
+
+### `completion`
+
+Generate shell completion scripts for Bash or Zsh:
+
+```bash
+repomesh completion --shell bash >> ~/.bashrc
+repomesh completion --shell zsh >> ~/.zshrc
+```
+
+## Programmatic Library API
+
+Import the verification engine directly instead of shelling out to the CLI:
+
+```js
+import {
+  computeVerifyResult,
+  computeVerifyAllResult,
+  buildSarif,
+  exitCodeForStatus,
+} from "@mcptoolshop/repomesh";
+
+// Single release (never calls process.exit)
+const { result, status } = await computeVerifyResult({
+  repo: "org/repo",
+  version: "1.0.0",
+  local: true,
+  localDir: "./repomesh",
+});
+const sarif = buildSarif(result);
+process.exitCode = exitCodeForStatus(status);
+
+// Batch verification (returns aggregate result without exiting)
+const batch = await computeVerifyAllResult({
+  fromRegistry: true,
+  local: true,
+  localDir: "./repomesh",
+});
+```
+
+Additional pure/non-exiting exports: `isKeyValidForSignature`, `keyWindow`, and `verifyAnchorTx`. Note that `verifyRelease` and `verifyAll` are CLI command wrappers that print formatted output and call `process.exit()` — use `computeVerifyResult` / `computeVerifyAllResult` in library callers.
 
 ## Standalone vs Dev Mode
 
