@@ -23,18 +23,18 @@ Every pull request targeting `main` must pass all automated gates and review che
 - [ ] `npm run test:coverage` passes (all 10 test directories including deterministic `fast-check` fuzz suites; merged V8 coverage `>= 85%` lines and `>= 75%` branches)
 - [ ] `npm --prefix ledger run validate:ledger` passes (append-only, Ed25519 signatures, schema, RFC-6962 Merkle manifests)
 - [ ] `npx --yes @dogfood-lab/atlas@1.28.0 check` passes
-- [ ] `npm audit --audit-level=high --omit=dev` reports zero high/critical production advisories
+- [ ] `npm audit --audit-level=high --omit=dev` (root, `anchor/xrpl`, `ledger`) and `npm audit --audit-level=high --prefix site` (`pages-ci.yml` / `release.yml`) report zero high/critical advisories
 - [ ] Non-author peer review is required once `>= 2` active maintainers are onboarded (targeting `>= 50%` non-author review for OpenSSF Silver/Gold)
 
 ## Licensing & Developer Certificate of Origin (OSPS-LE-01.01)
 
 - RepoMesh is licensed under the [MIT License](LICENSE).
 - Every tracked `.mjs` source file carries `Copyright (c) 2026 MCP Tool Shop` and `SPDX-License-Identifier: MIT`, verified in CI.
-- Contributors certify their right to submit contributions under the **Developer Certificate of Origin (DCO 1.1)** by signing off commits (`git commit -s`, adding `Signed-off-by: Name <email>`).
+- Contributors are encouraged to certify their right to submit contributions under the **Developer Certificate of Origin (DCO 1.1)** by signing off commits (`git commit -s`, adding `Signed-off-by: Name <email>`). DCO sign-off is currently a contributor convention; automated CI enforcement is tracked on [ROADMAP.md](ROADMAP.md) and is not yet a blocking `ledger-ci` check.
 
 ## Reproducible Builds & Provenance Verification (`build_reproducible`)
 
-Releases are built from lockfile-pinned dependencies (`package-lock.json`) and digest-pinned container bases (`Dockerfile`), and emit Sigstore SLSA build provenance (`actions/attest-build-provenance`), CycloneDX SBOMs (`sbom.json`), and npm OIDC provenance:
+Releases are built from lockfile-pinned dependencies (`package-lock.json`, `anchor/xrpl/package-lock.json`, `ledger/package-lock.json`, `site/package-lock.json`) and digest-pinned container bases (`Dockerfile`). `release.yml` enforces lint, SPDX, test, and dependency audit parity before publishing `@mcptoolshop/repomesh` via npm OIDC trusted publishing with Sigstore provenance, and attaches Sigstore SLSA build provenance (`actions/attest-build-provenance`, `push-to-registry: true`) to the pushed `ghcr.io/mcp-tool-shop-org/repomesh` container image alongside CycloneDX SBOMs (`sbom.json`) from `repomesh-broadcast.yml`. Per org Scorecard policy, `.github/dependabot.yml` intentionally sets `open-pull-requests-limit: 0` (GitHub security alerts remain active; routine version-update PRs are disabled so dependency bumps are reviewed and tested manually).
 
 ```bash
 # 1. Verify published release integrity and XRPL anchor inclusion

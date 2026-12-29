@@ -121,8 +121,8 @@ describe("FC8 — composite verify Action", () => {
     assert.ok(doc.inputs && doc.inputs["cli-version"], "must declare a cli-version input");
     assert.match(String(doc.inputs["cli-version"].default), /^\d+\.\d+\.\d+$/,
       "cli-version default must be a concrete pinned X.Y.Z");
-    assert.equal(String(doc.inputs["cli-version"].default), "2.3.1",
-      "cli-version default must be the published pin (2.3.1)");
+    assert.equal(String(doc.inputs["cli-version"].default), "2.5.4",
+      "cli-version default must be the published pin (2.5.4)");
     assert.doesNotMatch(src, /node\s+tools\/repomesh\.mjs/, "must NOT re-implement via node tools/");
   });
 
@@ -164,6 +164,16 @@ describe("FC8 — composite verify Action", () => {
     assert.match(src, /GITHUB_STEP_SUMMARY/, "must write the job summary");
     // job summary should come from --format markdown
     assert.match(src, /--format\s+markdown|format[=:]?\s*markdown|markdown/i, "summary should use the markdown format");
+  });
+
+  it("wires inputs.format (RM_FORMAT) to emit the requested format to the run log", () => {
+    const src = fs.readFileSync(ACTION_PATH, "utf8");
+    assert.match(src, /RM_FORMAT:\s*\$\{\{\s*inputs\.format\s*\}\}/, "must pass inputs.format via RM_FORMAT env");
+    assert.match(src, /\$\{RM_FORMAT(?::-text)?\}/, "run script must consume RM_FORMAT");
+    assert.match(src, /text\|json\|sarif\|markdown/, "must validate allowed format choices");
+    assert.match(src, /--format text/, "must support text run-log emission");
+    assert.match(src, /printf '%s\\n' "\$json"/, "must emit captured JSON when format=json");
+    assert.match(src, /printf '%s\\n' "\$md_out"/, "must emit captured markdown when format=markdown");
   });
 
   it("supports SARIF upload (optional) for the GitHub Security tab", () => {

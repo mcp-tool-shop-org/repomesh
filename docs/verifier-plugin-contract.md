@@ -1,8 +1,10 @@
 # RepoMesh Verifier-Plugin Contract
 
-How to extend the trust network with new **check kinds** and **verifier nodes** — without changing
-any code. Everything below is driven by a single data file, [`verifier.policy.json`](../verifier.policy.json),
-validated against [`schemas/verifier.policy.schema.json`](../schemas/verifier.policy.schema.json).
+How **check kinds**, **verifier nodes**, and **node-kind permissions** are configured and extended
+across [`verifier.policy.json`](../verifier.policy.json) (validated against
+[`schemas/verifier.policy.schema.json`](../schemas/verifier.policy.schema.json)),
+[`schemas/event.schema.json`](../schemas/event.schema.json), and the published CLI's bundled trust
+ceilings (`packages/repomesh-cli/src/remote-defaults.mjs`).
 
 > **The one invariant: registered ≠ trusted.** Registering a check kind (or a verifier node) lets it
 > *participate*. It does not, by itself, earn any trust credit. Credit requires a **trusted-set
@@ -34,51 +36,70 @@ Each entry under `checks` declares one check kind (e.g. `license.audit`, `sbom.p
 - **`conflictPolicy`** — a name in the `conflictPolicies` map. `fail-wins` (any trusted `fail` →
   `fail`), `majority`, or `quorum-pass`.
 
-### Add a new check kind (data-only)
+### What is data-only vs. what requires schema and CLI updates
 
-To add, say, a SAST check `sast.scan` worth 25 assurance points from a dedicated verifier node:
+1. **Data-only via [`verifier.policy.json`](../verifier.policy.json) (no code change):**
+   - Tuning scoring `weights`, `quorum`, `conflictPolicy`, `mode`, or `profileOverrides` for existing
+     check kinds.
+   - Narrowing `trustedAttestors`, `trustedRunAttestors`, or per-check `trustedNodes` (intersection
+     against the CLI's bundled ceiling).
+   - `registry-ci.yml` watches `verifier.policy.json`, so policy PRs trigger derived registry
+     rebuilds automatically once `ledger-ci` passes.
 
-1. Register the verifier node: add its `org/repo` to `trustedAttestors` (and, if it should sign
-   governance, `trustedPolicy`), and commit its `ledger/nodes/<org>/<repo>/node.json`.
-2. Add the check to `checks`:
-   ```jsonc
-   "sast.scan": {
-     "category": "assurance",
-     "weights": { "pass": 25, "warn": 10, "fail": 0 },
-     "mode": "trusted-set",
-     "trustedNodes": ["mcp-tool-shop-org/repomesh-sast-verifier"],
-     "quorum": 1,
-     "conflictPolicy": "fail-wins"
-   }
-   ```
-3. Open a PR. `ledger-ci` validates the policy against the schema (a malformed policy **fails
-   closed**), and the scorer picks up the new kind on the next registry build. **No code change.**
-
-That's the whole #7 contract: the scorer, the ledger validator, and the dashboard read the registry;
-adding a verifier is an edit to `verifier.policy.json` + a `node.json`, reviewed in a PR.
+2. **Adding a brand-new check kind (e.g. `sast.scan`) requires schema + policy + CLI ceiling updates:**
+   - **Closed 16-value event schema enum:** [`schemas/event.schema.json`](../schemas/event.schema.json)
+     (and its CLI mirror `packages/repomesh-cli/schemas/event.schema.json`) restricts
+     `attestations[].type` to a closed 16-value enum:
+     - Evidence/reports: `sbom`, `provenance`, `contract-report`, `policy-report`
+     - Integrity checks: `sbom.present`, `provenance.present`, `signature.chain`
+     - Assurance/network checks: `license.audit`, `security.scan`, `repro.build`, `policy.check`,
+       `ledger.anchor`, `attestation.dispute`
+     - Governance run attestations: `run.preregistered`, `run.outcome`, `cognate.root.anchored`
+     Any new check kind (such as `sast.scan`) is rejected by `validate-ledger` until it is added to
+     both event schema files.
+   - **Policy entry & verifier manifest:** Register the verifier's `ledger/nodes/<org>/<repo>/node.json`,
+     add it to `trustedAttestors`, and add the check entry under `checks` in `verifier.policy.json`.
+   - **Published CLI ceilings (`packages/repomesh-cli/src/remote-defaults.mjs`):** The published CLI
+     hardcodes non-widening ceilings so a remote `verifier.policy.json` can only narrow trust:
+     - `BUNDLED_TRUSTED_ATTESTORS` (5 release/anchor attestor nodes)
+     - `BUNDLED_TRUSTED_RUN_ATTESTORS` (`mcp-tool-shop-org/cognate`)
+     - `BUNDLED_ATTESTOR_KINDS` (`attestor`, `registry`, `governance`)
+     - `BUNDLED_CHECK_POLICIES` (the 6 release checks: `license.audit`, `security.scan`, `repro.build`,
+       `sbom.present`, `provenance.present`, `signature.chain`). Any check kind absent from
+       `BUNDLED_CHECK_POLICIES` fails closed to `{ mode: "trusted-set", trustedNodes: [] }` in the CLI.
+     Therefore, onboarding a new external verifier node or check kind that third-party CLI users must
+     trust requires updating `packages/repomesh-cli/src/remote-defaults.mjs` and publishing a new
+     `@mcptoolshop/repomesh` CLI release.
 
 ## The node-kinds permission map
 
-`nodeKinds` declares which **node kind** may sign which **event type**:
+`nodeKinds` declares which **node kind** may sign which **event or run-attestation type**:
 
 ```jsonc
 "nodeKinds": {
-  "attestor": { "canSign": ["AttestationPublished"] },
-  "registry": { "canSign": ["AttestationPublished", "PolicyViolation"] },
-  "policy":   { "canSign": ["PolicyViolation"] }
+  "attestor":   { "canSign": ["AttestationPublished"] },
+  "registry":   { "canSign": ["AttestationPublished", "PolicyViolation"] },
+  "policy":     { "canSign": ["PolicyViolation"] },
+  "governance": { "canSign": ["run.preregistered", "run.outcome", "cognate.root.anchored"] }
 }
 ```
 
-A signer whose node `kind` is not permitted for the event type is rejected at validation. Absent
-`nodeKinds` falls back to the built-in map (`attestor`/`registry` → `AttestationPublished`,
-`policy`/`registry` → `PolicyViolation`).
+- A signer whose node `kind` is not permitted for the event type is rejected at validation. Absent
+  `nodeKinds` falls back to the built-in map (`attestor`/`registry` → `AttestationPublished`,
+  `policy`/`registry` → `PolicyViolation`).
+- **`governance` node permissions & `trustedRunAttestors`:** A `governance` node (listed in both
+  `trustedAttestors` and `trustedRunAttestors`, currently `mcp-tool-shop-org/cognate`) is strictly
+  scoped to signing the three Cognate run attestation types (`run.preregistered`, `run.outcome`,
+  `cognate.root.anchored`) carrying `sha256` digests and `urn:cognate:...` URIs. It may **never**
+  sign `ReleasePublished`, release-assurance attestations, or XRPL anchor events, and every
+  `run.outcome` must reference an already-present `run.preregistered` event on the ledger.
 
-> **Bundled floor (CLI).** The published CLI carries a non-removable bundled allowlist + node-kind
-> floor. A `verifier.policy.json` fetched from a remote/untrusted source can only **narrow** trust,
-> never widen it — so introducing a brand-new node *kind* in the policy is honored by the canonical
-> registry build but, for third parties verifying via the CLI against a fetched policy, requires a CLI
-> release that adds the kind to the bundled floor. This is deliberate: a remote policy must not be
-> able to mint new trusted kinds.
+> **Bundled ceiling (CLI).** The published CLI carries non-removable bundled allowlists and check
+> policies (`BUNDLED_TRUSTED_ATTESTORS`, `BUNDLED_TRUSTED_RUN_ATTESTORS`, `BUNDLED_ATTESTOR_KINDS`,
+> `BUNDLED_CHECK_POLICIES` in `packages/repomesh-cli/src/remote-defaults.mjs`). A
+> `verifier.policy.json` fetched from a remote source can only **narrow** trust via intersection,
+> never widen it. Expanding trusted attestors, check kinds, or node kinds for third-party CLI
+> verification deliberately requires a reviewed CLI release.
 
 ## Backward compatibility (v1 → v2)
 

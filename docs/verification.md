@@ -64,10 +64,10 @@ field — so old and new partitions both verify against the algorithm they were 
 
 ### Layer 4: XRPL Anchoring
 
-The anchor node posts a self-payment on the XRP Ledger testnet with a memo containing the manifest hash and Merkle root. This creates an immutable timestamp on a public blockchain. The memo format is:
+The anchor node posts an `AccountSet` transaction on the XRP Ledger testnet with a memo containing the manifest hash and Merkle root (guarded by the fail-closed testnet endpoint check in `anchor/xrpl/scripts/post-anchor.mjs`). This creates an immutable timestamp on a public blockchain. The memo format is:
 
 ```
-{v, p (partitionId), n (network), r (root), h (manifestHash), c (count), pv (prev), rg (range)}
+{v, p (partitionId), n (network), r (root), h (manifestHash), c (count), pv (prev), rg (range), algo?}
 ```
 
 Anyone can fetch the XRPL transaction, decode the memo, and verify it matches the local manifest.
@@ -102,7 +102,8 @@ npx @mcptoolshop/repomesh verify-release --repo org/repo --version X.Y.Z --ancho
 that the on-chain XRPL transaction is `validated`, succeeded (`tesSUCCESS`), was signed by a wallet
 in the trusted-anchor allowlist, and carries a memo binding to the local root, manifest hash, and
 leaf count. If the network is unavailable it reports `XRPL NOT verified` (never a fabricated
-transaction id) and strict `--anchored` **fails**. To accept a locally-verified manifest without the
+transaction id) and strict `--anchored` returns **`UNVERIFIED`** (exit `3`, failing the gate under
+default `--fail-on=unverified`). To accept a locally-verified manifest without the
 on-chain proof (e.g. fully offline verification), pass `--anchored-or-local` instead; the JSON
 output then carries `anchor.xrplVerified: false` so callers can distinguish the two.
 
@@ -128,7 +129,7 @@ Pick the shape your tool wants with `--format <text|json|sarif|markdown>` (`--js
 alias for `--format json`):
 
 ```
-# Machine-readable JSON (includes ok: true/false for simple pass/fail gating)
+# Machine-readable JSON (key fields: ok, gate.status, gate.failures[], anchor.rootMatch, anchor.xrplVerified)
 npx @mcptoolshop/repomesh verify-release --repo org/repo --version X.Y.Z --anchored --format json
 
 # SARIF 2.1.0 — uploads to the GitHub Security tab; each failing check becomes a SARIF result
@@ -208,8 +209,8 @@ thin gate wrapper — it does not re-implement any verification logic.
 | `version` | yes | — | Release version (e.g. `1.0.4`). |
 | `anchored` | no | `false` | `true` to also require XRPL anchor inclusion (strict on-chain proof). |
 | `fail-on` | no | `unverified` | `unverified` (strict) or `fail` (warn-mode: UNVERIFIED passes). |
-| `format` | no | `text` | Run-log format: `text`, `json`, `sarif`, or `markdown`. |
-| `cli-version` | no | _pinned_ | The `@mcptoolshop/repomesh` version to shell. Defaults to a pinned `X.Y.Z` for replayability. |
+| `format` | no | `text` | Run-log output format: `text`, `json`, `sarif`, or `markdown` (the job summary always receives the markdown table). |
+| `cli-version` | no | `2.5.4` | The `@mcptoolshop/repomesh` version to shell. Defaults to a pinned `X.Y.Z` for replayability. |
 | `sarif` | no | `false` | `true` to write SARIF and upload it to the Security tab. |
 | `sarif-file` | no | `repomesh.sarif` | Path for the SARIF report when `sarif=true`. |
 
