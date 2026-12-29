@@ -2,7 +2,7 @@
 # Copy this workflow into your repo's .github/workflows/ to join the network.
 #
 # Setup (one-time):
-#   node tools/repomesh.mjs init --repo your-org/your-repo --profile open-source
+#   npx @mcptoolshop/repomesh init --repo your-org/your-repo --profile open-source
 #
 # Or manually:
 #   1. Your repo has a node.json at root
@@ -26,6 +26,10 @@ on:
   release:
     types: [published]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions: {}
 
 # ---- EDIT THESE ----
@@ -36,10 +40,13 @@ env:
 jobs:
   broadcast:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -74,7 +81,7 @@ jobs:
       - name: Generate provenance
         env:
           REPO_ID: ${{ github.repository }}
-          VERSION: ${{ github.ref_name }}
+          VERSION: ${{ github.ref_name }}  # Must be valid semver (validated in build-event.mjs below)
           COMMIT: ${{ github.sha }}
           RUNNER_OS: ${{ runner.os }}
           RUNNER_ARCH: ${{ runner.arch }}
@@ -148,6 +155,12 @@ jobs:
           const version = process.env.VERSION.replace(/^v/, "");
           const commit = process.env.COMMIT;
           const keyId = process.env.KEY_ID;
+
+          // Security: validate VERSION is valid semver before use in URIs/events
+          if (!/^\d+\.\d+\.\d+(-[a-zA-Z0-9.]+)?(\+[a-zA-Z0-9.]+)?$/.test(version)) {
+            console.error(`Invalid semver version: ${version}`);
+            process.exit(1);
+          }
 
           if (!process.env.SIGNING_KEY) {
             console.error("REPOMESH_SIGNING_KEY secret is not set.");
@@ -263,7 +276,7 @@ jobs:
           git commit -m "event: ${{ github.repository }}@${VERSION}"
           git push origin "$BRANCH"
 
-          gh pr create \
+          PR_URL=$(gh pr create \
             --repo "${{ env.REPOMESH_LEDGER_REPO }}" \
             --head "$BRANCH" \
             --title "event: ${{ github.repository }}@${VERSION}" \
@@ -275,6 +288,9 @@ jobs:
           **Commit:** ${{ github.sha }}
           **Type:** ReleasePublished
 
-          Automated event from release workflow. Ledger CI will verify schema, signature, and append-only rules.
+          Automated event from release workflow. Ledger CI verifies schema, signature, and append-only; this PR auto-merges on green.
           EOF
-          )"
+          )")
+          echo "Opened $PR_URL"
+          gh pr merge --auto --merge --repo "${{ env.REPOMESH_LEDGER_REPO }}" -- "$PR_URL" \
+            || echo "::warning::Could not enable auto-merge on $PR_URL — ensure allow_auto_merge is enabled on ${{ env.REPOMESH_LEDGER_REPO }}."

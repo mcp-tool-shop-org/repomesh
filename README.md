@@ -82,13 +82,13 @@ Cut a release. Trust converges automatically.
 
 ### CLI Flags
 
-All commands accept: `--quiet`, `--verbose`, `--debug`, `--no-color`. The `init` command also supports `--json` for machine-readable output.
+Global flags accepted by all commands: `-q`/`--quiet`, `--verbose`, `--debug`, `--no-color`, `-V`/`--cli-version`. Most commands also accept `--json` for machine-readable output.
 
 Shell completions are available:
 
 ```bash
-repomesh completion bash >> ~/.bashrc
-repomesh completion zsh >> ~/.zshrc
+repomesh completion --shell bash >> ~/.bashrc
+repomesh completion --shell zsh >> ~/.zshrc
 ```
 
 ### Environment Overrides
@@ -262,13 +262,18 @@ verification is **time-aware**: a signature is trusted only if the key was valid
 trusted time — the XRPL anchor close-time, the same trusted clock the ledger already uses.
 
 ```bash
-# Rotate to a successor key (the retired key's past signatures stay valid)
+# Rotate to a successor key (the retired key's past signatures stay valid; local ledger checkout)
 npx @mcptoolshop/repomesh key rotate --repo your-org/your-repo \
-  --retiring mike-2026-01 --new-key mike-2026-06 --public-key new.pem
+  --retiring-key-id ci-yourrepo-2026-01 --new-key-id ci-yourrepo-2026-06 \
+  --new-public-key-file new.pem --signing-key-id ci-yourrepo-2026-01 \
+  --signing-key-file old-private.pem --local ./repomesh
 
-# Revoke a compromised key (signatures at/after the invalidity date are rejected)
+# Revoke a compromised key (signed by a surviving key or trustedPolicy governance key)
 npx @mcptoolshop/repomesh key revoke --repo your-org/your-repo \
-  --key mike-2026-01 --reason compromise --invalid-after 2026-06-18T00:00:00Z
+  --revoked-key-id ci-yourrepo-2026-01 --reason compromise \
+  --invalid-after 2026-06-18T00:00:00Z \
+  --signing-key-id ci-yourrepo-2026-02 --signing-key-file surviving-private.pem \
+  --local ./repomesh
 ```
 
 - **Routine rotation** is *prospective* — the retired key's past signatures remain valid; it simply
@@ -300,10 +305,12 @@ npx @mcptoolshop/repomesh key revoke --repo your-org/your-repo \
 
 ## Extending the network — the verifier-plugin contract
 
-New **check kinds** and **verifier nodes** are added by editing data, not code. The check-kinds
-registry, scoring weights, and node-kind permissions live in
-[`verifier.policy.json`](verifier.policy.json) (schema-validated, fail-closed). Adding a check (e.g.
-`sast.scan`) is a ~6-line policy edit + a `node.json`, reviewed in a PR — no code change.
+Scoring weights, quorums, conflict policies, node-kind permissions, and trusted-set narrowing live in
+[`verifier.policy.json`](verifier.policy.json) (schema-validated, fail-closed). Tuning policy for
+existing check kinds is data-only. Adding a brand-new check kind or expanding the CLI's bundled
+trusted-attestor ceiling also requires updating the closed 16-value attestation enum in
+`schemas/event.schema.json` and the CLI ceilings in `packages/repomesh-cli/src/remote-defaults.mjs`
+(shipped in a new CLI release).
 
 The one invariant: **registered ≠ trusted.** Registration lets a check participate; credit still
 requires a trusted-set consensus pass. Full guide:
@@ -321,7 +328,7 @@ npx @mcptoolshop/repomesh verify-release --repo mcp-tool-shop-org/shipcheck --ve
 This checks:
 1. The `ReleasePublished` event exists and is signed (Ed25519) by a key registered to **that repo's own** `node.json` — a key registered to a different repo cannot validate it.
 2. The repo's trust profile is satisfied: every profile-required attestation (SBOM, provenance, license, security) is present, signed by a trusted attestor, and its latest result by ledger position is `pass` (per `(check, signer)`, the event at the greater ledger index wins; the signer's timestamp is data only), with at least one **independent** attestor. A release with only a self-signature and no independent attestations reports `UNVERIFIED`, never `PASS`.
-3. With `--anchored`: the partition's Merkle root is recomputed and matched to the manifest, and — when the network is reachable — the on-chain XRPL transaction is fetched and asserted (`validated` + `tesSUCCESS`, the signing account is in the trusted-anchor allowlist, and the on-chain memo binds to the local root/manifest-hash/count). Offline, it reports `XRPL NOT verified` rather than a fake transaction; strict `--anchored` then fails (use `--anchored-or-local` to accept a locally-verified manifest without the on-chain proof).
+3. With `--anchored`: the partition's Merkle root is recomputed and matched to the manifest, and — when the network is reachable — the on-chain XRPL transaction is fetched and asserted (`validated` + `tesSUCCESS`, the signing account is in the trusted-anchor allowlist, and the on-chain memo binds to the local root/manifest-hash/count). Offline, it reports `XRPL NOT verified` rather than a fake transaction; strict `--anchored` then returns `UNVERIFIED` (exit `3`, failing the gate under default `--fail-on=unverified`; use `--anchored-or-local` to accept a locally-verified manifest without the on-chain proof).
 
 For CI gates, choose an output format with `--format <text|json|sarif|markdown>` (`--json` is an alias
 for `--format json`):
@@ -396,11 +403,20 @@ The verification engine is exported as a stable programmatic API — embed it in
 instead of shelling out to the CLI:
 
 ```js
-import { verifyRelease, buildSarif, exitCodeForStatus } from "@mcptoolshop/repomesh";
+import { computeVerifyResult, buildSarif, exitCodeForStatus } from "@mcptoolshop/repomesh";
 
-const result = await verifyRelease({ repo: "org/repo", version: "1.0.0", local: "./repomesh" });
-process.exitCode = exitCodeForStatus(result.status);
+const { result, status } = await computeVerifyResult({
+  repo: "org/repo",
+  version: "1.0.0",
+  local: true,
+  localDir: "./repomesh",
+});
+const sarif = buildSarif(result);
+process.exitCode = exitCodeForStatus(status);
 ```
+
+`computeVerifyResult` returns `{ result, status }` without terminating the host process. `verifyRelease`
+and `verifyAll` are the CLI command wrappers (they print formatted output and call `process.exit()`).
 
 ### Network status endpoint
 
@@ -488,7 +504,8 @@ CI runs strict ESLint 9 (`npm run lint`), per-file SPDX verification (`node scri
 all 10 test suites (including 3 deterministic `fast-check` fuzz suites) under `c8` merged V8 coverage
 floors (`--lines 85 --branches 75`), `validate-ledger`, and `npm audit --audit-level=high --omit=dev`
 for the root, `anchor/xrpl` and `ledger` on every pull request (`ledger-ci.yml`, required `validate-ledger`
-and `test` checks).
+and `test` checks), plus `npm audit --audit-level=high` on `site/` in `pages-ci.yml` and full lint/SPDX/audit
+parity plus GHCR Sigstore provenance in `release.yml`.
 
 ## License
 

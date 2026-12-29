@@ -58,6 +58,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Check registry-relevant path changes
         id: paths
@@ -97,6 +98,7 @@ jobs:
             'ledger/events/**' \
             'registry/scripts/**' \
             'profiles/**' \
+            'verifier.policy.json' \
             '.github/workflows/registry-ci.yml')"
           if [ -z "$CHANGED" ]; then
             echo "No registry paths changed between ${PRIOR_SHA} and ${WF_HEAD_SHA}. Exiting early."
