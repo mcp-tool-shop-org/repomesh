@@ -95,7 +95,7 @@ function anchorTxText(txHash, len = 12) {
 function anchorTxBadge(txHash) {
   return txHash
     ? `<span class="score score-green" title="On-chain XRPL transaction recorded">On-chain</span>`
-    : `<span class="score" style="background:rgba(139,148,158,0.15);color:var(--text-muted)" title="Merkle root committed locally; awaiting the next XRPL anchor cycle">Not yet anchored</span>`;
+    : `<span class="score score-neutral" title="Merkle root committed locally; awaiting the next XRPL anchor cycle">Not yet anchored</span>`;
 }
 
 // STGB-SP-001 (Stage C honesty fix) — the trust substrate must not overstate its own trust.
@@ -124,9 +124,9 @@ export function anchorStateBadge(state) {
     return `<span class="score score-green" title="Included in a partition recorded on-chain on XRPL">Anchored on XRPL</span>`;
   }
   if (state === "pending") {
-    return `<span class="score" style="background:rgba(210,153,34,0.12);color:var(--yellow)" title="Merkle root committed; the partition has not been anchored on XRPL yet (awaiting the next anchor cycle)">Pending anchor</span>`;
+    return `<span class="score score-pending" title="Merkle root committed; the partition has not been anchored on XRPL yet (awaiting the next anchor cycle)">Pending anchor</span>`;
   }
-  return `<span class="score" style="background:rgba(139,148,158,0.15);color:var(--text-muted)" title="Not yet included in an anchored partition">Not anchored</span>`;
+  return `<span class="score score-neutral" title="Not yet included in an anchored partition">Not anchored</span>`;
 }
 
 // Compact badge variant for the /repos table cell (shorter labels for a dense column).
@@ -135,17 +135,44 @@ function anchorStateCellBadge(state) {
     return `<span class="score score-green" title="Included in a partition recorded on-chain on XRPL">Anchored</span>`;
   }
   if (state === "pending") {
-    return `<span class="score" style="background:rgba(210,153,34,0.12);color:var(--yellow)" title="Merkle root committed; not yet anchored on XRPL">Pending</span>`;
+    return `<span class="score score-pending" title="Merkle root committed; not yet anchored on XRPL">Pending</span>`;
   }
-  return `<span class="score" style="background:rgba(139,148,158,0.15);color:var(--text-muted)" title="Not yet anchored on XRPL">Not yet</span>`;
+  return `<span class="score score-neutral" title="Not yet anchored on XRPL">Not yet</span>`;
 }
 
-function copyBlock(cmd) {
-  return `<div class="copy-wrap"><button class="copy-btn">Copy</button><pre>${esc(cmd)}</pre></div>`;
+export function copyBlock(cmd, contextLabel = "command") {
+  const safeLabel = esc(contextLabel);
+  return `<div class="copy-wrap"><button type="button" class="copy-btn" aria-label="Copy ${safeLabel}">Copy</button><pre tabindex="0" role="region" aria-label="${safeLabel}">${esc(cmd)}</pre></div>`;
 }
 
-function layout(title, body, breadcrumbs) {
-  const bc = breadcrumbs ? `<div style="margin-bottom:1rem;font-size:0.85rem;color:var(--text-muted)">${breadcrumbs}</div>` : "";
+function renderBreadcrumbs(breadcrumbs) {
+  if (!breadcrumbs) return "";
+  if (Array.isArray(breadcrumbs) && breadcrumbs.length > 0) {
+    const items = breadcrumbs.map((crumb, idx) => {
+      const isLast = idx === breadcrumbs.length - 1;
+      if (!isLast && crumb.href) {
+        return `<li><a href="${esc(crumb.href)}">${esc(crumb.label)}</a></li>`;
+      }
+      return `<li${isLast ? ' aria-current="page"' : ""}>${esc(crumb.label)}</li>`;
+    }).join("");
+    return `<nav aria-label="Breadcrumb" class="breadcrumb-nav"><ol class="breadcrumb">${items}</ol></nav>`;
+  }
+  return `<nav aria-label="Breadcrumb" class="breadcrumb-nav">${breadcrumbs}</nav>`;
+}
+
+export function layout(title, body, breadcrumbs, activeNav = "") {
+  const bc = renderBreadcrumbs(breadcrumbs);
+  const navItems = [
+    { key: "home", href: `${BASE}/`, label: "Home" },
+    { key: "repos", href: `${BASE}/repos/`, label: "Browse" },
+    { key: "anchors", href: `${BASE}/anchors/`, label: "Anchors" },
+    { key: "health", href: `${BASE}/health/`, label: "Dashboard" },
+    { key: "github", href: "https://github.com/mcp-tool-shop-org/repomesh", label: "GitHub" },
+    { key: "docs", href: `${BASE}/docs/verification.html`, label: "Docs" },
+  ];
+  const navLinks = navItems
+    .map((item) => `    <a href="${item.href}"${item.key === activeNav ? ' aria-current="page"' : ""}>${item.label}</a>`)
+    .join("\n");
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -155,21 +182,20 @@ function layout(title, body, breadcrumbs) {
 <link rel="stylesheet" href="${BASE}/assets/style.css">
 </head>
 <body>
+<a class="skip-link" href="#main-content">Skip to main content</a>
 <div class="container">
 <header>
   <h1>RepoMesh</h1>
   <p>Syntropic repo network — public trust index</p>
-  <nav>
-    <a href="${BASE}/">Home</a>
-    <a href="${BASE}/repos/">Browse</a>
-    <a href="${BASE}/anchors/">Anchors</a>
-    <a href="${BASE}/health/">Dashboard</a>
-    <a href="https://github.com/mcp-tool-shop-org/repomesh">GitHub</a>
-    <a href="${BASE}/docs/verification.html">Docs</a>
+  <nav aria-label="Primary">
+${navLinks}
   </nav>
 </header>
 ${bc}
+<main id="main-content" tabindex="-1">
 ${body}
+<div id="live-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+</main>
 <footer>Built by <a href="https://mcp-tool-shop.github.io/">MCP Tool Shop</a></footer>
 </div>
 <script src="${BASE}/assets/main.js"></script>
@@ -292,22 +318,25 @@ export function renderReposIndex(rows) {
   </label>
 </div>
 
+<div class="table-scroll" tabindex="0" role="region" aria-label="Tracked repository releases">
 <table id="repos-table">
+  <caption class="sr-only">Tracked repository releases with trust verdicts, integrity scores, assurance scores, anchor status, and release dates</caption>
   <thead>
     <tr>
-      <th data-sort="repo" data-type="text" role="button" tabindex="0">Repo</th>
-      <th data-sort="version" data-type="text" role="button" tabindex="0">Version</th>
-      <th data-sort="verdict" data-type="text" role="button" tabindex="0">Verdict</th>
-      <th data-sort="integrity" data-type="num" role="button" tabindex="0">Integrity</th>
-      <th data-sort="assurance" data-type="num" role="button" tabindex="0">Assurance</th>
-      <th data-sort="anchored" data-type="num" role="button" tabindex="0">Anchored</th>
-      <th data-sort="timestamp" data-type="text" role="button" tabindex="0">Last Release</th>
+      <th scope="col" data-sort="repo" data-type="text"><button type="button" class="sort-btn">Repo<span class="sort-indicator" aria-hidden="true"></span></button></th>
+      <th scope="col" data-sort="version" data-type="text"><button type="button" class="sort-btn">Version<span class="sort-indicator" aria-hidden="true"></span></button></th>
+      <th scope="col" data-sort="verdict" data-type="text"><button type="button" class="sort-btn">Verdict<span class="sort-indicator" aria-hidden="true"></span></button></th>
+      <th scope="col" data-sort="integrity" data-type="num"><button type="button" class="sort-btn">Integrity<span class="sort-indicator" aria-hidden="true"></span></button></th>
+      <th scope="col" data-sort="assurance" data-type="num"><button type="button" class="sort-btn">Assurance<span class="sort-indicator" aria-hidden="true"></span></button></th>
+      <th scope="col" data-sort="anchored" data-type="num"><button type="button" class="sort-btn">Anchored<span class="sort-indicator" aria-hidden="true"></span></button></th>
+      <th scope="col" data-sort="timestamp" data-type="text"><button type="button" class="sort-btn">Last Release<span class="sort-indicator" aria-hidden="true"></span></button></th>
     </tr>
   </thead>
   <tbody id="repos-tbody">
 ${bodyRows || `<tr><td colspan="7" class="card-meta">No releases tracked yet.</td></tr>`}
   </tbody>
 </table>
+</div>
 <p id="repos-empty" class="card-meta" hidden>No repos match your search.</p>
 
 <script type="application/json" id="repos-data">${dataJson}</script>`;
@@ -421,12 +450,13 @@ export function renderVersionPage({ entry, org, name, anchorRec }) {
   <div class="proof-step-detail">${esc(step.detail)}</div>`;
     // Attestation sub-rows (legible, escaped).
     if (Array.isArray(step.items) && step.items.length) {
-      body += `<table style="margin-top:0.5rem"><tr><th>Check</th><th>Result</th><th>Reason</th></tr>`;
+      const tableLabel = `Attestation checks for ${repo}@${version}`;
+      body += `<div class="table-scroll" tabindex="0" role="region" aria-label="${esc(tableLabel)}"><table><caption class="sr-only">${esc(tableLabel)}</caption><thead><tr><th scope="col">Check</th><th scope="col">Result</th><th scope="col">Reason</th></tr></thead><tbody>`;
       for (const it of step.items) {
         const cls = it.result === "pass" ? "score-green" : it.result === "warn" ? "score-yellow" : "score-red";
         body += `<tr><td>${esc(it.kind)}</td><td><span class="score ${cls}">${esc(it.result)}</span></td><td class="card-meta">${esc(it.reason)}</td></tr>`;
       }
-      body += `</table>`;
+      body += `</tbody></table></div>`;
     }
     // XRPL tx deep link — ONLY when a real txHash exists.
     if (step.txLink) {
@@ -442,7 +472,7 @@ export function renderVersionPage({ entry, org, name, anchorRec }) {
   // Verify it yourself — FC2 npx command.
   body += `<h3>Verify it yourself</h3>`;
   body += `<p style="color:var(--text-muted);margin-bottom:0.5rem">No clone required. Run:</p>`;
-  body += copyBlock(npxVerifyCommand(repo, version, anchored));
+  body += copyBlock(npxVerifyCommand(repo, version, anchored), `verify command for ${repo}@${version}`);
 
   // Back link to the repo page.
   body += `<p style="margin-top:1rem"><a href="${BASE}/repos/${esc(org)}/${esc(name)}/">← All ${esc(repo)} releases</a></p>`;
@@ -453,20 +483,20 @@ export function renderVersionPage({ entry, org, name, anchorRec }) {
 // Trust ring SVG — module-scope so the exported renderHealthHero (called by the test suite)
 // can use it. (Previously declared inside the side-effecting main block, where it would not
 // exist during an import-only run.)
-function trustRingSvg(label, score, color, size = 120) {
+export function trustRingSvg(label, score, color, size = 120) {
   const s = Number.isFinite(score) ? score : 0;
   const r = (size - 8) / 2;
   const c = size / 2;
   const circ = 2 * Math.PI * r;
   const offset = circ - (s / 100) * circ;
-  return `<svg class="trust-ring" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
+  return `<svg class="trust-ring" role="img" aria-label="${esc(label)} score: ${esc(s)} out of 100" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
   <circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="var(--border)" stroke-width="6"/>
   <circle class="ring-fill" cx="${c}" cy="${c}" r="${r}" fill="none" stroke="${color}" stroke-width="6"
     stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${circ.toFixed(1)}"
     stroke-linecap="round" transform="rotate(-90 ${c} ${c})"
     style="--ring-target:${offset.toFixed(1)}"/>
-  <text x="${c}" y="${c - 6}" text-anchor="middle" fill="var(--text)" font-size="22" font-weight="700">${esc(s)}</text>
-  <text x="${c}" y="${c + 14}" text-anchor="middle" fill="var(--text-muted)" font-size="11">${esc(label)}</text>
+  <text x="${c}" y="${c - 6}" text-anchor="middle" fill="var(--text)" font-size="22" font-weight="700" aria-hidden="true">${esc(s)}</text>
+  <text x="${c}" y="${c + 14}" text-anchor="middle" fill="var(--text-muted)" font-size="11" aria-hidden="true">${esc(label)}</text>
 </svg>`;
 }
 
@@ -549,10 +579,191 @@ export function renderHealthHero(latestRelease) {
     </div>
     <div class="card-meta" style="margin-top:0.35rem">Integrity = is this release authentic? &middot; Assurance = is it safe? (license + vulnerability scans)</div>
     <div class="hero-cta">
-      ${copyBlock(npxVerifyCommand(lr.repo, lr.version, onChain))}
+      ${copyBlock(npxVerifyCommand(lr.repo, lr.version, onChain), `verify command for ${lr.repo}@${lr.version}`)}
     </div>
   </div>
 </div>`;
+}
+
+// Inline markdown formatting applied AFTER esc() so untrusted HTML can never execute.
+function formatInlineMarkdown(text) {
+  const codeSpans = [];
+  let out = esc(text).replace(/`([^`]+)`/g, (_, code) => {
+    const idx = codeSpans.length;
+    codeSpans.push(`<code>${code}</code>`);
+    return `\uE000CODE${idx}\uE001`;
+  });
+  // Safe links: allow relative, hash, http, and https only (never javascript:)
+  out = out.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, href) => {
+    if (/^(?:https?:\/\/|\/|\.\.?\/|#)/i.test(href)) {
+      return `<a href="${href}">${label}</a>`;
+    }
+    return label;
+  });
+  out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  out = out.replace(/\*([^*\n]+)\*/g, "<em>$1</em>");
+  out = out.replace(/\b_([^_\n]+)_\b/g, "<em>$1</em>");
+  out = out.replace(/\uE000CODE(\d+)\uE001/g, (_, i) => codeSpans[Number(i)]);
+  return out;
+}
+
+function splitMarkdownTableRow(line) {
+  const trimmed = line.trim().replace(/^\|/, "").replace(/\|$/, "");
+  return trimmed.split("|").map((cell) => cell.trim());
+}
+
+// Semantic markdown-to-HTML renderer for docs/verification.md (pure & exported for unit tests).
+// Guarantees:
+//   - Zero orphan <li> tags (every list wrapped in <ul>...</ul>)
+//   - Proper heading hierarchy under page <h1>: # -> h2, ## -> h3, ### -> h4, #### -> h5
+//   - GFM pipe tables emitted inside .table-scroll with <caption>, <thead>, <th scope="col">, <tbody>
+//   - Code blocks emitted with keyboard-focusable <pre tabindex="0" role="region" aria-label="...">
+export function renderMarkdownDoc(md) {
+  const lines = String(md ?? "").replace(/\r\n/g, "\n").split("\n");
+  let html = "";
+  let inCode = false;
+  let codeLang = "";
+  let codeLines = [];
+  let listItems = [];
+  let quoteLines = [];
+  let paraLines = [];
+  let codeCount = 0;
+
+  function flushParagraph() {
+    if (paraLines.length === 0) return;
+    html += `<p>${formatInlineMarkdown(paraLines.join(" "))}</p>\n`;
+    paraLines = [];
+  }
+
+  function flushList() {
+    if (listItems.length === 0) return;
+    html += "<ul>\n" + listItems.map((item) => `  <li>${formatInlineMarkdown(item)}</li>`).join("\n") + "\n</ul>\n";
+    listItems = [];
+  }
+
+  function flushQuote() {
+    if (quoteLines.length === 0) return;
+    html += `<blockquote><p>${formatInlineMarkdown(quoteLines.join(" "))}</p></blockquote>\n`;
+    quoteLines = [];
+  }
+
+  function flushBlocks() {
+    flushParagraph();
+    flushList();
+    flushQuote();
+  }
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+
+    if (line.trimStart().startsWith("```")) {
+      if (!inCode) {
+        flushBlocks();
+        inCode = true;
+        codeLang = line.trimStart().slice(3).trim();
+        codeLines = [];
+      } else {
+        codeCount += 1;
+        const label = codeLang ? `${codeLang} code example ${codeCount}` : `Code example ${codeCount}`;
+        html += `<pre tabindex="0" role="region" aria-label="${esc(label)}"><code>${esc(codeLines.join("\n"))}</code></pre>\n`;
+        inCode = false;
+        codeLang = "";
+        codeLines = [];
+      }
+      continue;
+    }
+
+    if (inCode) {
+      codeLines.push(line);
+      continue;
+    }
+
+    const trimmed = line.trim();
+    if (trimmed === "") {
+      flushBlocks();
+      continue;
+    }
+
+    // Headings (# -> h2 .. ##### -> h6 because site header uses h1)
+    const headingMatch = line.match(/^(#{1,5})\s+(.*)$/);
+    if (headingMatch) {
+      flushBlocks();
+      const level = Math.min(headingMatch[1].length + 1, 6);
+      const rawHeading = headingMatch[2].trim();
+      const slug = rawHeading
+        .toLowerCase()
+        .replace(/[`*_~]/g, "")
+        .replace(/[^a-z0-9\s-]/g, "")
+        .trim()
+        .replace(/\s+/g, "-");
+      const idAttr = slug ? ` id="${esc(slug)}"` : "";
+      html += `<h${level}${idAttr}>${formatInlineMarkdown(rawHeading)}</h${level}>\n`;
+      continue;
+    }
+
+    // GFM pipe tables: header row + separator row
+    if (
+      line.includes("|") &&
+      i + 1 < lines.length &&
+      /^\s*\|?[\s:-]+\|[\s|:-]*$/.test(lines[i + 1])
+    ) {
+      flushBlocks();
+      const headers = splitMarkdownTableRow(line);
+      i += 1; // skip separator row
+      const rows = [];
+      while (i + 1 < lines.length && lines[i + 1].trim().startsWith("|")) {
+        i += 1;
+        rows.push(splitMarkdownTableRow(lines[i]));
+      }
+      const label = headers.length > 0 ? `Reference table: ${headers.join(", ")}` : "Reference table";
+      html += `<div class="table-scroll" tabindex="0" role="region" aria-label="${esc(label)}"><table>`;
+      html += `<caption class="sr-only">${esc(label)}</caption>`;
+      html += `<thead><tr>${headers.map((h) => `<th scope="col">${formatInlineMarkdown(h)}</th>`).join("")}</tr></thead>`;
+      html += `<tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${formatInlineMarkdown(c)}</td>`).join("")}</tr>`).join("")}</tbody>`;
+      html += `</table></div>\n`;
+      continue;
+    }
+
+    // Blockquotes
+    if (line.startsWith(">")) {
+      flushParagraph();
+      flushList();
+      const content = line.replace(/^>\s?/, "").trim();
+      if (content) quoteLines.push(content);
+      continue;
+    }
+
+    // Unordered list items + wrapped indented continuation lines
+    if (line.startsWith("- ")) {
+      flushParagraph();
+      flushQuote();
+      listItems.push(line.slice(2).trim());
+      continue;
+    }
+    if (listItems.length > 0 && /^\s{2,}/.test(line)) {
+      listItems[listItems.length - 1] += " " + trimmed;
+      continue;
+    }
+
+    // Default: paragraph line
+    flushList();
+    flushQuote();
+    paraLines.push(trimmed);
+  }
+
+  if (inCode) {
+    codeCount += 1;
+    const label = codeLang ? `${codeLang} code example ${codeCount}` : `Code example ${codeCount}`;
+    html += `<pre tabindex="0" role="region" aria-label="${esc(label)}"><code>${esc(codeLines.join("\n"))}</code></pre>\n`;
+  }
+  flushBlocks();
+  return html;
+}
+
+function shortPartitionLabel(partitionId) {
+  const id = String(partitionId || "");
+  if (id.startsWith("since:")) return id.slice(6, 16);
+  return id;
 }
 
 // ============================================================================
@@ -646,15 +857,17 @@ for (const p of sortedPartitions.slice(0, 3)) {
 }
 homeBody += `<p style="margin-top:0.5rem"><a href="${BASE}/anchors/">View full anchor chain &rarr;</a></p>`;
 
-fs.writeFileSync(path.join(OUT_DIR, "index.html"), layout("Home", homeBody), "utf8");
+fs.writeFileSync(path.join(OUT_DIR, "index.html"), layout("Home", homeBody, null, "home"), "utf8");
 
 // --- Anchors page --- (B-2)
 console.error("[pages] Building anchor page...");
 let anchorsBody = `<h2>Anchor Chain</h2>
 <p style="color:var(--text-muted);margin-bottom:1rem">Each anchor binds a ledger partition's Merkle root to the XRP Ledger. Anchors form a linked list via the <code>prev</code> field.</p>`;
 
-anchorsBody += `<table>
-<tr><th>Partition</th><th>Count</th><th>Root</th><th>ManifestHash</th><th>Prev</th><th>XRPL Anchor</th></tr>`;
+anchorsBody += `<div class="table-scroll" tabindex="0" role="region" aria-label="XRPL anchor chain partitions"><table>
+<caption class="sr-only">XRPL anchor chain partitions</caption>
+<thead><tr><th scope="col">Partition</th><th scope="col">Count</th><th scope="col">Root</th><th scope="col">ManifestHash</th><th scope="col">Prev</th><th scope="col">XRPL Anchor</th></tr></thead>
+<tbody>`;
 for (const p of anchors.partitions) {
   // Stage D: show an explicit "On-chain / Not yet anchored" badge instead of a bare
   // "local" token so an operator can tell a recorded anchor from a pending one at a glance.
@@ -667,19 +880,23 @@ for (const p of anchors.partitions) {
   <td>${anchorTxBadge(p.txHash)}${p.txHash ? `<br><a href="${esc(explorerTxUri(p.network || "testnet", p.txHash))}" rel="noopener noreferrer"><span class="hash">${anchorTxText(p.txHash, 12)}</span></a>` : ""}</td>
 </tr>`;
 }
-anchorsBody += `</table>`;
+anchorsBody += `</tbody></table></div>`;
 
 anchorsBody += `<h3>Verify an Anchor</h3>`;
-anchorsBody += copyBlock(`git clone https://github.com/mcp-tool-shop-org/repomesh.git && cd repomesh\nnode anchor/xrpl/scripts/verify-anchor.mjs --tx <TX_HASH>`);
+anchorsBody += copyBlock(`git clone https://github.com/mcp-tool-shop-org/repomesh.git && cd repomesh\nnode anchor/xrpl/scripts/verify-anchor.mjs --tx <TX_HASH>`, "anchor verification command");
 
 const anchorsDir = path.join(OUT_DIR, "anchors");
 fs.mkdirSync(anchorsDir, { recursive: true });
-fs.writeFileSync(path.join(anchorsDir, "index.html"), layout("Anchors", anchorsBody, `<a href="${BASE}/">Home</a> / Anchors`), "utf8");
+fs.writeFileSync(
+  path.join(anchorsDir, "index.html"),
+  layout("Anchors", anchorsBody, [{ label: "Home", href: `${BASE}/` }, { label: "Anchors" }], "anchors"),
+  "utf8",
+);
 
 // --- Dashboard (Health) page --- (B-2)
 console.error("[pages] Building health dashboard...");
 
-function sparklineSvg(history, key, w = 80, h = 24) {
+function sparklineSvg(history, key, label, w = 80, h = 24) {
   const vals = history.map(s => s[key] ?? 0);
   if (vals.length < 2) return "";
   const max = Math.max(...vals, 1);
@@ -688,7 +905,8 @@ function sparklineSvg(history, key, w = 80, h = 24) {
   const pts = vals.map((v, i) =>
     `${(i / (vals.length - 1)) * w},${h - ((v - min) / range) * (h - 4) - 2}`
   ).join(" ");
-  return `<svg class="sparkline" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="1.5"/></svg>`;
+  const trendLabel = `${label} trend: ${vals[0]} to ${vals[vals.length - 1]}`;
+  return `<svg class="sparkline" role="img" aria-label="${esc(trendLabel)}" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="1.5"/></svg>`;
 }
 
 function deltaLabel(d) {
@@ -708,7 +926,8 @@ const latestRelease = metrics.latestRelease;
 // least one partition has actually landed on-chain; otherwise say roots are committed and
 // pending the next anchor cycle.
 const anyOnChain = (anchors.partitions || []).some((p) => p && p.txHash);
-let healthBody = `<div class="dash-subtitle">Updated on every push. ${anyOnChain
+let healthBody = `<h2>Network Dashboard</h2>
+<div class="dash-subtitle">Updated on every push. ${anyOnChain
   ? "Cryptographically anchored on XRPL."
   : "Merkle roots committed; XRPL anchoring pending the next anchor cycle."}</div>`;
 
@@ -739,7 +958,7 @@ for (const s of statDefs) {
   healthBody += `<div class="stat-card">
   <div class="stat-label">${s.label}</div>
   <div class="stat-value">${s.value}</div>
-  <div class="stat-footer">${deltaLabel(s.delta)}${sparklineSvg(hist, s.key)}</div>
+  <div class="stat-footer">${deltaLabel(s.delta)}${sparklineSvg(hist, s.key, s.label)}</div>
 </div>`;
 }
 healthBody += `</div>`;
@@ -749,15 +968,22 @@ const timelineEvents = timeline.events || [];
 if (timelineEvents.length > 0) {
   healthBody += `<h3 style="margin-top:2rem">Network Timeline</h3>`;
   healthBody += `<div class="timeline-strip">`;
-  for (const ev of timelineEvents) {
+  for (let idx = 0; idx < timelineEvents.length; idx++) {
+    const ev = timelineEvents[idx];
     const pillClass = ev.type === "anchor" ? "pill-anchor" : "pill-release";
     const shortLabel = ev.type === "anchor"
-      ? "Anchor"
+      ? `Anchor ${shortPartitionLabel(ev.partitionId)}`
       : `${(ev.repo || "").split("/")[1] || ev.repo || "?"}@${ev.version}`;
+    const pillId = ev.type === "anchor"
+      ? `anchor-${ev.partitionId || idx}-${idx}`
+      : `release-${ev.repo || "unknown"}@${ev.version || idx}-${idx}`;
+    const ariaLabel = ev.type === "anchor"
+      ? `${shortLabel} (partition ${ev.partitionId || idx}) details`
+      : `${shortLabel} (${ev.repo || "release"}) details`;
     const detail = ev.type === "anchor"
       ? `data-detail="Partition: ${esc(ev.partitionId)}&#10;Root: ${esc(ev.root)}&#10;ManifestHash: ${esc(ev.manifestHash)}&#10;Events: ${esc(ev.count)}&#10;XRPL anchor: ${ev.txHash ? esc(ev.txHash.slice(0, 16)) + "..." : "not yet anchored on-chain"}&#10;Network: ${esc(ev.network)}"`
       : `data-detail="Repo: ${esc(ev.repo)}&#10;Version: ${esc(ev.version)}&#10;Commit: ${esc(ev.commit?.slice(0, 12))}&#10;Integrity: ${esc(ev.integrity)}/100&#10;Assurance: ${esc(ev.assurance)}/100&#10;Anchored: ${ev.anchored ? "Yes" : "No"}"`;
-    healthBody += `<button class="timeline-pill ${pillClass}" ${detail}><span class="pill-dot"></span>${esc(shortLabel)}</button>`;
+    healthBody += `<button type="button" class="timeline-pill ${pillClass}" data-pill-id="${esc(pillId)}" aria-expanded="false" aria-controls="timeline-detail" aria-label="${esc(ariaLabel)}" ${detail}><span class="pill-dot" aria-hidden="true"></span>${esc(shortLabel)}</button>`;
   }
   healthBody += `</div>`;
   healthBody += `<div id="timeline-detail" class="timeline-detail" hidden></div>`;
@@ -767,22 +993,22 @@ if (timelineEvents.length > 0) {
 healthBody += `<h3 style="margin-top:2rem">Explore</h3>`;
 healthBody += `<div class="explore-grid">
   <a class="explore-tile" href="${BASE}/repos/">
-    <div class="tile-icon">T</div>
+    <div class="tile-icon" aria-hidden="true">T</div>
     <div class="tile-label">Trust Index</div>
     <div class="tile-desc">Browse all repos and trust scores</div>
   </a>
   <a class="explore-tile" href="${BASE}/anchors/">
-    <div class="tile-icon">A</div>
+    <div class="tile-icon" aria-hidden="true">A</div>
     <div class="tile-label">Anchor Explorer</div>
     <div class="tile-desc">Full anchor chain and XRPL verification</div>
   </a>
   <a class="explore-tile" href="${BASE}/docs/verification.html">
-    <div class="tile-icon">D</div>
+    <div class="tile-icon" aria-hidden="true">D</div>
     <div class="tile-label">Docs</div>
     <div class="tile-desc">Verification guide and CLI reference</div>
   </a>
   <a class="explore-tile" href="https://github.com/mcp-tool-shop-org/repomesh">
-    <div class="tile-icon">G</div>
+    <div class="tile-icon" aria-hidden="true">G</div>
     <div class="tile-label">GitHub</div>
     <div class="tile-desc">Source code, issues, and contributions</div>
   </a>
@@ -815,7 +1041,7 @@ if (pending.length > 0) {
   for (const e of pending) {
     healthBody += `<div class="card" style="padding:0.5rem 0.75rem">
   <span style="font-weight:600;font-size:0.85rem">${esc(e.repo)}@${esc(e.version)}</span>
-  ${e.missingChecks.map(c => `<span class="tag" style="background:rgba(248,81,73,0.1);color:var(--red)">${esc(c)}</span>`).join("")}
+  ${e.missingChecks.map(c => `<span class="tag tag-danger">${esc(c)}</span>`).join("")}
 </div>`;
   }
 } else {
@@ -824,7 +1050,11 @@ if (pending.length > 0) {
 
 const healthDir = path.join(OUT_DIR, "health");
 fs.mkdirSync(healthDir, { recursive: true });
-fs.writeFileSync(path.join(healthDir, "index.html"), layout("Network Dashboard", healthBody, `<a href="${BASE}/">Home</a> / Dashboard`), "utf8");
+fs.writeFileSync(
+  path.join(healthDir, "index.html"),
+  layout("Network Dashboard", healthBody, [{ label: "Home", href: `${BASE}/` }, { label: "Dashboard" }], "health"),
+  "utf8",
+);
 
 // --- Repo pages --- (B-2)
 console.error(`[pages] Building ${nodes.length} repo page(s)...`);
@@ -865,15 +1095,16 @@ for (const node of nodes) {
 
       // Attestation breakdown
       if (entry.attestations.length > 0) {
-        body += `<table style="margin-top:0.5rem"><tr><th>Check</th><th>Result</th></tr>`;
+        const tableLabel = `Attestations for ${entry.repo}@${entry.version}`;
+        body += `<div class="table-scroll" tabindex="0" role="region" aria-label="${esc(tableLabel)}"><table><caption class="sr-only">${esc(tableLabel)}</caption><thead><tr><th scope="col">Check</th><th scope="col">Result</th></tr></thead><tbody>`;
         for (const att of entry.attestations) {
           const cls = att.result === "pass" ? "score-green" : att.result === "warn" ? "score-yellow" : "score-red";
           body += `<tr><td>${esc(att.kind)}</td><td><span class="score ${cls}">${esc(att.result)}</span></td></tr>`;
         }
-        body += `</table>`;
+        body += `</tbody></table></div>`;
       }
 
-      body += `<div style="margin-top:0.5rem"><a href="${verHref}">What does this prove? →</a></div>`;
+      body += `<div style="margin-top:0.5rem"><a href="${verHref}">What does v${esc(entry.version)} prove? →</a></div>`;
       body += `</div>`;
 
       // FC10: emit the per-version deep page.
@@ -881,7 +1112,12 @@ for (const node of nodes) {
       const verDir = path.join(repoDir, encodeURIComponent(entry.version));
       fs.mkdirSync(verDir, { recursive: true });
       const verBody = renderVersionPage({ entry, org, name, anchorRec: verAnchorRec });
-      const verCrumb = `<a href="${BASE}/">Home</a> / <a href="${BASE}/repos/">Browse</a> / <a href="${BASE}/repos/${esc(org)}/${esc(name)}/">${esc(node.id)}</a> / ${esc(entry.version)}`;
+      const verCrumb = [
+        { label: "Home", href: `${BASE}/` },
+        { label: "Browse", href: `${BASE}/repos/` },
+        { label: node.id, href: `${BASE}/repos/${org}/${name}/` },
+        { label: entry.version },
+      ];
       fs.writeFileSync(path.join(verDir, "index.html"), layout(`${node.id}@${entry.version}`, verBody, verCrumb), "utf8");
     }
 
@@ -894,7 +1130,7 @@ for (const node of nodes) {
 
     body += `<h3>Verify</h3>`;
     // FC2: npx form, no clone, no `node tools/repomesh.mjs`.
-    body += copyBlock(npxVerifyCommand(node.id, latest.version, latestAnchored));
+    body += copyBlock(npxVerifyCommand(node.id, latest.version, latestAnchored), `verify command for ${node.id}@${latest.version}`);
 
     // Badge embed — FC10: a badge click lands on the per-VERSION "what this proves" page.
     const badgeBase = `https://raw.githubusercontent.com/mcp-tool-shop-org/repomesh/main/registry/badges/${org}/${name}`;
@@ -902,14 +1138,18 @@ for (const node of nodes) {
     body += `<h3>Badges</h3>`;
     body += `<p class="card-meta">Each badge links to the latest release's proof page.</p>`;
     body += `<div class="badge-row">
-  <a href="${latestVerLanding}"><img src="${badgeBase}/integrity.svg" alt="Integrity"></a>
-  <a href="${latestVerLanding}"><img src="${badgeBase}/assurance.svg" alt="Assurance"></a>
-  <a href="${latestVerLanding}"><img src="${badgeBase}/anchored.svg" alt="Anchored"></a>
+  <a href="${esc(latestVerLanding)}"><img src="${esc(badgeBase)}/integrity.svg" alt="${esc(node.id)} v${esc(latest.version)} Integrity badge — view release proof"></a>
+  <a href="${esc(latestVerLanding)}"><img src="${esc(badgeBase)}/assurance.svg" alt="${esc(node.id)} v${esc(latest.version)} Assurance badge — view release proof"></a>
+  <a href="${esc(latestVerLanding)}"><img src="${esc(badgeBase)}/anchored.svg" alt="${esc(node.id)} v${esc(latest.version)} Anchored status badge — view release proof"></a>
 </div>`;
-    body += copyBlock(`[![Integrity](${badgeBase}/integrity.svg)](${latestVerLanding})\n[![Assurance](${badgeBase}/assurance.svg)](${latestVerLanding})\n[![Anchored](${badgeBase}/anchored.svg)](${latestVerLanding})`);
+    body += copyBlock(`[![Integrity](${badgeBase}/integrity.svg)](${latestVerLanding})\n[![Assurance](${badgeBase}/assurance.svg)](${latestVerLanding})\n[![Anchored](${badgeBase}/anchored.svg)](${latestVerLanding})`, `badge markdown for ${node.id}`);
   }
 
-  fs.writeFileSync(path.join(repoDir, "index.html"), layout(node.id, body, `<a href="${BASE}/">Home</a> / <a href="${BASE}/repos/">Browse</a> / <a href="${BASE}/repos/${org}/${name}/">${esc(node.id)}</a>`), "utf8");
+  fs.writeFileSync(
+    path.join(repoDir, "index.html"),
+    layout(node.id, body, [{ label: "Home", href: `${BASE}/` }, { label: "Browse", href: `${BASE}/repos/` }, { label: node.id }]),
+    "utf8",
+  );
 }
 
 // --- /repos browse page (FC9) --- (B-2)
@@ -919,7 +1159,7 @@ const reposDir = path.join(OUT_DIR, "repos");
 fs.mkdirSync(reposDir, { recursive: true });
 fs.writeFileSync(
   path.join(reposDir, "index.html"),
-  layout("Browse Trust Index", reposIndexBody, `<a href="${BASE}/">Home</a> / Browse`),
+  layout("Browse Trust Index", reposIndexBody, [{ label: "Home", href: `${BASE}/` }, { label: "Browse" }], "repos"),
   "utf8",
 );
 
@@ -929,33 +1169,13 @@ const docsDir = path.join(OUT_DIR, "docs");
 fs.mkdirSync(docsDir, { recursive: true });
 const verDocSrc = path.join(ROOT, "docs", "verification.md");
 if (fs.existsSync(verDocSrc)) {
-  // Simple markdown-to-HTML (headings, code blocks, paragraphs, lists)
   const md = fs.readFileSync(verDocSrc, "utf8");
-  let html = "";
-  let inCode = false;
-  for (const line of md.split("\n")) {
-    if (line.startsWith("```")) {
-      html += inCode ? "</pre>" : "<pre>";
-      inCode = !inCode;
-    } else if (inCode) {
-      html += esc(line) + "\n";
-    } else if (line.startsWith("# ")) {
-      html += `<h2>${esc(line.slice(2))}</h2>\n`;
-    } else if (line.startsWith("## ")) {
-      html += `<h3>${esc(line.slice(3))}</h3>\n`;
-    } else if (line.startsWith("### ")) {
-      html += `<h3 style="font-size:0.9rem">${esc(line.slice(4))}</h3>\n`;
-    } else if (line.startsWith("- ")) {
-      html += `<li>${esc(line.slice(2))}</li>\n`;
-    } else if (line.trim() === "") {
-      html += `<br>\n`;
-    } else {
-      // Inline code
-      const processed = esc(line).replace(/`([^`]+)`/g, '<code>$1</code>');
-      html += `<p>${processed}</p>\n`;
-    }
-  }
-  fs.writeFileSync(path.join(docsDir, "verification.html"), layout("Verification", html, `<a href="${BASE}/">Home</a> / Docs`), "utf8");
+  const html = renderMarkdownDoc(md);
+  fs.writeFileSync(
+    path.join(docsDir, "verification.html"),
+    layout("Verification", html, [{ label: "Home", href: `${BASE}/` }, { label: "Docs" }], "docs"),
+    "utf8",
+  );
 }
 
 // --- Network STATUS endpoint (FT-O-002) --- (B-2)
