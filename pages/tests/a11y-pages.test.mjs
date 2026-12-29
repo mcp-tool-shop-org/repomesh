@@ -98,6 +98,56 @@ function listHtmlFiles(dir) {
   return out;
 }
 
+// Linear-time text extractor for test assertions (avoids regex HTML stripping).
+function extractTextContent(html) {
+  const lower = html.toLowerCase();
+  let out = "";
+  let inTag = false;
+  for (let i = 0; i < html.length; i++) {
+    if (!inTag && html[i] === "<") {
+      if (lower.startsWith("<script", i)) {
+        const end = lower.indexOf("</script>", i);
+        if (end === -1) break;
+        i = end + "</script>".length - 1;
+        continue;
+      }
+      if (lower.startsWith("<style", i)) {
+        const end = lower.indexOf("</style>", i);
+        if (end === -1) break;
+        i = end + "</style>".length - 1;
+        continue;
+      }
+      inTag = true;
+      continue;
+    }
+    if (inTag) {
+      if (html[i] === ">") inTag = false;
+      continue;
+    }
+    out += html[i];
+  }
+  return out.trim();
+}
+
+// Linear-time structural check ensuring every <li> appears inside <ul> or <ol>.
+function hasOrphanListItem(html) {
+  const lower = html.toLowerCase();
+  let listDepth = 0;
+  let i = 0;
+  while (i < lower.length) {
+    const lt = lower.indexOf("<", i);
+    if (lt === -1) break;
+    const gt = lower.indexOf(">", lt + 1);
+    if (gt === -1) break;
+    const tag = lower.slice(lt + 1, gt).trim();
+    if (/^(?:ul|ol)(?:\s|$|\/)/.test(tag)) listDepth += 1;
+    else if (/^\/(?:ul|ol)(?:\s|$)/.test(tag)) listDepth = Math.max(0, listDepth - 1);
+    else if (/^li(?:\s|$|\/)/.test(tag) && listDepth === 0) return true;
+    i = gt + 1;
+  }
+  return false;
+}
+
 // ========================= R10: Color contrast & links =========================
 describe("R10 — pages/assets/style.css WCAG 2.2 AA contrast & link distinguishability", () => {
   const vars = extractCssVars(STYLE_CSS);
@@ -247,9 +297,7 @@ describe("R11/R29/R30/R31/R33 — pages/build-pages.mjs pure accessibility invar
   it("renderMarkdownDoc() emits 0 orphan <li> tags, valid heading levels, semantic tables, and focusable <pre>", () => {
     const realMd = fs.readFileSync(path.join(REPO_ROOT, "docs", "verification.md"), "utf8");
     const html = renderMarkdownDoc(realMd);
-    // Strip all <ul>...</ul> blocks and ensure no orphan <li> remains
-    const withoutLists = html.replace(/<ul>[\s\S]*?<\/ul>/g, "");
-    assert.doesNotMatch(withoutLists, /<li\b/i, "no orphan <li> tags outside <ul>");
+    assert.equal(hasOrphanListItem(html), false, "no orphan <li> tags outside <ul>");
     assert.match(html, /<ul>\s*<li>/, "markdown bullets wrapped in <ul>");
     assert.match(html, /<h4[^>]*>Layer 1: Release Events<\/h4>/, "### renders as <h4> (not flattened)");
     assert.match(html, /<h5[^>]*>Merkle algorithm versions/, "#### renders as <h5>");
@@ -324,8 +372,7 @@ describe("Real-boundary audit across all generated pages/out/*.html files", () =
         }
 
         // R30: zero orphan <li> tags
-        const noLists = html.replace(/<[uo]l\b[^>]*>[\s\S]*?<\/[uo]l>/g, "");
-        assert.doesNotMatch(noLists, /<li\b/i, `${rel}: orphan <li> tag found`);
+        assert.equal(hasOrphanListItem(html), false, `${rel}: orphan <li> tag found`);
 
         // R30: no skipped heading levels
         const levels = [...html.matchAll(/<h([1-6])\b/gi)].map((m) => Number(m[1]));
@@ -367,7 +414,7 @@ describe("Real-boundary audit across all generated pages/out/*.html files", () =
         const seenBtnNames = new Set();
         for (const btnMatch of html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)) {
           const attrs = btnMatch[1];
-          const innerText = btnMatch[2].replace(/<[^>]+>/g, "").trim();
+          const innerText = extractTextContent(btnMatch[2]);
           assert.match(attrs, /type="button"/, `${rel}: <button> missing type="button"`);
           const ariaMatch = attrs.match(/aria-label="([^"]+)"/);
           const accName = (ariaMatch ? ariaMatch[1] : innerText).trim();
