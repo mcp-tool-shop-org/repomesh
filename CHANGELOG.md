@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-29
+
+### Added
+
+- **Programmatic batch verification & shared context (`@mcptoolshop/repomesh`):** Exported non-exiting `computeVerifyAllResult()` and `createVerifyContext()` (with pooled XRPL client and hoisted immutability/key-window caches), shipped bundled TypeScript definitions (`dist/index.d.ts`), added CLI flag aliases, bounded historical XRPL anchor partitions, and added `profileOverrides` with traversal guards (`357` CLI tests; [#201](https://github.com/mcp-tool-shop-org/repomesh/pull/201)).
+- **GHCR SLSA build provenance & release CI parity (`release.yml`, `pages-ci.yml`):** Added full pre-publish CI parity checks and GHCR `actions/attest-build-provenance` signing in `release.yml`, plus a fail-closed site audit gate in `pages-ci.yml` ([#199](https://github.com/mcp-tool-shop-org/repomesh/pull/199)).
+
+### Security
+
+- **Verifiers, anchor index, profiles & ledger hardening:** Added `profile-resolver.mjs`, verified `anchor-index.mjs`, SSRF + 10 MiB streaming cap in `fetch-sbom.mjs`, unscannable-SBOM `unscored` downgrade, hardened `verify-repro.mjs` with live-pinned `node:22-bookworm` and `0` `verifiers/` advisories, `path-safety.mjs` + synced CLI schemas, eager manifest validation (repaired `cognate/node.json`), and fail-closed `overridesPath` in `doctor.mjs` (`1,270` tests, `89.86%` lines / `80.12%` branches; [#202](https://github.com/mcp-tool-shop-org/repomesh/pull/202)).
+- **Workflow & action hardening:** Added `persist-credentials: false` across all 12 checkouts, pinned `cli-version` and wired `format` in `.github/actions/verify/action.yml`, added `verifier.policy.json` to `registry-ci`, and cleared all Astro `site/` dependency advisories (`css-what@8.1.0`, `domutils@4.1.2`, `postcss-selector-parser@7.2.1` -> `0` vulnerabilities) ([#199](https://github.com/mcp-tool-shop-org/repomesh/pull/199), [#200](https://github.com/mcp-tool-shop-org/repomesh/pull/200)).
+
+### Fixed
+
+- **WCAG 2.2 AA pages & site accessibility (`pages/`, `site/`):** Fixed light/dark contrast, mobile reflow, ARIA semantics, and keyboard scrollability across all 26+ `pages/` and Astro `site/` views (`76/76` tests; [#200](https://github.com/mcp-tool-shop-org/repomesh/pull/200)).
+- **Documentation reconciliation:** Aligned CLI, JSON schema, governance, and security documentation with live code ([#199](https://github.com/mcp-tool-shop-org/repomesh/pull/199)).
+
 ## [2.5.4] - 2026-12-10
 
 ### Security & Governance

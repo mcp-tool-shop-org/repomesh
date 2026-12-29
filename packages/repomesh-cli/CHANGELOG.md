@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-29
+
+### Added
+
+- Exported non-exiting `computeVerifyAllResult()` and `createVerifyContext()` (pooled XRPL client + hoisted immutability/key-window caches), shipped bundled `dist/index.d.ts`, bounded historical XRPL anchor partitions, added `profileOverrides` with path-traversal guards, and added CLI flag aliases ([#201](https://github.com/mcp-tool-shop-org/repomesh/pull/201)).
+
+### Security & Fixed
+
+- Synced `schemas/verifier.policy.schema.json` and CLI schemas, added `path-safety.mjs` and fail-closed `overridesPath` checks in `doctor.mjs`, and hardened verifiers, anchor indexing, and release workflows (`1,270` workspace tests; [#199](https://github.com/mcp-tool-shop-org/repomesh/pull/199)–[#202](https://github.com/mcp-tool-shop-org/repomesh/pull/202)).
+
 ## [2.5.4] - 2026-12-10
 
 ### Security & Quality

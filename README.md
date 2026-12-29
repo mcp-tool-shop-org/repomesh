@@ -29,10 +29,11 @@ Attestia, Cognate, and RepoMesh are three products.
 
 **Cognate** is the AI governance domain on Attestia's event store and Merkle proofs. It calls RepoMesh when it needs a release checked. It does not keep a second event store, and it does not use Attestia's Merkle tree for this network.
 
-## What's new in 2.4 and 2.5
+## What's new in 2.4–2.6
 
-**Version 2.5.4.**
+**Version 2.6.0.**
 
+- **2.6.0: programmatic batch API, bundled TypeScript types, verifier/anchor hardening & WCAG 2.2 AA.** Exported non-exiting `computeVerifyAllResult()` and `createVerifyContext()` with pooled XRPL clients and bundled `dist/index.d.ts`; hardened verifiers (`fetch-sbom.mjs` SSRF + 10 MiB cap, `profile-resolver.mjs`, verified `anchor-index.mjs`, `path-safety.mjs`, `doctor.mjs` fail-closed `overridesPath`), added GHCR SLSA provenance + release CI parity, and delivered WCAG 2.2 AA contrast/ARIA/reflow across all 26+ `pages/` and `site/` with `0` site advisories (`1,270` tests, `89.86%` lines / `80.12%` branches; [#199](https://github.com/mcp-tool-shop-org/repomesh/pull/199)–[#202](https://github.com/mcp-tool-shop-org/repomesh/pull/202)).
 - **2.5.4: strict linting, fuzzing, coverage floors, and SPDX governance.** Added flat ESLint 9 (`eslint.config.mjs`, 0 errors/warnings), 3 deterministic `fast-check` fuzz suites (`ledger-schema`, `crypto-merkle`, `policy-scoring`), merged `c8` V8 coverage gates (`>= 85%` lines, `>= 75%` branches across all 10 test suites / 1,152 tests), per-file SPDX header enforcement (`scripts/check-spdx.mjs`), D6 `sha256` digest binding in broadcast templates, `STGB-VER-004` SBOM fetch handling, and `MAINTAINERS.md` / `GOVERNANCE.md` / `CONTRIBUTING.md` / `ROADMAP.md`.
 - **2.5.2–2.5.3: OpenSSF Scorecard & supply-chain hardening.** Pinned all GitHub Actions to 40-character SHAs, scoped top-level `permissions: {}` across every workflow, digest-pinned the `Dockerfile` base image, enabled Sigstore SLSA build provenance (`actions/attest-build-provenance`), and published the OpenSSF Best Practices badge (`#17688`).
 - **2.5.1: verification hardening.** When a verifier signs more than one verdict for the same check, every consumer now picks the latest by ledger position, not by the signer's own timestamp. A missing or malformed `verifier.policy.json` now fails closed, and any check type the policy does not know is treated as closed in every mode.
