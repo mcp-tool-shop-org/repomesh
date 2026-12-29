@@ -1,0 +1,37 @@
+---
+import Default from '@astrojs/starlight/components/MarkdownContent.astro';
+---
+
+<Default><slot /></Default>
+
+<script is:inline>
+  (() => {
+    const content = document.querySelector('.sl-markdown-content');
+    if (!content) return;
+
+    content.querySelectorAll('table').forEach((table, index) => {
+      if (table.closest('.not-content')) return;
+      let wrapper = table.parentElement;
+      if (!wrapper || !wrapper.classList.contains('sl-table-scroll')) {
+        wrapper = document.createElement('div');
+        wrapper.className = 'sl-table-scroll';
+        table.parentNode?.insertBefore(wrapper, table);
+        wrapper.appendChild(table);
+      }
+      if (!wrapper.hasAttribute('tabindex')) wrapper.setAttribute('tabindex', '0');
+      if (!wrapper.hasAttribute('role')) wrapper.setAttribute('role', 'region');
+      if (!wrapper.hasAttribute('aria-label')) {
+        const caption = table.querySelector('caption')?.textContent?.trim();
+        wrapper.setAttribute('aria-label', caption || `Data table ${index + 1}`);
+      }
+    });
+
+    content.querySelectorAll('pre').forEach((pre, index) => {
+      if (!pre.hasAttribute('tabindex')) pre.setAttribute('tabindex', '0');
+      if (!pre.hasAttribute('role')) pre.setAttribute('role', 'region');
+      if (!pre.hasAttribute('aria-label')) {
+        pre.setAttribute('aria-label', `Code block ${index + 1}`);
+      }
+    });
+  })();
+</script>

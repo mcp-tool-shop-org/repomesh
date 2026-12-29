@@ -30,4 +30,86 @@ import { config } from '../site-config';
       {s.kind === 'api' && <ApiList apis={s.apis} />}
     </Section>
   ))}
+
+  <script is:inline>
+    (() => {
+      // Hide decorative brand initials badge so screen readers announce the brand name cleanly once.
+      const brandBadge = document.querySelector('header > a > span:first-child');
+      if (brandBadge) {
+        brandBadge.setAttribute('aria-hidden', 'true');
+      }
+
+      // Dismiss mobile navigation <details> menu on Escape, anchor click, and outside click.
+      const mobileMenu = document.querySelector('header details');
+      if (mobileMenu) {
+        const summary = mobileMenu.querySelector('summary');
+        const closeMenu = (restoreFocus) => {
+          if (!mobileMenu.open) return;
+          mobileMenu.open = false;
+          if (restoreFocus && summary instanceof HTMLElement) {
+            summary.focus();
+          }
+        };
+
+        document.addEventListener('keydown', (event) => {
+          if (event.key === 'Escape' && mobileMenu.open) {
+            event.preventDefault();
+            closeMenu(true);
+          }
+        });
+
+        mobileMenu.addEventListener('click', (event) => {
+          const target = event.target;
+          if (target instanceof Element && target.closest('a[href]')) {
+            closeMenu(false);
+          }
+        });
+
+        document.addEventListener('click', (event) => {
+          const target = event.target;
+          if (mobileMenu.open && target instanceof Node && !mobileMenu.contains(target)) {
+            closeMenu(false);
+          }
+        });
+      }
+
+      // Make overflowing <pre> blocks and DataTable wrappers keyboard-focusable via ResizeObserver.
+      const scrollTargets = Array.from(
+        document.querySelectorAll('main pre, main div:has(> table)')
+      );
+
+      const describeTarget = (el, index) => {
+        const section = el.closest('section');
+        const heading = el.previousElementSibling?.matches('h2, h3, h4')
+          ? el.previousElementSibling.textContent?.trim()
+          : section?.querySelector('h2, h3')?.textContent?.trim();
+        const kind = el.tagName === 'PRE' ? 'code block' : 'data table';
+        return heading ? `${heading} ${kind}` : `Scrollable ${kind} ${index + 1}`;
+      };
+
+      const syncScrollable = (el, index) => {
+        const overflows = el.scrollWidth > el.clientWidth + 1;
+        if (overflows) {
+          el.setAttribute('tabindex', '0');
+          el.setAttribute('role', 'region');
+          el.setAttribute('aria-label', describeTarget(el, index));
+          el.dataset.a11yScroll = 'true';
+        } else if (el.dataset.a11yScroll === 'true') {
+          el.removeAttribute('tabindex');
+          el.removeAttribute('role');
+          el.removeAttribute('aria-label');
+          delete el.dataset.a11yScroll;
+        }
+      };
+
+      scrollTargets.forEach((el, index) => syncScrollable(el, index));
+
+      if (typeof ResizeObserver === 'function' && scrollTargets.length > 0) {
+        const ro = new ResizeObserver(() => {
+          scrollTargets.forEach((el, index) => syncScrollable(el, index));
+        });
+        scrollTargets.forEach((el) => ro.observe(el));
+      }
+    })();
+  </script>
 </BaseLayout>
