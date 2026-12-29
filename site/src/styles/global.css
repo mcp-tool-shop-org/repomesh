@@ -1,3 +1,60 @@
 @import "tailwindcss";
 @import "@mcptoolshop/site-theme/styles/theme.css";
 @source "../../node_modules/@mcptoolshop/site-theme";
+
+/* Mobile reflow guards (WCAG 2.2 SC 1.4.10) — prevent grid cards, code previews,
+   and DataTable containers from expanding past narrow viewports or clipping columns. */
+.grid > * {
+  min-width: 0;
+}
+
+header {
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+div:has(> table) {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+main pre {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+main :not(pre) > code {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* Keyboard focus indicator for scrollable code and table regions */
+main pre:focus-visible,
+main div:has(> table):focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* Forced colors / Windows High Contrast Mode — BaseLayout uses outline-none with
+   Tailwind box-shadow rings which are stripped in forced-colors mode. */
+@media (forced-colors: active) {
+  a:focus-visible,
+  button:focus-visible,
+  summary:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: 2px !important;
+  }
+
+  a,
+  button,
+  summary,
+  pre,
+  table,
+  th,
+  td,
+  div:has(> table) {
+    border-color: CanvasText;
+  }
+}

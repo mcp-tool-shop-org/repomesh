@@ -7,7 +7,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-const ROOT = path.resolve(import.meta.dirname, "..");
+const ROOT = process.env.REPOMESH_ROOT ? path.resolve(process.env.REPOMESH_ROOT) : path.resolve(import.meta.dirname, "..");
 
 // TOOLS-006: mirror build-stats.mjs — tolerate missing/malformed registry JSON
 // with a descriptive warning instead of throwing a raw parse error.
