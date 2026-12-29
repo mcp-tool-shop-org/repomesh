@@ -7,21 +7,22 @@
 // --manifest: a JSON array of {repo,version} (or a newline list of "org/repo@version").
 // --from-registry: every release listed in registry/trust.json.
 //
-// Discipline: load the ledger EXACTLY ONCE, then reuse computeVerifyResult() per release with
-// the preloaded events as a batch row. Aggregate; the process exit code is the WORST row per
-// --fail-on. Output respects --format (text summary / json array / sarif merged / markdown table).
+// Programmatic library entry: `computeVerifyAllResult(args)` returns a structured batch
+// verdict WITHOUT calling `process.exit()` or writing to stdout/stderr. `verifyAll(args)`
+// is the thin CLI wrapper that formats output and exits with `batch.exitCode`.
 //
-// ADDITIVE: each row's verdict is the identical Stage A computeVerifyResult() verdict — verify-all
-// does not introduce any new trust logic, it only fans out + aggregates.
+// Discipline: load the ledger EXACTLY ONCE, hoist local ledger immutability + policy +
+// shared per-run VerifyContext (node/manifest/key-window caches + pooled XRPL client), and
+// reuse computeVerifyResult() per release with deterministic teardown in finally.
 import fs from "node:fs";
 import path from "node:path";
-import { isRepoMeshCheckout } from "../mode.mjs";
 import { fetchText } from "../http.mjs";
-import { DEFAULT_LEDGER_URL, DEFAULT_TRUST_URL } from "../remote-defaults.mjs";
+import { DEFAULT_LEDGER_URL, DEFAULT_TRUST_URL, preloadVerifierPolicy } from "../remote-defaults.mjs";
 import { parseStrictJson } from "./safe-json.mjs";
-import { computeVerifyResult } from "./verify-release.mjs";
+import { computeVerifyResult, checkLedgerImmutability, resolveLocalTarget } from "./verify-release.mjs";
+import { createVerifyContext } from "./verify-context.mjs";
 import {
-  exitCodeForStatus, normalizeFailOn, normalizeFormat,
+  EXIT, exitCodeForStatus, normalizeFailOn, normalizeFormat,
   buildSarif, buildMarkdownBatch,
 } from "./format.mjs";
 
@@ -37,13 +38,6 @@ function worstStatus(statuses) {
     if ((STATUS_RANK[s] ?? 3) > (STATUS_RANK[worst] ?? 0)) worst = s;
   }
   return worst;
-}
-
-function resolveLocal({ local, localDir }) {
-  const explicitLocal = local === true || (localDir !== undefined && localDir !== null);
-  const useLocal = explicitLocal ? true : isRepoMeshCheckout();
-  const root = explicitLocal ? (localDir || process.cwd()) : process.cwd();
-  return { useLocal, root };
 }
 
 function parseJsonlLines(lines) {
@@ -87,8 +81,13 @@ function parseManifest(raw) {
   return items;
 }
 
-// Resolve the release list (repo,version) from either --manifest or --from-registry.
+// Resolve the release list (repo,version) from programmatic `releases`, `--manifest`, or `--from-registry`.
 async function resolveReleaseList(args, { useLocal, root }) {
+  if (Array.isArray(args.releases)) {
+    return args.releases
+      .filter((x) => x && typeof x.repo === "string" && typeof x.version === "string")
+      .map((x) => ({ repo: x.repo, version: x.version }));
+  }
   if (args.manifest) {
     const raw = fs.readFileSync(args.manifest, "utf8");
     return parseManifest(raw);
@@ -110,18 +109,13 @@ async function resolveReleaseList(args, { useLocal, root }) {
 //   1. a TOP-LEVEL array of release records [{repo,version,...}]  (the shape build-trust.mjs emits today)
 //   2. a .releases[] array of {repo,version}                      (forward-compatible / FC9 query shape)
 //   3. a per-repo map { repos: { "org/repo": { releases|versions|version } } }
-// Each row reduces to {repo,version}; everything else is ignored. Read-only — verify-all never
-// writes trust.json (that's Domain 3's build-trust.mjs).
 function extractReleasesFromTrust(trust) {
-  // 1. top-level array of release records.
   if (Array.isArray(trust)) {
     return trust.map(r => ({ repo: r.repo, version: r.version })).filter(r => r.repo && r.version);
   }
-  // 2. { releases: [...] }
   if (Array.isArray(trust?.releases)) {
     return trust.releases.map(r => ({ repo: r.repo, version: r.version })).filter(r => r.repo && r.version);
   }
-  // 3. per-repo map.
   const out = [];
   const repos = trust?.repos || {};
   for (const [repo, info] of Object.entries(repos)) {
@@ -145,86 +139,149 @@ function emitText(rows, overall, failOn) {
   console.log(`\n  verify-all: ${overall} (${rows.length} release${rows.length === 1 ? "" : "s"}, --fail-on=${failOn})`);
 }
 
-export async function verifyAll(args = {}) {
+/**
+ * Non-exiting programmatic batch verification engine (R08 / R09 / R21).
+ *
+ * Loads the ledger ONCE, hoists local immutability + policy checks into a single shared
+ * VerifyContext (node/manifest/key-window caches + pooled XRPL WebSocket client), evaluates
+ * every release via `computeVerifyResult`, and returns `{ ok, overall, status, exitCode,
+ * failOn, releases, error? }` without calling `process.exit()` or writing to stdout/stderr.
+ */
+export async function computeVerifyAllResult(args = {}) {
   const failOn = normalizeFailOn(args.failOn);
-  const format = normalizeFormat({ format: args.format, json: args.json });
-  const human = format === "text";
+  const errResult = (error) => ({
+    ok: false,
+    overall: "ERROR",
+    status: "ERROR",
+    exitCode: EXIT.ERROR,
+    failOn,
+    releases: [],
+    error,
+  });
 
-  if (!args.manifest && !args.fromRegistry) {
-    if (human) console.error("Error: verify-all requires --manifest <file> or --from-registry");
-    else console.log(JSON.stringify({ ok: false, error: "verify-all requires --manifest <file> or --from-registry" }, null, 2));
-    process.exit(2);
+  if (!Array.isArray(args.releases) && !args.manifest && !args.fromRegistry) {
+    return errResult("verify-all requires --manifest <file>, --from-registry, or a releases array");
   }
 
-  const { useLocal, root } = resolveLocal(args);
+  const { useLocal, root } = resolveLocalTarget({ local: args.local, localDir: args.localDir });
 
   let releaseList;
   try {
     releaseList = await resolveReleaseList(args, { useLocal, root });
   } catch (e) {
-    if (human) console.error(`Error: ${e.message}`);
-    else console.log(JSON.stringify({ ok: false, error: e.message }, null, 2));
-    process.exit(2);
+    return errResult(e.message);
   }
 
   if (!releaseList || releaseList.length === 0) {
-    if (human) console.error("Error: no releases to verify (empty manifest/registry).");
-    else console.log(JSON.stringify({ ok: false, error: "no releases to verify" }, null, 2));
-    process.exit(2);
+    return errResult("no releases to verify (empty manifest/registry).");
   }
 
-  // Load the ledger ONCE for the whole batch.
   let events;
-  try {
-    events = await loadEventsOnce({ useLocal, root, ledgerUrl: args.ledgerUrl });
-  } catch (e) {
-    if (human) console.error(`Error loading ledger: ${e.message}`);
-    else console.log(JSON.stringify({ ok: false, error: `ledger load failed: ${e.message}` }, null, 2));
-    process.exit(2);
+  if (Array.isArray(args.preloadedEvents)) {
+    events = args.preloadedEvents;
+  } else {
+    try {
+      events = await loadEventsOnce({ useLocal, root, ledgerUrl: args.ledgerUrl });
+    } catch (e) {
+      return errResult(`ledger load failed: ${e.message}`);
+    }
   }
   if (typeof args.onLedgerLoad === "function") args.onLedgerLoad(); // test hook: assert single load
 
   if (events.length === 0) {
-    if (human) console.error("Error: No ledger events found.");
-    else console.log(JSON.stringify({ ok: false, error: "No ledger events found." }, null, 2));
-    process.exit(2);
+    return errResult("No ledger events found.");
   }
 
-  // Fan out: reuse computeVerifyResult per release with the SAME preloaded events. Each row is
-  // the identical Stage A verdict — never re-load, never re-derive trust.
-  const rows = [];
-  const statuses = [];
-  for (const { repo, version } of releaseList) {
-    const { result, status } = await computeVerifyResult({
-      repo, version,
-      anchored: args.anchored,
-      anchoredOrLocal: args.anchoredOrLocal,
-      local: useLocal, localDir: useLocal ? root : undefined,
-      human: false, // batch rows never print progressive text
-      preloadedEvents: events,
-    });
-    // Ensure a gate.status is present even on ERROR rows (release-not-found etc.) for aggregation.
-    if (!result.gate) result.gate = { status, failures: result.error ? [{ check: "release", reason: result.error, hint: result.hint || "" }] : [] };
-    rows.push(result);
-    statuses.push(status);
-  }
+  const ownsCtx = !args.ctx;
+  const activeCtx = args.ctx || createVerifyContext();
+  const sharedOpts = {
+    local: useLocal,
+    root,
+    ledgerUrl: args.ledgerUrl,
+    nodesUrl: args.nodesUrl,
+    manifestsUrl: args.manifestsUrl,
+    policyUrl: args.policyUrl,
+    ctx: activeCtx,
+  };
 
-  const overall = worstStatus(statuses);
-  const exitCode = exitCodeForStatus(overall, failOn);
+  try {
+    // Hoist local ledger immutability + policy resolution ONCE for the entire batch (R21/R08).
+    if (useLocal) {
+      checkLedgerImmutability(events, sharedOpts);
+    }
+    await preloadVerifierPolicy(sharedOpts);
+
+    const rows = [];
+    const statuses = [];
+    for (const { repo, version } of releaseList) {
+      const { result, status } = await computeVerifyResult({
+        repo,
+        version,
+        anchored: args.anchored,
+        anchoredOrLocal: args.anchoredOrLocal,
+        local: useLocal,
+        localDir: useLocal ? root : undefined,
+        ledgerUrl: args.ledgerUrl,
+        nodesUrl: args.nodesUrl,
+        manifestsUrl: args.manifestsUrl,
+        policyUrl: args.policyUrl,
+        failOn,
+        human: false, // batch rows never print progressive text
+        preloadedEvents: events,
+        ctx: activeCtx,
+        _clientFactory: args._clientFactory,
+      });
+      // Ensure a gate.status is present even on ERROR rows (release-not-found etc.) for aggregation.
+      if (!result.gate) {
+        result.gate = {
+          status,
+          failures: result.error ? [{ check: "release", reason: result.error, hint: result.hint || "" }] : [],
+        };
+      }
+      rows.push(result);
+      statuses.push(status);
+    }
+
+    const overall = worstStatus(statuses);
+    const exitCode = exitCodeForStatus(overall, failOn);
+    return {
+      ok: overall === "PASS",
+      overall,
+      status: overall,
+      exitCode,
+      failOn,
+      releases: rows,
+    };
+  } finally {
+    if (ownsCtx) await activeCtx.close();
+  }
+}
+
+export async function verifyAll(args = {}) {
+  const format = normalizeFormat({ format: args.format, json: args.json });
+  const human = format === "text";
+
+  const batch = await computeVerifyAllResult(args);
+
+  if (batch.error) {
+    if (human) console.error(`Error: ${batch.error}`);
+    else console.log(JSON.stringify({ ok: false, error: batch.error }, null, 2));
+    process.exit(batch.exitCode);
+  }
 
   // Single emit path per --format.
   if (format === "json") {
-    console.log(JSON.stringify({ ok: overall === "PASS", overall, failOn, releases: rows }, null, 2));
+    console.log(JSON.stringify({ ok: batch.ok, overall: batch.overall, failOn: batch.failOn, releases: batch.releases }, null, 2));
   } else if (format === "sarif") {
-    console.log(JSON.stringify(buildSarif(rows), null, 2)); // merged single run (FC5)
+    console.log(JSON.stringify(buildSarif(batch.releases), null, 2)); // merged single run (FC5)
   } else if (format === "markdown") {
-    console.log(buildMarkdownBatch(rows, overall));
+    console.log(buildMarkdownBatch(batch.releases, batch.overall));
   } else {
-    emitText(rows, overall, failOn);
-    if (overall === "UNVERIFIED" && failOn === "fail") {
+    emitText(batch.releases, batch.overall, batch.failOn);
+    if (batch.overall === "UNVERIFIED" && batch.failOn === "fail") {
       console.error("Warning: worst status is UNVERIFIED but --fail-on=fail treats the batch as success (exit 0).");
     }
   }
 
-  process.exit(exitCode);
+  process.exit(batch.exitCode);
 }

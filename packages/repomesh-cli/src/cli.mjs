@@ -28,7 +28,7 @@ program
   .description("Trust infrastructure for repo networks — verify releases, check anchors, onboard repos.")
   .version(pkg.version, "-V, --cli-version")
   .option("-q, --quiet", "Suppress informational output")
-  .option("--verbose", "Show verbose output")
+  .option("-v, --verbose", "Show verbose output")
   .option("--debug", "Show debug output with stack traces")
   .option("--no-color", "Disable ANSI colors and emoji (also respects NO_COLOR env)")
   // STGB-CLI-002: take over commander's exit/error path so a parse error becomes a catchable
@@ -133,6 +133,9 @@ program
   .addOption(formatOption())
   .option("--json", "Output structured JSON (alias for --format json)")
   .option("--ledger-url <url>", "Custom ledger events URL")
+  .option("--nodes-url <url>", "Custom nodes base URL")
+  .option("--manifests-url <url>", "Custom manifests base URL")
+  .option("--policy-url <url>", "Custom verifier.policy.json URL")
   .option("--trust-url <url>", "Custom trust.json URL (for --from-registry remote mode)")
   .action(async (opts) => {
     const { verifyAll } = await import("./verify/verify-all.mjs");
@@ -149,6 +152,9 @@ program
       format: opts.format,
       json: opts.json,
       ledgerUrl: opts.ledgerUrl,
+      nodesUrl: opts.nodesUrl,
+      manifestsUrl: opts.manifestsUrl,
+      policyUrl: opts.policyUrl,
       trustUrl: opts.trustUrl,
     });
   });
@@ -160,14 +166,21 @@ program
   .addOption(networkOption())
   .option("--ws-url <url>", "Custom WebSocket URL for XRPL")
   .option("--ledger-url <url>", "Custom ledger events URL")
+  .option("--manifests-url <url>", "Custom manifests base URL")
+  .option("--local [dir]", "Verify against a LOCAL ledger checkout (default: current dir)")
   .option("--json", "Output structured JSON")
   .action(async (opts) => {
     const { verifyAnchor } = await import("./verify/verify-anchor.mjs");
+    const localProvided = opts.local !== undefined;
+    const localDir = typeof opts.local === "string" ? opts.local : undefined;
     await verifyAnchor({
       tx: opts.tx,
       network: opts.network,
       wsUrl: opts.wsUrl,
       ledgerUrl: opts.ledgerUrl,
+      manifestsUrl: opts.manifestsUrl,
+      local: localProvided ? true : undefined,
+      localDir,
       json: opts.json,
     });
   });
@@ -284,29 +297,47 @@ const keyCmd = program
 function runKey(action) {
   return async (opts) => {
     const { keyCommand } = await import("./key/rotate-revoke.mjs");
-    const explicitLocal = opts.local !== undefined;
     const root = (typeof opts.local === "string" && opts.local) || opts.dir || process.cwd();
+
+    // Backward-compatible flag aliases (R01):
+    //   rotate: --retiring -> --retiring-key-id, --new-key -> --new-key-id,
+    //           --public-key <pem-or-path> -> --new-public-key / --new-public-key-file,
+    //           --signing-key-id defaults to retiringKeyId when omitted on rotate.
+    //   revoke: --key -> --revoked-key-id.
+    const retiringKeyId = opts.retiringKeyId || opts.retiring;
+    const newKeyId = opts.newKeyId || opts.newKey;
+    const revokedKeyId = opts.revokedKeyId || opts.key;
+    let newPublicKey = opts.newPublicKey;
+    let newPublicKeyFile = opts.newPublicKeyFile;
+    if (!newPublicKey && !newPublicKeyFile && opts.publicKey) {
+      if (String(opts.publicKey).includes("BEGIN PUBLIC KEY")) {
+        newPublicKey = opts.publicKey;
+      } else {
+        newPublicKeyFile = opts.publicKey;
+      }
+    }
+    const signingKeyId = opts.signingKeyId || (action === "rotate" ? retiringKeyId : undefined);
+
     const result = keyCommand({
       action,
       repo: opts.repo,
       root,
       dryRun: !!opts.dryRun,
-      signingKeyId: opts.signingKeyId,
+      signingKeyId,
       signingKey: opts.signingKey,
       signingKeyFile: opts.signingKeyFile,
       timestamp: opts.timestamp,
       // rotate
-      retiringKeyId: opts.retiringKeyId,
-      newKeyId: opts.newKeyId,
-      newPublicKey: opts.newPublicKey,
-      newPublicKeyFile: opts.newPublicKeyFile,
+      retiringKeyId,
+      newKeyId,
+      newPublicKey,
+      newPublicKeyFile,
       effectiveAt: opts.effectiveAt,
       // revoke
-      revokedKeyId: opts.revokedKeyId,
+      revokedKeyId,
       reason: opts.reason,
       invalidAfter: opts.invalidAfter,
     });
-    void explicitLocal;
     if (opts.json) {
       console.log(JSON.stringify(result));
     } else if (result.dryRun) {
@@ -330,12 +361,15 @@ keyCmd
     "  new key appended with validFrom = effectiveAt. Past signatures of the retiring key stay valid."
   )
   .requiredOption("--repo <org/repo>", "Target repository whose node.json holds the maintainer")
-  .requiredOption("--retiring-key-id <id>", "keyId of the key being retired (must exist in node.json)")
-  .requiredOption("--new-key-id <id>", "keyId of the new key being minted")
+  .option("--retiring-key-id <id>", "keyId of the key being retired (must exist in node.json)")
+  .option("--retiring <id>", "Alias for --retiring-key-id")
+  .option("--new-key-id <id>", "keyId of the new key being minted")
+  .option("--new-key <id>", "Alias for --new-key-id")
   .option("--new-public-key <pem>", "PEM string of the new public key")
   .option("--new-public-key-file <path>", "File containing the new public key PEM")
+  .option("--public-key <pemOrPath>", "Alias for --new-public-key (PEM string) or --new-public-key-file (path)")
   .option("--effective-at <iso>", "Rotation moment (ISO 8601 date-time); defaults to now")
-  .requiredOption("--signing-key-id <id>", "keyId recorded in signature.keyId (rotate: the retiring key, or a trustedPolicy key)")
+  .option("--signing-key-id <id>", "keyId recorded in signature.keyId (defaults to the retiring key, or pass a trustedPolicy key)")
   .option("--signing-key-file <path>", "Private key PEM file to sign with (or set REPOMESH_SIGNING_KEY)")
   .option("--signing-key <pem>", "Private key PEM string to sign with (prefer the file/env form)")
   .option("--local [dir]", "Local ledger checkout root (default: current dir)")
@@ -353,10 +387,11 @@ keyCmd
     "  (reason=compromise) invalidAfter = the RFC 5280 invalidity date (defaults to revokedAt)."
   )
   .requiredOption("--repo <org/repo>", "Target repository whose node.json holds the maintainer")
-  .requiredOption("--revoked-key-id <id>", "keyId of the key being revoked (must exist in node.json)")
+  .option("--revoked-key-id <id>", "keyId of the key being revoked (must exist in node.json)")
+  .option("--key <id>", "Alias for --revoked-key-id")
   .requiredOption("--reason <reason>", "Revocation reason: rotation | compromise | retirement")
   .option("--invalid-after <iso>", "RFC 5280 invalidity date (ISO 8601); required for compromise (defaults to timestamp)")
-  .requiredOption("--signing-key-id <id>", "keyId recorded in signature.keyId (revoke: a surviving same-node key, or a trustedPolicy key)")
+  .option("--signing-key-id <id>", "keyId recorded in signature.keyId (revoke: a surviving same-node key, or a trustedPolicy key)")
   .option("--signing-key-file <path>", "Private key PEM file to sign with (or set REPOMESH_SIGNING_KEY)")
   .option("--signing-key <pem>", "Private key PEM string to sign with (prefer the file/env form)")
   .option("--local [dir]", "Local ledger checkout root (default: current dir)")
@@ -368,15 +403,24 @@ keyCmd
 
 // --- Shell completion ---
 
+const SHELL_CHOICES = ["bash", "zsh"];
+
 program
-  .command("completion")
+  .command("completion [shell]")
   .description("Output shell completion script (bash/zsh)")
-  .option("--shell <shell>", "Shell type: bash, zsh", "bash")
-  .action((opts) => {
+  .addOption(new Option("--shell <shell>", "Shell type: bash, zsh").choices(SHELL_CHOICES))
+  .action((shellArg, opts) => {
+    const shell = shellArg || opts.shell || "bash";
+    if (!SHELL_CHOICES.includes(shell)) {
+      const err = new Error(`Invalid shell "${shell}". Allowed choices are ${SHELL_CHOICES.join(", ")}.`);
+      err.code = "commander.invalidArgument";
+      err.hint = "Use 'bash' or 'zsh'. Example: repomesh completion zsh";
+      throw err;
+    }
     const commands = ["verify-release", "verify-all", "verify-anchor", "init", "keygen", "doctor", "key", "completion",
       "build-pages", "build-registry", "build-badges", "build-snippets"];
-    const globalFlags = "--quiet --verbose --debug --json --format --fail-on --local --help --cli-version";
-    if (opts.shell === "zsh") {
+    const globalFlags = "-q --quiet -v --verbose --debug --no-color --json --format --fail-on --local --help --cli-version";
+    if (shell === "zsh") {
       console.log(`#compdef repomesh
 _repomesh() {
   local -a commands
@@ -420,8 +464,13 @@ for (const cmd of devCommands) {
         process.exit(1);
       }
       const { execFileSync } = await import("node:child_process");
-      // Security: use execFileSync with array args to avoid shell interpolation
-      execFileSync("node", ["tools/repomesh.mjs", cmd], { stdio: "inherit", cwd: process.cwd() });
+      // Security: use execFileSync with static allowlisted args to avoid shell interpolation.
+      // build-registry lives at registry/scripts/build-registry.mjs (tools/repomesh.mjs omits it).
+      if (cmd === "build-registry") {
+        execFileSync("node", ["registry/scripts/build-registry.mjs"], { stdio: "inherit", cwd: process.cwd() });
+      } else {
+        execFileSync("node", ["tools/repomesh.mjs", cmd], { stdio: "inherit", cwd: process.cwd() });
+      }
     });
 }
 

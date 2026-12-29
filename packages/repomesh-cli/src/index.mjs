@@ -4,11 +4,18 @@
 //
 // This is the package's public, semver-stable entry point. The published `exports` map in
 // package.json points at the built copy of this file (dist/index.mjs — the build copies src/ to
-// dist/ verbatim, see scripts/build.mjs). Consumers integrate the verification engine directly:
+// dist/ verbatim, see scripts/build.mjs). Programmatic library consumers should import the
+// non-exiting computation functions:
 //
-//     import { verifyRelease, computeVerifyResult, exitCodeForStatus } from "@mcptoolshop/repomesh";
+//     import {
+//       computeVerifyResult,
+//       computeVerifyAllResult,
+//       createVerifyContext,
+//       exitCodeForStatus,
+//     } from "@mcptoolshop/repomesh";
 //
-// while the `repomesh` CLI (bin -> dist/cli.mjs) remains a thin frontend over these same functions.
+// while `verifyRelease` and `verifyAll` remain the CLI command wrappers that format output and
+// terminate the process via `process.exit(...)`.
 //
 // STABILITY CONTRACT
 //   Everything RE-EXPORTED here is part of the public API and follows semver: breaking changes to
@@ -20,21 +27,25 @@
 // function stays in its home module so the CLI and the library never diverge.
 
 // --- Core verification engine ---------------------------------------------------------------
-//   verifyRelease(args)        -> verify ONE release; emits the structured blob + returns the result.
-//   computeVerifyResult(args)  -> the pure-ish core: returns { result, status } and never exits.
+//   computeVerifyResult(args)    -> non-exiting programmatic verifier; returns { result, status, exitCode, failOn }.
+//   verifyRelease(args)          -> CLI handler: formats output and calls process.exit(exitCode).
 export { verifyRelease, computeVerifyResult } from "./verify/verify-release.mjs";
 
-//   verifyAll(args)            -> batch-verify many releases against ONE ledger load (FC5).
-export { verifyAll } from "./verify/verify-all.mjs";
+//   computeVerifyAllResult(args) -> non-exiting programmatic batch verifier (one ledger load, shared context).
+//   verifyAll(args)              -> CLI handler: formats batch output and calls process.exit(exitCode).
+export { verifyAll, computeVerifyAllResult } from "./verify/verify-all.mjs";
+
+//   createVerifyContext(opts?)   -> shared per-run cache + pooled XRPL WebSocket client (call await ctx.close() in finally).
+export { createVerifyContext } from "./verify/verify-context.mjs";
 
 // --- Output / exit-code contract ------------------------------------------------------------
-//   buildSarif(results)        -> SARIF 2.1.0 envelope (single result or array). [] -> empty run.
+//   buildSarif(results)          -> SARIF 2.1.0 envelope (single result or array). [] -> empty run.
 //   exitCodeForStatus(status, failOn?) -> the FC1 exit-code map (PASS 0 / FAIL 1 / ERROR 2 / UNVERIFIED 3).
 export { buildSarif, exitCodeForStatus } from "./verify/format.mjs";
 
 // --- Key-lifecycle trust predicate (the shared stable secret, contract §5) ------------------
 //   isKeyValidForSignature(maintainer, trustedTime) -> { valid, reason }  (PURE).
-//   keyWindow(maintainer)      -> the normalized key window  (PURE).
+//   keyWindow(maintainer)        -> the normalized key window  (PURE).
 export { isKeyValidForSignature, keyWindow } from "./verify/key-window.mjs";
 
 // --- On-chain anchor verification -----------------------------------------------------------

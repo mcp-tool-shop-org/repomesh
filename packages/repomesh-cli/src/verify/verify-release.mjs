@@ -52,7 +52,9 @@ import {
   BUNDLED_TRUSTED_ATTESTORS, BUNDLED_TRUSTED_RUN_ATTESTORS, BUNDLED_ATTESTOR_KINDS,
   BUNDLED_RUN_ATTESTATION_TYPES, BUNDLED_CHECK_POLICIES,
   preloadVerifierPolicy, readVerifierPolicy, checkPolicyForCli,
+  isSafeRepoId, isSafeProfileId,
 } from "../remote-defaults.mjs";
+import { createVerifyContext, mapBounded } from "./verify-context.mjs";
 import { canonicalize } from "./canonicalize.mjs";
 import { merkleRootForAlgo, isSupportedMerkleAlgo } from "./merkle.mjs";
 // SEAM-PARSE-001: the ONE canonical anchor-note metadata parser. SELF-CONTAINED CLI copy of
@@ -181,19 +183,30 @@ function effectiveTrustedRunAttestors(opts) {
 }
 
 function getNodeCache(opts) {
+  if (opts?.ctx?.nodeCache instanceof Map) return opts.ctx.nodeCache;
   if (!opts || typeof opts !== "object") return new Map();
   if (!(opts.nodeCache instanceof Map)) opts.nodeCache = new Map();
   return opts.nodeCache;
 }
 
+function getNodeInFlight(opts) {
+  if (opts?.ctx?.nodeInFlight instanceof Map) return opts.ctx.nodeInFlight;
+  if (!opts || typeof opts !== "object") return new Map();
+  if (!(opts.nodeInFlight instanceof Map)) opts.nodeInFlight = new Map();
+  return opts.nodeInFlight;
+}
+
 function loadNodeSync(repoId, opts) {
-  if (typeof repoId !== "string" || !repoId.includes("/")) return null;
+  if (!isSafeRepoId(repoId)) return null;
   const cache = getNodeCache(opts);
   if (cache.has(repoId)) return cache.get(repoId);
   if (opts?.local && opts?.root) {
     const [org, repo] = repoId.split("/");
-    if (!org || !repo) return null;
-    const node = readNodeFromDir(path.join(opts.root, "ledger", "nodes", org, repo, "node.json"));
+    const nodesRoot = path.join(opts.root, "ledger", "nodes");
+    const nodePath = path.resolve(nodesRoot, org, repo, "node.json");
+    if (!isPathInside(nodesRoot, nodePath)) return null;
+    if (opts.ctx?.stats) opts.ctx.stats.nodeFetches++;
+    const node = readNodeFromDir(nodePath);
     cache.set(repoId, node);
     return node;
   }
@@ -201,28 +214,45 @@ function loadNodeSync(repoId, opts) {
 }
 
 async function preloadNodeForOpts(repoId, opts) {
-  if (typeof repoId !== "string" || !repoId.includes("/")) return null;
+  if (!isSafeRepoId(repoId)) return null;
   if (opts?.local) return loadNodeSync(repoId, opts);
   const cache = getNodeCache(opts);
   if (cache.has(repoId)) return cache.get(repoId);
-  try {
-    const node = await fetchJson(`${opts?.nodesUrl || DEFAULT_NODES_URL}/${repoId}/node.json`, TRUST_FETCH_OPTS);
-    const valid = node && typeof node === "object" ? node : null;
-    cache.set(repoId, valid);
-    return valid;
-  } catch (e) { debugLog(e.message); cache.set(repoId, null); return null; }
+  const inFlight = getNodeInFlight(opts);
+  if (inFlight.has(repoId)) return inFlight.get(repoId);
+  const p = (async () => {
+    try {
+      if (opts?.ctx?.stats) opts.ctx.stats.nodeFetches++;
+      const node = await fetchJson(`${opts?.nodesUrl || DEFAULT_NODES_URL}/${repoId}/node.json`, TRUST_FETCH_OPTS);
+      const valid = node && typeof node === "object" ? node : null;
+      cache.set(repoId, valid);
+      return valid;
+    } catch (e) {
+      debugLog(e.message);
+      cache.set(repoId, null);
+      return null;
+    } finally {
+      inFlight.delete(repoId);
+    }
+  })();
+  inFlight.set(repoId, p);
+  return p;
 }
 
 async function preloadKeyEventNodes(events, opts, trustedPolicy) {
   if (opts?.local || !Array.isArray(events)) return;
+  const cache = getNodeCache(opts);
   const needed = new Set();
   for (const ev of events) {
-    if (ev && (ev.type === "KeyRotation" || ev.type === "KeyRevocation") && typeof ev.repo === "string") {
-      needed.add(ev.repo);
-      for (const p of trustedPolicy || []) needed.add(p);
+    if (ev && (ev.type === "KeyRotation" || ev.type === "KeyRevocation") && isSafeRepoId(ev.repo)) {
+      if (!cache.has(ev.repo)) needed.add(ev.repo);
+      for (const p of trustedPolicy || []) {
+        if (isSafeRepoId(p) && !cache.has(p)) needed.add(p);
+      }
     }
   }
-  await Promise.all([...needed].map((id) => preloadNodeForOpts(id, opts)));
+  if (needed.size === 0) return;
+  await mapBounded([...needed], opts?.ctx?.concurrency || 6, (id) => preloadNodeForOpts(id, opts));
 }
 
 // Shared anchor-trust evaluation (#153): decides anchor trust with isBundledTrustedAnchorEvent
@@ -232,42 +262,56 @@ async function evaluateAnchorTrust(anchorEvent, events, opts) {
   if (!sig?.keyId || !Array.isArray(events) || events.length === 0) {
     return { trusted: false, nodeId: null, reason: "anchor event signature invalid" };
   }
-  const trustedPolicy = readTrustedPolicyNodes(opts);
-  const trustedRunAttestors = effectiveTrustedRunAttestors(opts);
-  const allowlist = effectiveTrustedAttestors(opts);
-  const candidates = BUNDLED_TRUSTED_ATTESTORS.filter((id) => !trustedRunAttestors.has(id));
-  if (!opts?.local) {
-    if (typeof anchorEvent.repo === "string") await preloadNodeForOpts(anchorEvent.repo, opts);
-    await preloadKeyEventNodes(events, opts, trustedPolicy);
-    if (!candidates.some((id) => (loadNodeSync(id, opts)?.maintainers || []).some((m) => m.keyId === sig.keyId))) {
-      await Promise.all(candidates.map((id) => preloadNodeForOpts(id, opts)));
+  const trustCache = opts?.ctx?.anchorTrustCache;
+  let byAnchor = null;
+  if (trustCache) {
+    byAnchor = trustCache.get(events);
+    if (!byAnchor) {
+      byAnchor = new Map();
+      trustCache.set(events, byAnchor);
     }
+    if (byAnchor.has(anchorEvent)) return byAnchor.get(anchorEvent);
   }
-  const loadNode = (repoId) => loadNodeSync(repoId, opts);
-  if (typeof anchorEvent.repo === "string" && anchorEvent.repo && !loadNode(anchorEvent.repo)) {
-    return { trusted: false, nodeId: null, reason: `anchor node ${anchorEvent.repo} could not be loaded` };
-  }
-  for (const e of events) {
-    if (e && (e.type === "KeyRotation" || e.type === "KeyRevocation") && BUNDLED_TRUSTED_ATTESTORS.includes(e.repo) && !loadNode(e.repo)) {
-      return { trusted: false, nodeId: null, reason: `node ${e.repo} could not be loaded` };
+  const evalPromise = (async () => {
+    const trustedPolicy = readTrustedPolicyNodes(opts);
+    const trustedRunAttestors = effectiveTrustedRunAttestors(opts);
+    const allowlist = effectiveTrustedAttestors(opts);
+    const candidates = BUNDLED_TRUSTED_ATTESTORS.filter((id) => !trustedRunAttestors.has(id));
+    if (!opts?.local) {
+      if (isSafeRepoId(anchorEvent.repo)) await preloadNodeForOpts(anchorEvent.repo, opts);
+      await preloadKeyEventNodes(events, opts, trustedPolicy);
+      if (!candidates.some((id) => (loadNodeSync(id, opts)?.maintainers || []).some((m) => m.keyId === sig.keyId))) {
+        await mapBounded(candidates, opts?.ctx?.concurrency || 6, (id) => preloadNodeForOpts(id, opts));
+      }
     }
-  }
-  const verifySig = (pem, targetEv) => verifyKeyEventSig(targetEv, pem);
-  const sharedTrusted = isBundledTrustedAnchorEvent(anchorEvent, {
-    trustedAttestors: BUNDLED_TRUSTED_ATTESTORS, trustedRunAttestors, loadNode, events, verifySignature: verifySig, trustedPolicy,
-  });
-  const matchedNodeId = candidates.find((id) => {
-    const node = loadNode(id);
-    const m = node && node.kind !== "governance" ? (node.maintainers || []).find((x) => x.keyId === sig.keyId) : null;
-    return m?.publicKey && verifySig(String(m.publicKey).trim(), anchorEvent);
-  }) || null;
-  if (!sharedTrusted || !matchedNodeId || !allowlist.has(matchedNodeId)) {
-    const reason = matchedNodeId && !allowlist.has(matchedNodeId)
-      ? `anchor signed by non-allowlisted node ${matchedNodeId}`
-      : `anchor event signature invalid: no valid trusted anchor key for keyId=${sig.keyId}`;
-    return { trusted: false, nodeId: matchedNodeId, reason };
-  }
-  return { trusted: true, nodeId: matchedNodeId, reason: null };
+    const loadNode = (repoId) => loadNodeSync(repoId, opts);
+    if (typeof anchorEvent.repo === "string" && anchorEvent.repo && !loadNode(anchorEvent.repo)) {
+      return { trusted: false, nodeId: null, reason: `anchor node ${anchorEvent.repo} could not be loaded` };
+    }
+    for (const e of events) {
+      if (e && (e.type === "KeyRotation" || e.type === "KeyRevocation") && BUNDLED_TRUSTED_ATTESTORS.includes(e.repo) && !loadNode(e.repo)) {
+        return { trusted: false, nodeId: null, reason: `node ${e.repo} could not be loaded` };
+      }
+    }
+    const verifySig = (pem, targetEv) => verifyKeyEventSig(targetEv, pem);
+    const sharedTrusted = isBundledTrustedAnchorEvent(anchorEvent, {
+      trustedAttestors: BUNDLED_TRUSTED_ATTESTORS, trustedRunAttestors, loadNode, events, verifySignature: verifySig, trustedPolicy,
+    });
+    const matchedNodeId = candidates.find((id) => {
+      const node = loadNode(id);
+      const m = node && node.kind !== "governance" ? (node.maintainers || []).find((x) => x.keyId === sig.keyId) : null;
+      return m?.publicKey && verifySig(String(m.publicKey).trim(), anchorEvent);
+    }) || null;
+    if (!sharedTrusted || !matchedNodeId || !allowlist.has(matchedNodeId)) {
+      const reason = matchedNodeId && !allowlist.has(matchedNodeId)
+        ? `anchor signed by non-allowlisted node ${matchedNodeId}`
+        : `anchor event signature invalid: no valid trusted anchor key for keyId=${sig.keyId}`;
+      return { trusted: false, nodeId: matchedNodeId, reason };
+    }
+    return { trusted: true, nodeId: matchedNodeId, reason: null };
+  })();
+  if (byAnchor) byAnchor.set(anchorEvent, evalPromise);
+  return evalPromise;
 }
 
 // --- Key-lifecycle trust gate (contract §5.3) -------------------------------------------------
@@ -461,7 +505,27 @@ async function gateKeyByWindow(key, keyCtx) {
   if (Array.isArray(events) && events.length) {
     // §13.1: the shared module runs the ORDER-AWARE forward pass + consolidated §4 authorization; we
     // supply only I/O via the NEW opts shape (verifySignature/getMaintainer/timeOf/trustedPolicy).
-    const constraint = deriveKeyWindowConstraints(events, key.nodeId, makeDeriveOpts(events, opts)).get(maintainer.keyId);
+    // R21: cache derived constraints per (events, nodeId) across the run so batch verifications
+    // never replay the full ledger per signature check.
+    let constraintMap;
+    const kwCache = opts?.ctx?.keyWindowCache;
+    if (kwCache) {
+      let byNode = kwCache.get(events);
+      if (!byNode) {
+        byNode = new Map();
+        kwCache.set(events, byNode);
+      }
+      if (byNode.has(key.nodeId)) {
+        constraintMap = byNode.get(key.nodeId);
+      } else {
+        if (opts.ctx?.stats) opts.ctx.stats.keyWindowDerivations++;
+        constraintMap = deriveKeyWindowConstraints(events, key.nodeId, makeDeriveOpts(events, opts));
+        byNode.set(key.nodeId, constraintMap);
+      }
+    } else {
+      constraintMap = deriveKeyWindowConstraints(events, key.nodeId, makeDeriveOpts(events, opts));
+    }
+    const constraint = constraintMap.get(maintainer.keyId);
     eff = mergeStricterWindow(maintainer, constraint);
   }
   const tt = online
@@ -490,9 +554,7 @@ async function findPublicKey(keyId, ev, opts, keyCtx) {
 
   if (!isThirdParty) {
     // Repo-bound: ev.repo's node.json is the ONLY authority.
-    if (!ev?.repo) return null;
-    const [org, repo] = ev.repo.split("/");
-    if (!org || !repo) return null;
+    if (!isSafeRepoId(ev?.repo)) return null;
     if (opts.local) {
       return gateKeyByWindow(extractKeyFromNode(loadNodeSync(ev.repo, opts), keyId), keyCtx);
     }
@@ -515,11 +577,22 @@ async function findPublicKey(keyId, ev, opts, keyCtx) {
     }
     return null;
   }
-  // Remote third-party: fetch ONLY allowlisted node.json files; the keyId must resolve to one of
-  // them and that node must be of an allowed kind. We do NOT fetch arbitrary event-repo nodes,
-  // because a release repo could otherwise self-register a key and forge an "independent" witness.
-  for (const nodeId of allowlist) {
-    const node = await preloadNodeForOpts(nodeId, opts);
+  // Remote third-party: check cached allowlisted nodes first, then bounded-parallel fetch any
+  // uncached allowlisted nodes (eliminating the sequential waterfall while preserving deterministic
+  // allowlist scan order). We never fetch arbitrary event-repo nodes.
+  const cache = getNodeCache(opts);
+  const allowlistIds = [...allowlist];
+  for (const nodeId of allowlistIds) {
+    if (!cache.has(nodeId)) continue;
+    const found = extractKeyFromNode(cache.get(nodeId), keyId);
+    if (found && isTrustedAttestorNode(found, allowlist)) return gateKeyByWindow(found, keyCtx);
+  }
+  const missing = allowlistIds.filter((id) => !cache.has(id));
+  if (missing.length > 0) {
+    await mapBounded(missing, opts?.ctx?.concurrency || 6, (id) => preloadNodeForOpts(id, opts));
+  }
+  for (const nodeId of allowlistIds) {
+    const node = cache.get(nodeId);
     if (!node) continue;
     const found = extractKeyFromNode(node, keyId);
     if (found && isTrustedAttestorNode(found, allowlist)) return gateKeyByWindow(found, keyCtx);
@@ -605,20 +678,54 @@ function parseAnchorMeta(anchor) {
 }
 
 async function loadManifest(meta, opts) {
+  const mCache = opts?.ctx?.manifestCache;
+  const mInFlight = opts?.ctx?.manifestInFlight;
+
   if (opts.local) {
     // CLI-011: path.sep-safe containment guard against traversal.
     const resolved = path.resolve(opts.root, meta.manifestPath);
     if (!isPathInside(opts.root, resolved)) return null;
-    if (!fs.existsSync(resolved)) return null;
-    try { return parseStrictJson(fs.readFileSync(resolved, "utf8")); }
-    catch (e) { debugLog(`failed to parse manifest at ${resolved}: ${e.message}`); return null; }
+    const cacheKey = `local::${resolved}`;
+    if (mCache && mCache.has(cacheKey)) return mCache.get(cacheKey);
+    if (!fs.existsSync(resolved)) {
+      if (mCache) mCache.set(cacheKey, null);
+      return null;
+    }
+    try {
+      if (opts?.ctx?.stats) opts.ctx.stats.manifestFetches++;
+      const parsed = parseStrictJson(fs.readFileSync(resolved, "utf8"));
+      if (mCache) mCache.set(cacheKey, parsed);
+      return parsed;
+    } catch (e) {
+      debugLog(`failed to parse manifest at ${resolved}: ${e.message}`);
+      if (mCache) mCache.set(cacheKey, null);
+      return null;
+    }
   }
   const manifestsUrl = opts.manifestsUrl || DEFAULT_MANIFESTS_URL;
   const manifestFile = meta.manifestPath.split("/").pop();
   // CLI-011: reject any traversal characters in the basename before composing the URL.
   if (!manifestFile || /[\\/]|\.\./.test(manifestFile)) return null;
-  try { return await fetchJson(`${manifestsUrl}/${manifestFile}`, TRUST_FETCH_OPTS); }
-  catch (e) { debugLog(e.message); return null; }
+  const url = `${manifestsUrl}/${manifestFile}`;
+  const cacheKey = `remote::${url}`;
+  if (mCache && mCache.has(cacheKey)) return mCache.get(cacheKey);
+  if (mInFlight && mInFlight.has(cacheKey)) return mInFlight.get(cacheKey);
+  const p = (async () => {
+    try {
+      if (opts?.ctx?.stats) opts.ctx.stats.manifestFetches++;
+      const parsed = await fetchJson(url, TRUST_FETCH_OPTS);
+      if (mCache) mCache.set(cacheKey, parsed);
+      return parsed;
+    } catch (e) {
+      debugLog(e.message);
+      if (mCache) mCache.set(cacheKey, null);
+      return null;
+    } finally {
+      if (mInFlight) mInFlight.delete(cacheKey);
+    }
+  })();
+  if (mInFlight) mInFlight.set(cacheKey, p);
+  return p;
 }
 
 // Resolve the exact ordered leaf list a manifest pins. PREFER the manifest's own
@@ -631,8 +738,8 @@ async function loadManifest(meta, opts) {
 // root is recomputed over (today) the full ledger instead of the 8 anchored leaves → MISMATCH
 // → false exit-1 for a legitimately anchored release. Falls back to the partition-id resolver
 // ONLY for legacy manifests that carry no range/count.
-function resolveLeavesForManifest(events, manifest) {
-  const hashes = events
+function resolveLeavesForManifest(events, manifest, precomputedHashes = null) {
+  const hashes = precomputedHashes || events
     .map(ev => ev.signature?.canonicalHash)
     .filter(h => typeof h === "string" && /^[0-9a-fA-F]{64}$/.test(h));
 
@@ -651,22 +758,53 @@ function resolveLeavesForManifest(events, manifest) {
     .filter(h => typeof h === "string" && /^[0-9a-fA-F]{64}$/.test(h));
 }
 
-async function findAnchorForHash(events, canonicalHash, opts) {
-  const anchors = events.filter(ev =>
-    ev.type === "AttestationPublished" &&
-    (ev.attestations || []).some(a => a.type === "ledger.anchor")
-  );
-  for (const anchor of anchors) {
-    const meta = parseAnchorMeta(anchor);
-    if (!meta) continue;
-    const manifest = await loadManifest(meta, opts);
-    if (!manifest || typeof manifest !== "object" || !manifest.partitionId) continue;
-    const leaves = resolveLeavesForManifest(events, manifest);
-    if (leaves && leaves.includes(canonicalHash)) {
-      return { anchor, manifest, meta, leaves };
-    }
+async function getAnchorLeafIndex(events, opts) {
+  const indexCache = opts?.ctx?.anchorIndexCache;
+  if (indexCache && indexCache.has(events)) {
+    return indexCache.get(events);
   }
-  return null;
+  const buildPromise = (async () => {
+    const anchors = [];
+    for (const ev of events) {
+      if (
+        ev.type === "AttestationPublished" &&
+        (ev.attestations || []).some(a => a.type === "ledger.anchor")
+      ) {
+        const meta = parseAnchorMeta(ev);
+        if (meta) anchors.push({ anchor: ev, meta });
+      }
+    }
+    const leafMap = new Map();
+    if (anchors.length === 0) return leafMap;
+
+    const loaded = await mapBounded(
+      anchors,
+      opts?.ctx?.concurrency || 6,
+      async ({ anchor, meta }) => ({ anchor, meta, manifest: await loadManifest(meta, opts) }),
+    );
+    const hashes = events
+      .map(ev => ev.signature?.canonicalHash)
+      .filter(h => typeof h === "string" && /^[0-9a-fA-F]{64}$/.test(h));
+
+    // Preserve exact ledger order: the earliest anchor containing a leaf wins.
+    for (const { anchor, meta, manifest } of loaded) {
+      if (!manifest || typeof manifest !== "object" || !manifest.partitionId) continue;
+      const leaves = resolveLeavesForManifest(events, manifest, hashes);
+      if (!leaves) continue;
+      const entry = { anchor, manifest, meta, leaves };
+      for (const leaf of leaves) {
+        if (!leafMap.has(leaf)) leafMap.set(leaf, entry);
+      }
+    }
+    return leafMap;
+  })();
+  if (indexCache) indexCache.set(events, buildPromise);
+  return buildPromise;
+}
+
+async function findAnchorForHash(events, canonicalHash, opts) {
+  const leafMap = await getAnchorLeafIndex(events, opts);
+  return leafMap.get(canonicalHash) || null;
 }
 
 // --- LEDGER-A-005: local-ledger immutability via committed anchor manifests -------------------
@@ -694,7 +832,7 @@ async function findAnchorForHash(events, canonicalHash, opts) {
 //     for the release's own partition — so we defer to it rather than preempt with a generic verdict.
 //     The caller still hard-fails this category when NO anchor path will run (a forged manifest must not
 //     pass a plain local verify either).
-function checkLedgerImmutability(events, opts) {
+export function checkLedgerImmutability(events, opts) {
   // LOCAL path only — the threat is a tampered local checkout/clone/cache.
   if (!opts?.local || !opts?.root) return { ok: true };
   // Resolve strictly from the local checkout root (where this ledger lives). REPOMESH_MANIFESTS_PATH
@@ -704,18 +842,37 @@ function checkLedgerImmutability(events, opts) {
   const envManifests = process.env.REPOMESH_MANIFESTS_PATH;
   const useEnvManifests = typeof envManifests === "string"
     && !/^[a-z]+:\/\//i.test(envManifests) && fs.existsSync(envManifests);
-  const manifestsDir = useEnvManifests
+  const manifestsDir = path.resolve(useEnvManifests
     ? envManifests
-    : path.join(opts.root, "anchor", "xrpl", "manifests");
+    : path.join(opts.root, "anchor", "xrpl", "manifests"));
+
+  // R21: cache per (events, manifestsDir) on the shared context so verifyAll never recomputes
+  // every committed Merkle tree once per release.
+  const immCache = opts?.ctx?.immutabilityCache;
+  let byDir = null;
+  if (immCache) {
+    byDir = immCache.get(events);
+    if (!byDir) {
+      byDir = new Map();
+      immCache.set(events, byDir);
+    }
+    if (byDir.has(manifestsDir)) return byDir.get(manifestsDir);
+  }
+  const finish = (res) => {
+    if (byDir) byDir.set(manifestsDir, res);
+    return res;
+  };
+  if (opts?.ctx?.stats) opts.ctx.stats.immutabilityChecks++;
+
   let manifestFiles;
   try {
-    if (!fs.existsSync(manifestsDir)) return { ok: true };
+    if (!fs.existsSync(manifestsDir)) return finish({ ok: true });
     manifestFiles = fs.readdirSync(manifestsDir).filter(f => f.endsWith(".json"));
   } catch (e) {
     debugLog(`anchor manifests dir unreadable (immutability check skipped): ${e.message}`);
-    return { ok: true };
+    return finish({ ok: true });
   }
-  if (manifestFiles.length === 0) return { ok: true };
+  if (manifestFiles.length === 0) return finish({ ok: true });
 
   const hashes = events.map(e => e?.signature?.canonicalHash);
   for (const file of manifestFiles) {
@@ -724,53 +881,53 @@ function checkLedgerImmutability(events, opts) {
       // CLI-010: strict parse (rejects duplicate keys / non-finite numbers) for trust-critical input.
       manifest = parseStrictJson(fs.readFileSync(path.join(manifestsDir, file), "utf8"));
     } catch (e) {
-      return { ok: false, file, category: "manifest-issue",
-        reason: `anchor manifest ${file} is unreadable/corrupt: ${e.message}` };
+      return finish({ ok: false, file, category: "manifest-issue",
+        reason: `anchor manifest ${file} is unreadable/corrupt: ${e.message}` });
     }
     const algo = manifest.algo || "sha256-merkle-v1";
     const { range, count, root } = manifest;
     if (!Array.isArray(range) || range.length !== 2 || typeof root !== "string" || !Number.isInteger(count)) {
-      return { ok: false, file, category: "manifest-issue",
-        reason: `anchor manifest ${file} is malformed (range/count/root missing)` };
+      return finish({ ok: false, file, category: "manifest-issue",
+        reason: `anchor manifest ${file} is malformed (range/count/root missing)` });
     }
     const start = hashes.indexOf(range[0]);
     if (start === -1) {
-      return { ok: false, file, category: "ledger-tamper", reason:
+      return finish({ ok: false, file, category: "ledger-tamper", reason:
         `immutability violation: anchor manifest ${file} pins a partition starting at ${range[0]} ` +
-        `which is no longer present in the ledger (an anchored event was removed)` };
+        `which is no longer present in the ledger (an anchored event was removed)` });
     }
     const slice = hashes.slice(start, start + count);
     if (slice.length !== count || slice.some(h => !h)) {
-      return { ok: false, file, category: "ledger-tamper", reason:
-        `immutability violation: anchor manifest ${file} partition (count=${count}) is truncated` };
+      return finish({ ok: false, file, category: "ledger-tamper", reason:
+        `immutability violation: anchor manifest ${file} partition (count=${count}) is truncated` });
     }
     if (slice[slice.length - 1] !== range[1]) {
-      return { ok: false, file, category: "ledger-tamper", reason:
+      return finish({ ok: false, file, category: "ledger-tamper", reason:
         `immutability violation: anchor manifest ${file} partition end ${range[1]} does not match ` +
-        `the ledger (events were reordered or replaced)` };
+        `the ledger (events were reordered or replaced)` });
     }
     // The ledger slice for this partition is INTACT from here on; anything below is a manifest-level
     // issue (forged root / unsupported algo) the per-release anchor path also detects for the release's
     // own partition. B-FP-01 parity: a future/unknown algo is "upgrade the CLI", not a tamper MISMATCH.
     if (!isSupportedMerkleAlgo(algo)) {
-      return { ok: false, file, category: "manifest-issue", reason:
-        `anchor manifest ${file} pins unsupported merkle algo '${algo}' — upgrade the CLI to verify it` };
+      return finish({ ok: false, file, category: "manifest-issue", reason:
+        `anchor manifest ${file} pins unsupported merkle algo '${algo}' — upgrade the CLI to verify it` });
     }
     let computed;
     try {
       computed = merkleRootForAlgo(slice, algo);
     } catch (e) {
-      return { ok: false, file, category: "manifest-issue",
-        reason: `anchor manifest ${file} has an unverifiable algo: ${e.message}` };
+      return finish({ ok: false, file, category: "manifest-issue",
+        reason: `anchor manifest ${file} has an unverifiable algo: ${e.message}` });
     }
     if (computed !== root) {
-      return { ok: false, file, category: "manifest-issue", reason:
+      return finish({ ok: false, file, category: "manifest-issue", reason:
         `immutability violation: anchor manifest ${file} Merkle root mismatch ` +
         `(manifest.root=${root} recomputed=${computed}) — the manifest does not match the ledger slice ` +
-        `(forged manifest root, or an anchored event was modified)` };
+        `(forged manifest root, or an anchored event was modified)` });
     }
   }
-  return { ok: true };
+  return finish({ ok: true });
 }
 
 // --- Profile resolution (D5) ---
@@ -780,11 +937,15 @@ const NON_ATTESTATION_CHECKS = new Set(["signed", "hasArtifacts", "noPolicyViola
 
 function loadProfileId(repo, opts) {
   // Repo declares its profile via ledger/nodes/<org>/<repo>/repomesh.profile.json.
-  const [org, repoName] = (repo || "").split("/");
-  if (org && repoName && opts.local) {
-    const p = path.join(opts.root, "ledger", "nodes", org, repoName, "repomesh.profile.json");
-    const parsed = readNodeFromDir(p); // reuses strict parse + tolerant failure
-    if (parsed?.profileId) return parsed.profileId;
+  // R26: reject traversal segments in repoId and profileId.
+  if (isSafeRepoId(repo) && opts.local && opts.root) {
+    const [org, repoName] = repo.split("/");
+    const nodesRoot = path.join(opts.root, "ledger", "nodes");
+    const p = path.resolve(nodesRoot, org, repoName, "repomesh.profile.json");
+    if (isPathInside(nodesRoot, p)) {
+      const parsed = readNodeFromDir(p); // reuses strict parse + tolerant failure
+      if (parsed?.profileId && isSafeProfileId(parsed.profileId)) return parsed.profileId;
+    }
   }
   // Default to baseline (requires no attestation types) when undeclared.
   return "baseline";
@@ -792,9 +953,14 @@ function loadProfileId(repo, opts) {
 
 function loadProfileDef(profileId) {
   const valid = new Set(["baseline", "open-source", "regulated"]);
-  const id = valid.has(profileId) ? profileId : "baseline";
+  const id = isSafeProfileId(profileId) && valid.has(profileId) ? profileId : "baseline";
+  const profilesRoot = path.join(PKG_ROOT, "profiles");
+  const target = path.resolve(profilesRoot, `${id}.json`);
+  if (!isPathInside(profilesRoot, target)) {
+    return { id: "baseline", requiredChecks: { integrity: [], assurance: [] } };
+  }
   try {
-    return parseStrictJson(fs.readFileSync(path.join(PKG_ROOT, "profiles", `${id}.json`), "utf8"));
+    return parseStrictJson(fs.readFileSync(target, "utf8"));
   } catch (e) {
     debugLog(`failed to load profile ${id}: ${e.message}`);
     return { id, requiredChecks: { integrity: [], assurance: [] } };
@@ -826,578 +992,571 @@ function requiredAttestationTypes(profileDef) {
 //   - explicit local===true OR a defined localDir  -> local mode, root = localDir || cwd  (WINS)
 //   - otherwise                                     -> isRepoMeshCheckout() auto-detect, root = cwd
 // This fixes the doc/impl drift where `local` was unconditionally overwritten by the auto-detect.
+// Resolve local mode + checkout root. Accepts `local: true`, `local: "./path"` (directory string,
+// R07), or `localDir: "./path"`. An explicit `local: false` forces remote mode; omitted `local`
+// auto-detects via `isRepoMeshCheckout()`.
+export function resolveLocalTarget({ local, localDir } = {}) {
+  const localString = typeof local === "string" && local.trim().length > 0 ? local.trim() : null;
+  const hasLocalDir = typeof localDir === "string" && localDir.trim().length > 0;
+  const explicitLocal = local === true || localString !== null || hasLocalDir;
+  if (explicitLocal) {
+    return { useLocal: true, root: hasLocalDir ? localDir : (localString || process.cwd()) };
+  }
+  if (local === false) {
+    return { useLocal: false, root: process.cwd() };
+  }
+  return { useLocal: isRepoMeshCheckout(), root: process.cwd() };
+}
+
 export async function computeVerifyResult({
   repo, version, anchored, anchoredOrLocal, ledgerUrl, nodesUrl, manifestsUrl, policyUrl,
-  local, localDir, human = false,
+  local, localDir, failOn, human = false,
   preloadedEvents = null,
+  ctx = null,
+  _clientFactory = null,
 }) {
-  const explicitLocal = local === true || localDir !== undefined && localDir !== null;
-  const useLocal = explicitLocal ? true : isRepoMeshCheckout();
-  const root = explicitLocal ? (localDir || process.cwd()) : process.cwd();
-  const opts = { local: useLocal, root, ledgerUrl, nodesUrl, manifestsUrl, policyUrl };
+  const normalizedFailOn = normalizeFailOn(failOn);
+  const pack = (result, status) => ({
+    result,
+    status,
+    exitCode: exitCodeForStatus(status, normalizedFailOn),
+    failOn: normalizedFailOn,
+  });
 
-  if (human) progress("1/4", "Loading events...");
-  let events;
-  if (preloadedEvents) {
-    events = preloadedEvents;
-  } else {
-    try {
-      events = await loadEvents(opts);
-    } catch (e) {
-      const isTimeout = e.message?.includes('Timeout') || e.message?.includes('timeout') || e.message?.includes('AbortError');
-      const isNetwork = e.message?.includes('fetch') || e.message?.includes('ENOTFOUND');
-      const msg = isNetwork || isTimeout
-        ? `Network unavailable. Use --local with a local ledger clone for offline verification. (${e.message})`
-        : e.message;
-      const hint = isTimeout
-        ? "Try --local with a local ledger clone, or set REPOMESH_FETCH_TIMEOUT"
-        : isNetwork ? "Check your network connection, or use --local with a local ledger clone" : undefined;
-      if (human) {
-        console.error(`Error: ${msg}`);
-        if (hint) console.error(`Hint: ${hint}`);
-      }
-      // FC1: a load/network failure is an environment error -> exit 2, not a trust FAIL.
-      return { result: { ok: false, repo, version, error: msg, ...(hint ? { hint } : {}) }, status: "ERROR" };
-    }
-  }
-
-  if (events.length === 0) {
-    if (human) console.error("Error: No ledger events found.");
-    // FC1: empty/unreachable ledger is a usage/environment error -> exit 2.
-    return { result: { ok: false, repo, version, error: "No ledger events found.", hint: "Verify the ledger URL, or use --local inside a RepoMesh checkout." }, status: "ERROR" };
-  }
-
-  const result = { ok: true, repo, version, release: null, attestations: [], anchor: null, gate: null };
-
-  if (human) {
-    console.log(`\nVerifying release: ${repo}@${version}`);
-    console.log(`  Mode: ${useLocal ? "local (dev)" : "remote"}`);
-    console.log(`  Anchored check: ${anchored ? "yes" : "no"}\n`);
-  }
-
-  // LEDGER-A-005: BEFORE any trust logic, assert the LOCAL ledger has not been truncated/reordered
-  // relative to the committed anchor manifests. Runs on the local path (independent of --anchored)
-  // because the exploit accepts a post-revocation release WITHOUT --anchored — the §12.1 derive-stricter
-  // window defence cannot see a DELETED KeyRevocation, but a dropped/reordered anchored event breaks the
-  // pinned Merkle root. Remote verification independently commits to order via the on-chain --anchored
-  // path, so this LOCAL-only check does not double-fail there.
-  //
-  // Composition with the per-release anchor path (do not double-fail / do not preempt established
-  // verdicts): a "ledger-tamper" category (truncation/reorder/removed anchored event) is ALWAYS a hard
-  // early FAIL — that is the LEDGER-A-005 exploit, and the per-release --anchored path cannot see it for
-  // partitions other than the release's own (or at all without --anchored). A "manifest-issue" category
-  // (forged manifest root or unsupported algo, with the ledger slice intact) is DEFERRED to the
-  // per-release anchor path when that path will run (anchored || anchoredOrLocal), so its richer verdict
-  // shape (rootMatch:false / unsupportedAlgo UNVERIFIED) is preserved; otherwise we still hard-fail it.
-  const immutability = checkLedgerImmutability(events, opts);
-  const deferToAnchorPath = immutability.category === "manifest-issue" && (anchored || anchoredOrLocal);
-  if (!immutability.ok && !deferToAnchorPath) {
-    result.ok = false;
-    // FC1: a tampered local ledger is hard tampering -> FAIL (exit 1). Surface a machine-readable
-    // gate failure so a CI consumer reading result.gate.failures sees the cause.
-    result.gate = {
-      status: "FAIL",
-      failures: [{
-        check: "ledger.immutability",
-        reason: immutability.reason,
-        hint: "The local ledger no longer matches a committed anchor manifest (an anchored event was " +
-          "removed, reordered, or modified). Re-clone the ledger from a trusted source and re-verify.",
-      }],
-    };
-    result.anchor = { immutabilityValid: false, manifest: immutability.file, reason: immutability.reason };
-    if (human) {
-      console.error(`  Ledger immutability: FAIL — ${immutability.reason}`);
-      console.log(`\n  Verification: FAIL — ${immutability.reason}\n`);
-    }
-    return { result, status: "FAIL" };
-  }
-
-  // 1. Find ReleasePublished event
-  const release = events.find(ev =>
-    ev.type === "ReleasePublished" && ev.repo === repo && ev.version === version
-  );
-  if (!release) {
-    if (human) console.error(`  ReleasePublished event not found for ${repo}@${version}`);
-    // FC1: a missing release is a usage error (wrong --repo/--version) -> exit 2.
-    return { result: { ok: false, repo, version, error: `ReleasePublished not found for ${repo}@${version}`, hint: "Check the --repo and --version values, and confirm the release has been broadcast to the ledger." }, status: "ERROR" };
-  }
-
-  result.release = {
-    timestamp: release.timestamp,
-    commit: release.commit,
-    artifacts: (release.artifacts || []).length,
-    canonicalHash: release.signature?.canonicalHash,
+  const { useLocal, root } = resolveLocalTarget({ local, localDir });
+  const ownsCtx = !ctx;
+  const activeCtx = ctx || createVerifyContext();
+  const opts = {
+    local: useLocal,
+    root,
+    ledgerUrl,
+    nodesUrl,
+    manifestsUrl,
+    policyUrl,
+    ctx: activeCtx,
+    ...(_clientFactory ? { _clientFactory } : {}),
   };
 
-  // 2. Verify signature (D1: repo-bound)
-  if (human) progress("2/4", "Discovering keys...");
-  if (!release?.signature?.keyId) {
-    // FC1: a release broadcast without any signature is a hard trust defect -> FAIL (exit 1).
-    const reason = "release event missing signature or keyId";
-    const hint = "The release was broadcast without a signature. Re-broadcast it signed by the repo's registered key.";
-    if (human) console.error(`  Release event missing signature or keyId`);
-    return {
-      result: {
+  try {
+    if (human) progress("1/4", "Loading events...");
+    let events;
+    if (preloadedEvents) {
+      events = preloadedEvents;
+    } else {
+      try {
+        events = await loadEvents(opts);
+      } catch (e) {
+        const isTimeout = e.message?.includes('Timeout') || e.message?.includes('timeout') || e.message?.includes('AbortError');
+        const isNetwork = e.message?.includes('fetch') || e.message?.includes('ENOTFOUND');
+        const msg = isNetwork || isTimeout
+          ? `Network unavailable. Use --local with a local ledger clone for offline verification. (${e.message})`
+          : e.message;
+        const hint = isTimeout
+          ? "Try --local with a local ledger clone, or set REPOMESH_FETCH_TIMEOUT"
+          : isNetwork ? "Check your network connection, or use --local with a local ledger clone" : undefined;
+        if (human) {
+          console.error(`Error: ${msg}`);
+          if (hint) console.error(`Hint: ${hint}`);
+        }
+        // FC1: a load/network failure is an environment error -> exit 2, not a trust FAIL.
+        return pack({ ok: false, repo, version, error: msg, ...(hint ? { hint } : {}) }, "ERROR");
+      }
+    }
+
+    if (events.length === 0) {
+      if (human) console.error("Error: No ledger events found.");
+      // FC1: empty/unreachable ledger is a usage/environment error -> exit 2.
+      return pack({ ok: false, repo, version, error: "No ledger events found.", hint: "Verify the ledger URL, or use --local inside a RepoMesh checkout." }, "ERROR");
+    }
+
+    const result = { ok: true, repo, version, release: null, attestations: [], anchor: null, gate: null };
+
+    if (human) {
+      console.log(`\nVerifying release: ${repo}@${version}`);
+      console.log(`  Mode: ${useLocal ? "local (dev)" : "remote"}`);
+      console.log(`  Anchored check: ${anchored ? "yes" : "no"}\n`);
+    }
+
+    // LEDGER-A-005: BEFORE any trust logic, assert the LOCAL ledger has not been truncated/reordered
+    // relative to the committed anchor manifests. Cached per (events, manifestsDir) on activeCtx.
+    const immutability = checkLedgerImmutability(events, opts);
+    const deferToAnchorPath = immutability.category === "manifest-issue" && (anchored || anchoredOrLocal);
+    if (!immutability.ok && !deferToAnchorPath) {
+      result.ok = false;
+      result.gate = {
+        status: "FAIL",
+        failures: [{
+          check: "ledger.immutability",
+          reason: immutability.reason,
+          hint: "The local ledger no longer matches a committed anchor manifest (an anchored event was " +
+            "removed, reordered, or modified). Re-clone the ledger from a trusted source and re-verify.",
+        }],
+      };
+      result.anchor = { immutabilityValid: false, manifest: immutability.file, reason: immutability.reason };
+      if (human) {
+        console.error(`  Ledger immutability: FAIL — ${immutability.reason}`);
+        console.log(`\n  Verification: FAIL — ${immutability.reason}\n`);
+      }
+      return pack(result, "FAIL");
+    }
+
+    // 1. Find ReleasePublished event
+    const release = events.find(ev =>
+      ev.type === "ReleasePublished" && ev.repo === repo && ev.version === version
+    );
+    if (!release) {
+      if (human) console.error(`  ReleasePublished event not found for ${repo}@${version}`);
+      // FC1: a missing release is a usage error (wrong --repo/--version) -> exit 2.
+      return pack({ ok: false, repo, version, error: `ReleasePublished not found for ${repo}@${version}`, hint: "Check the --repo and --version values, and confirm the release has been broadcast to the ledger." }, "ERROR");
+    }
+
+    result.release = {
+      timestamp: release.timestamp,
+      commit: release.commit,
+      artifacts: (release.artifacts || []).length,
+      canonicalHash: release.signature?.canonicalHash,
+    };
+
+    // 2. Verify signature (D1: repo-bound)
+    if (human) progress("2/4", "Discovering keys...");
+    if (!release?.signature?.keyId) {
+      const reason = "release event missing signature or keyId";
+      const hint = "The release was broadcast without a signature. Re-broadcast it signed by the repo's registered key.";
+      if (human) console.error(`  Release event missing signature or keyId`);
+      return pack({
         ok: false, repo, version, error: `Release event missing signature or keyId`, hint,
         gate: { status: "FAIL", failures: [{ check: "signature.chain", reason, hint }] },
-      },
-      status: "FAIL",
-    };
-  }
-  if (human) progress("3/4", "Verifying signature...");
-  // Key-lifecycle window gate (contract §5.3): thread the loaded events so a windowed (rotated /
-  // revoked / compromised) signing key is rejected at its trusted signature time. The ONLINE CLI
-  // path consults the XRPL anchor close-time (rung-1); offline/local falls to the sync ladder.
-  // `online` is false when running against a local checkout or when offline is forced.
-  const forceOffline = process.env.REPOMESH_FORCE_OFFLINE === "1" || process.env.REPOMESH_OFFLINE === "1";
-  const online = !useLocal && !forceOffline;
-  const keyOpts = { events, online };
-  const sigResult = await verifySignature(release, opts, keyOpts);
-  result.release.signatureValid = sigResult.ok;
-  result.release.signerNode = sigResult.ok ? sigResult.nodeId : null;
-  result.release.keyId = release.signature.keyId;
-  if (sigResult.signatureTime) {
-    result.release.signatureTime = sigResult.signatureTime;
-  }
-
-  if (!sigResult.ok) {
-    result.ok = false;
-    result.release.signatureReason = sigResult.reason;
-    if (sigResult.hint) result.release.hint = sigResult.hint;
-    // B-OBS-01: a signature failure is the headline UNVERIFIED cause — record it in the gate
-    // failures[] too so a CI consumer reading result.gate.failures sees it (not only release.*).
-    result.gate = {
-      status: "FAIL",
-      failures: [{
-        check: "signature.chain",
-        reason: sigResult.reason,
-        hint: sigResult.hint || "The release signature did not verify. Confirm the signing key is registered under the release repo's node.json.",
-      }],
-    };
-    if (human) {
-      console.error(`    Signature: FAILED (${sigResult.reason})`);
-      if (sigResult.hint) console.error(`    Hint: ${sigResult.hint}`);
-      console.log(`\n  Verification: FAIL — ${sigResult.reason}\n`);
+      }, "FAIL");
     }
-    // FC1: an invalid/forged release signature is a hard trust FAIL -> exit 1.
-    return { result, status: "FAIL" };
-  }
+    if (human) progress("3/4", "Verifying signature...");
+    const forceOffline = process.env.REPOMESH_FORCE_OFFLINE === "1" || process.env.REPOMESH_OFFLINE === "1";
+    const online = !useLocal && !forceOffline;
+    const keyOpts = { events, online };
+    const sigResult = await verifySignature(release, opts, keyOpts);
+    result.release.signatureValid = sigResult.ok;
+    result.release.signerNode = sigResult.ok ? sigResult.nodeId : null;
+    result.release.keyId = release.signature.keyId;
+    if (sigResult.signatureTime) {
+      result.release.signatureTime = sigResult.signatureTime;
+    }
 
-  const releaseSignerNode = sigResult.nodeId;
+    if (!sigResult.ok) {
+      result.ok = false;
+      result.release.signatureReason = sigResult.reason;
+      if (sigResult.hint) result.release.hint = sigResult.hint;
+      result.gate = {
+        status: "FAIL",
+        failures: [{
+          check: "signature.chain",
+          reason: sigResult.reason,
+          hint: sigResult.hint || "The release signature did not verify. Confirm the signing key is registered under the release repo's node.json.",
+        }],
+      };
+      if (human) {
+        console.error(`    Signature: FAILED (${sigResult.reason})`);
+        if (sigResult.hint) console.error(`    Hint: ${sigResult.hint}`);
+        console.log(`\n  Verification: FAIL — ${sigResult.reason}\n`);
+      }
+      return pack(result, "FAIL");
+    }
 
-  if (human) {
-    console.log(`  Release event found: ${release.timestamp}`);
-    console.log(`    Commit:    ${release.commit}`);
-    console.log(`    Artifacts: ${(release.artifacts || []).length}`);
-    console.log(`    Signature: VALID (keyId=${release.signature.keyId}, node=${releaseSignerNode})`);
-  }
+    const releaseSignerNode = sigResult.nodeId;
 
-  // 3. Index + verify attestations, select latest by ledger index per (type, signerNode) — CLI-003.
-  const rawAttestations = events
-    .map((ev, ledgerIndex) => ({ att: ev, ledgerIndex }))
-    .filter(({ att }) =>
-      att.type === "AttestationPublished" && att.repo === repo && att.version === version
-    );
+    if (human) {
+      console.log(`  Release event found: ${release.timestamp}`);
+      console.log(`    Commit:    ${release.commit}`);
+      console.log(`    Artifacts: ${(release.artifacts || []).length}`);
+      console.log(`    Signature: VALID (keyId=${release.signature.keyId}, node=${releaseSignerNode})`);
+    }
 
-  // Map: type -> Map(signerNode -> { result, signatureValid, timestamp, signerNode, ledgerIndex })
-  const byType = new Map();
-  const invalidTypes = new Set();
-  const independentSigners = new Set();
-  const policyState = await preloadVerifierPolicy(opts);
+    // Resolve profile early so profileOverrides from verifier.policy.json apply consistently
+    // to both independent-witness recognition and the attestation gate (R12).
+    const profileId = loadProfileId(repo, opts);
+    const profileDef = loadProfileDef(profileId);
+    const required = requiredAttestationTypes(profileDef);
 
-  for (const { att, ledgerIndex } of rawAttestations) {
-    // Key-lifecycle window gate also applies to attestation signers (contract §5.3): a windowed
-    // attestor key out of its window resolves to no key, so the attestation is excluded.
-    const sigOk = await verifySignature(att, opts, keyOpts);
-    const signerNode = sigOk.ok ? sigOk.nodeId : null;
-    const ts = att.timestamp || "";
-    const types = new Set((att.attestations || []).map(a => a.type));
-    const noteLines = String(att.notes || "").split("\n").filter(Boolean);
-    for (const t of types) {
-      // result is encoded in notes like "type: pass|warn|fail — ..." matching this attestation's type
-      let attResult = "unknown";
-      for (const line of noteLines) {
-        const noteMatch = line.match(/^([^:]+):\s*(pass|warn|fail)/);
-        if (noteMatch && noteMatch[1].trim() === t) {
-          attResult = noteMatch[2];
-          break;
+    // 3. Index + verify attestations, select latest by ledger index per (type, signerNode) — CLI-003.
+    const rawAttestations = events
+      .map((ev, ledgerIndex) => ({ att: ev, ledgerIndex }))
+      .filter(({ att }) =>
+        att.type === "AttestationPublished" && att.repo === repo && att.version === version
+      );
+
+    // Map: type -> Map(signerNode -> { result, signatureValid, timestamp, signerNode, ledgerIndex })
+    const byType = new Map();
+    const invalidTypes = new Set();
+    const independentSigners = new Set();
+    const policyState = await preloadVerifierPolicy(opts);
+
+    for (const { att, ledgerIndex } of rawAttestations) {
+      const sigOk = await verifySignature(att, opts, keyOpts);
+      const signerNode = sigOk.ok ? sigOk.nodeId : null;
+      const ts = att.timestamp || "";
+      const types = new Set((att.attestations || []).map(a => a.type));
+      const noteLines = String(att.notes || "").split("\n").filter(Boolean);
+      for (const t of types) {
+        let attResult = "unknown";
+        for (const line of noteLines) {
+          const noteMatch = line.match(/^([^:]+):\s*(pass|warn|fail)/);
+          if (noteMatch && noteMatch[1].trim() === t) {
+            attResult = noteMatch[2];
+            break;
+          }
+        }
+        if (!sigOk.ok || !signerNode) {
+          invalidTypes.add(t);
+        }
+        selectLatestVerdictPerSigner(byType, t, signerNode, {
+          result: attResult,
+          signatureValid: sigOk.ok,
+          timestamp: ts,
+          signerNode,
+          ledgerIndex,
+        });
+        if (
+          sigOk.ok &&
+          signerNode &&
+          signerNode !== releaseSignerNode &&
+          Object.hasOwn(BUNDLED_CHECK_POLICIES, t) &&
+          isSignerTrustedForCheck(signerNode, checkPolicyForCli(t, policyState, profileId))
+        ) {
+          independentSigners.add(signerNode);
         }
       }
-      if (!sigOk.ok || !signerNode) {
-        invalidTypes.add(t);
-      }
-      selectLatestVerdictPerSigner(byType, t, signerNode, {
-        result: attResult,
-        signatureValid: sigOk.ok,
-        timestamp: ts,
-        signerNode,
-        ledgerIndex,
-      });
-      if (
-        sigOk.ok &&
-        signerNode &&
-        signerNode !== releaseSignerNode &&
-        Object.hasOwn(BUNDLED_CHECK_POLICIES, t) &&
-        isSignerTrustedForCheck(signerNode, checkPolicyForCli(t, policyState))
-      ) {
-        independentSigners.add(signerNode);
+    }
+
+    // Flatten the selected (latest-per-signer) attestations for reporting.
+    const selected = [];
+    for (const [type, perSigner] of byType) {
+      for (const [, sel] of perSigner) {
+        selected.push({ type, ...sel });
       }
     }
-  }
+    result.attestations = selected.map(s => ({
+      type: s.type, result: s.result, signatureValid: s.signatureValid, signerNode: s.signerNode,
+    }));
 
-  // Flatten the selected (latest-per-signer) attestations for reporting.
-  const selected = [];
-  for (const [type, perSigner] of byType) {
-    for (const [, sel] of perSigner) {
-      selected.push({ type, ...sel });
-    }
-  }
-  result.attestations = selected.map(s => ({
-    type: s.type, result: s.result, signatureValid: s.signatureValid, signerNode: s.signerNode,
-  }));
-
-  if (human) {
-    console.log(`\n  Attestations (${result.attestations.length} selected, latest-per-signer):`);
-    for (const a of result.attestations) {
-      console.log(`    ${a.signatureValid ? "VALID" : "FAIL"}  ${a.type}: ${a.result}${a.signerNode ? ` (${a.signerNode})` : ""}`);
-    }
-  }
-
-  // 4. Attestation GATE driven by the repo trust profile (D5 — headline CLI-001 + CLI-003).
-  const profileId = loadProfileId(repo, opts);
-  const profileDef = loadProfileDef(profileId);
-  const required = requiredAttestationTypes(profileDef);
-
-  const gate = {
-    profile: profileId,
-    requiredTypes: required,
-    satisfied: [],
-    failures: [],
-    independentAttestors: [...independentSigners],
-    status: "PASS",
-  };
-  if (!policyState.ok) {
-    gate.policyError = policyState.error;
-    result.policyError = policyState.error;
-    gate.failures.push({
-      check: "verifier.policy",
-      type: "verifier.policy",
-      reason: policyState.error.reason,
-      hint: policyState.error.hint,
-    });
-  }
-
-  // For each required attestation type: must be PRESENT, with a selected result `pass`
-  // AND signatureValid:true from at least one signer allowed for that check. Any selected fail/invalid -> fail.
-  for (const type of required) {
-    const checkPolicy = checkPolicyForCli(type, policyState);
-    const perSigner = byType.get(type);
-    const relevant = perSigner
-      ? [...perSigner.values()].filter(
-          sel => sel.signatureValid && isSignerTrustedForCheck(sel.signerNode, checkPolicy)
-        )
-      : [];
-    // `signature.chain` is satisfied STRUCTURALLY by a valid release signature that
-    // chains to a key registered under the release's own repo (D1) — the release's own
-    // signature IS the signature chain. It does not require a separate attestation event.
-    // (An explicit signature.chain attestation, if present from an allowed signer, is still honored below.)
-    if (type === "signature.chain" && result.release.signatureValid && relevant.length === 0 && !invalidTypes.has(type)) {
-      gate.satisfied.push(type);
-      continue;
-    }
-    if (relevant.length === 0) {
-      // B-OBS-01: every failure carries `check` (machine-readable) + `reason` + `hint` (how to
-      // fix). `type` is retained for backward compatibility with existing consumers/tests.
-      const reason = "missing";
-      gate.failures.push({ check: type, type, reason, hint: hintForFailure({ type, reason }) });
-      continue;
-    }
-    let anyPass = false;
-    let anyHardFail = false;
-    for (const sel of relevant) {
-      if (!sel.signatureValid) { anyHardFail = true; continue; }
-      if (sel.result === "fail") { anyHardFail = true; continue; }
-      if (sel.result === "pass") anyPass = true;
-    }
-    if (anyHardFail) {
-      const reason = "selected attestation failed or has invalid signature";
-      gate.failures.push({ check: type, type, reason, hint: hintForFailure({ type, reason }) });
-    } else if (anyPass) {
-      gate.satisfied.push(type);
-    } else {
-      const reason = "no passing attestation (warn/unknown only)";
-      gate.failures.push({ check: type, type, reason, hint: hintForFailure({ type, reason }) });
-    }
-  }
-
-  // Also surface any selected attestation (even non-required) that is a hard fail from a signer allowed for that check.
-  for (const a of result.attestations) {
-    if (
-      a.signatureValid &&
-      a.result === "fail" &&
-      isSignerTrustedForCheck(a.signerNode, checkPolicyForCli(a.type, policyState))
-    ) {
-      const reason = "attestation result=fail";
-      gate.failures.push({ check: a.type, type: a.type, reason, hint: hintForFailure({ type: a.type, reason }) });
-    }
-  }
-
-  // Independence (D5): a release needs >=1 INDEPENDENT witness — either an attestation
-  // signed by a node other than the release signer, OR a verified on-chain anchor (the
-  // XRPL anchor account is itself an independent third party). A release with only a
-  // self-signature and no independent witness is UNVERIFIED, never PASS.
-  //
-  // Hard failures (missing/failing required attestations, failing attestations) are FAIL
-  // regardless of independence. The independence decision is finalized AFTER the anchor
-  // step so a baseline self-signed release + verified anchor can legitimately PASS.
-  const hasIndependentAttestor = independentSigners.size > 0;
-
-  if (gate.failures.length > 0) {
-    gate.status = "FAIL";
-    result.ok = false;
-  }
-
-  result.gate = gate;
-
-  if (human) {
-    console.log(`\n  Trust gate (profile=${profileId}): ${gate.status === "FAIL" ? "FAIL" : "(pending independence/anchor)"}`);
-    if (required.length) console.log(`    Required: ${required.join(", ")}`);
-    if (gate.satisfied.length) console.log(`    Satisfied: ${gate.satisfied.join(", ")}`);
-    for (const f of gate.failures) {
-      console.log(`    MISSING/FAILED: ${f.type} (${f.reason})`);
-      if (f.hint) console.log(`      Hint: ${f.hint}`);
-    }
-    console.log(`    Independent attestors: ${hasIndependentAttestor ? [...independentSigners].join(", ") : "NONE"}`);
-  }
-
-  // 5. Anchor verification (D4)
-  if (human) progress("4/4", "Checking anchor...");
-  let anchorXrplVerified = false;
-  // D18: tracks whether the anchor EVENT carried a valid signature from a bundled trusted
-  // attestor/anchor node. The --anchored-or-local witness path requires this so a forged
-  // (non-trusted-signer) anchor cannot flip UNVERIFIED->PASS.
-  let anchorSignerTrusted = false;
-  if (anchored) {
-    const releaseHash = release.signature.canonicalHash;
     if (human) {
-      console.log(`\n  Anchor verification:`);
-      console.log(`    Release canonicalHash: ${releaseHash}`);
-    }
-
-    const anchorResult = await findAnchorForHash(events, releaseHash, opts);
-    if (!anchorResult) {
-      // CLI-002: --anchored claimed but no anchor -> fail closed.
-      const reason = "no anchor partition contains this release";
-      const hint = "This release has not been anchored to the XRPL ledger yet. Drop --anchored, or wait for the next anchor cycle.";
-      result.ok = false;
-      result.anchor = { anchored: false, reason, hint };
-      result.gate.status = "UNVERIFIED";
-      result.gate.failures.push({ check: "anchor", reason: `anchor-not-found: ${reason}`, hint });
-      if (human) {
-        console.error(`    NOT anchored: ${reason} (--anchored requires a verified anchor)`);
-        console.error(`    Hint: ${hint}`);
-        console.log(`\n  Verification: UNVERIFIED — ${reason}\n`);
+      console.log(`\n  Attestations (${result.attestations.length} selected, latest-per-signer):`);
+      for (const a of result.attestations) {
+        console.log(`    ${a.signatureValid ? "VALID" : "FAIL"}  ${a.type}: ${a.result}${a.signerNode ? ` (${a.signerNode})` : ""}`);
       }
-      // FC1: anchor-not-found is the soft UNVERIFIED path -> exit 3 (default).
-      return { result, status: "UNVERIFIED" };
     }
 
-    const { anchor: anchorEvent, manifest, meta, leaves } = anchorResult;
-
-    // D18: the anchor EVENT itself must pass the shared isBundledTrustedAnchorEvent
-    // gate (honouring key windows and ledger order in both --local and remote mode, failing closed
-    // when events or nodes needed to place and judge the anchor cannot be loaded).
-    const anchorTrust = await evaluateAnchorTrust(anchorEvent, events, opts);
-    anchorSignerTrusted = anchorTrust.trusted;
-    // B-OBS-03: when the anchor event's signature fails / its signer is not allowlisted, capture
-    // WHY so result.anchor can surface it. A trusted signer leaves this null.
-    const anchorSignerReason = anchorSignerTrusted ? null : anchorTrust.reason;
-
-    // 5a. Manifest hash integrity.
-    const { manifestHash: mh, ...base } = manifest;
-    const recomputedMh = crypto.createHash("sha256").update(canonicalize(base), "utf8").digest("hex");
-    if (recomputedMh !== mh) {
-      result.ok = false;
-      const reason = "manifest hash does not match its contents";
-      const hint = "The anchor manifest is internally inconsistent (its declared manifestHash does not match its body). Do not trust this anchor.";
-      result.anchor = { anchored: true, manifestValid: false, reason, hint };
-      // FC1: a self-inconsistent anchor manifest is tampering -> hard FAIL (exit 1).
-      result.gate.status = "FAIL";
-      result.gate.failures.push({ check: "anchor.manifest", reason, hint });
-      if (human) {
-        console.error(`    ManifestHash: MISMATCH`);
-        console.error(`    Hint: ${hint}`);
-      }
-      return { result, status: "FAIL" };
-    }
-
-    // 5b. D4 step 2: recompute the Merkle root from leaves (algo-dispatched) and assert == manifest.root.
-    // B-FP-01: distinguish a future/unknown algo (this CLI can't verify it — "upgrade") from a
-    // genuine root MISMATCH (which implies tampering). An unsupported algo is reported as its
-    // own failure cause and never masqueraded as a tamper MISMATCH.
-    if (!isSupportedMerkleAlgo(manifest.algo)) {
-      const reason = `unsupported merkle algo ${manifest.algo} — upgrade CLI`;
-      const hint = `This release was anchored with merkle algorithm '${manifest.algo}', which this version of repomesh cannot recompute. Upgrade: npm install -g @mcptoolshop/repomesh@latest`;
-      result.ok = false;
-      result.anchor = { anchored: true, manifestValid: true, algo: manifest.algo, unsupportedAlgo: true, reason, hint };
-      result.gate.status = "UNVERIFIED";
-      result.gate.failures.push({ check: "anchor.merkle", reason, hint });
-      if (human) {
-        console.error(`    Merkle root: ${reason}`);
-        console.error(`    Hint: ${hint}`);
-        console.log(`\n  Verification: UNVERIFIED — ${reason}\n`);
-      }
-      // FC1: an unverifiable (future) algo is the soft UNVERIFIED path -> exit 3.
-      return { result, status: "UNVERIFIED" };
-    }
-    let recomputedRoot = null;
-    try {
-      recomputedRoot = merkleRootForAlgo(leaves, manifest.algo);
-    } catch (e) { debugLog(`merkle recompute failed: ${e.message}`); }
-    const rootMatch = recomputedRoot === manifest.root;
-    if (!rootMatch) {
-      result.ok = false;
-      const reason = "recomputed merkle root does not match the manifest root";
-      const hint = "The anchored leaves do not reproduce the manifest's root. The ledger may have been altered, or this is the wrong partition. Do not trust this release.";
-      result.anchor = { anchored: true, manifestValid: true, rootMatch: false, reason, hint };
-      // FC1: a root mismatch is tampering -> hard FAIL (exit 1).
-      result.gate.status = "FAIL";
-      result.gate.failures.push({ check: "anchor.merkle", reason, hint });
-      if (human) {
-        console.error(`    Merkle root: MISMATCH (recomputed != manifest.root)`);
-        console.error(`    Hint: ${hint}`);
-      }
-      return { result, status: "FAIL" };
-    }
-
-    // 5c. D4 step 3/4: XRPL on-chain verification when txHash present + online.
-    let xrplVerified = false;
-    let xrplReason = null;
-    // Offline is forced by either env name — REPOMESH_FORCE_OFFLINE (the standardized name) or the
-    // legacy REPOMESH_OFFLINE used by tools/verify-release.mjs — so both CLI copies honor the same
-    // operator signal regardless of which one is set (LOW: env-var unification across copies).
-    const forceOffline = process.env.REPOMESH_FORCE_OFFLINE === "1" || process.env.REPOMESH_OFFLINE === "1";
-    if (meta.txHash && !forceOffline) {
-      try {
-        const xr = await verifyAnchorTx({
-          tx: meta.txHash,
-          network: meta.network || manifest.network || "testnet",
-          expect: { r: manifest.root, h: manifest.manifestHash, c: leaves.length },
-          opts,
-        });
-        xrplVerified = xr.ok;
-        if (!xr.ok) xrplReason = xr.reason;
-      } catch (e) {
-        xrplReason = `XRPL fetch failed: ${e.message}`;
-        debugLog(xrplReason);
-      }
-    } else if (meta.txHash) {
-      xrplReason = "offline (XRPL NOT verified)";
-    } else {
-      xrplReason = "no txHash in anchor (local-manifest-only)";
-    }
-    anchorXrplVerified = xrplVerified;
-
-    result.anchor = {
-      anchored: true, manifestValid: true, rootMatch: true,
-      partition: manifest.partitionId, root: manifest.root,
-      manifestHash: manifest.manifestHash,
-      txHash: meta.txHash || null, network: meta.network || null,
-      xrplVerified,
-      signerTrusted: anchorSignerTrusted, // D18: anchor event signed by a bundled trusted node
-      // B-OBS-03: when the anchor signer is NOT trusted, surface exactly why (invalid sig vs
-      // non-allowlisted node). A trusted signer omits this field.
-      ...(anchorSignerReason ? { signerReason: anchorSignerReason } : {}),
-      ...(anchorTrust.nodeId ? { signerNode: anchorTrust.nodeId } : {}),
-      ...(xrplReason ? { xrplReason } : {}),
+    // 4. Attestation GATE driven by the repo trust profile + verifier policy profileOverrides.
+    const gate = {
+      profile: profileId,
+      requiredTypes: required,
+      satisfied: [],
+      failures: [],
+      independentAttestors: [...independentSigners],
+      status: "PASS",
     };
-
-    // Strict --anchored requires real on-chain verification. Without it (offline or
-    // tx invalid), it is a FAIL unless --anchored-or-local relaxes the requirement.
-    if (!xrplVerified && !anchoredOrLocal) {
-      const hint = "Re-run online for on-chain XRPL verification, or use --anchored-or-local to accept the locally-recomputed manifest.";
-      result.ok = false;
-      result.gate.status = "UNVERIFIED";
-      result.gate.failures.push({ check: "anchor.xrpl", reason: `XRPL not verified: ${xrplReason || "offline"}`, hint });
-      if (human) {
-        console.error(`    anchored: local-manifest-only (XRPL NOT verified${xrplReason ? `: ${xrplReason}` : ""})`);
-        console.error(`    Hint: ${hint}`);
-        console.log(`\n  Verification: UNVERIFIED — XRPL not verified${xrplReason ? `: ${xrplReason}` : ""}\n`);
-      }
-      // FC1: strict --anchored without on-chain verification is the soft UNVERIFIED path -> exit 3.
-      return { result, status: "UNVERIFIED" };
+    if (!policyState.ok) {
+      gate.policyError = policyState.error;
+      result.policyError = policyState.error;
+      gate.failures.push({
+        check: "verifier.policy",
+        type: "verifier.policy",
+        reason: policyState.error.reason,
+        hint: policyState.error.hint,
+      });
     }
+
+    for (const type of required) {
+      const checkPolicy = checkPolicyForCli(type, policyState, profileId);
+      const perSigner = byType.get(type);
+      const relevant = perSigner
+        ? [...perSigner.values()].filter(
+            sel => sel.signatureValid && isSignerTrustedForCheck(sel.signerNode, checkPolicy)
+          )
+        : [];
+      if (type === "signature.chain" && result.release.signatureValid && relevant.length === 0 && !invalidTypes.has(type)) {
+        gate.satisfied.push(type);
+        continue;
+      }
+      if (relevant.length === 0) {
+        const reason = "missing";
+        gate.failures.push({ check: type, type, reason, hint: hintForFailure({ type, reason }) });
+        continue;
+      }
+      const quorum = Number.isInteger(checkPolicy.quorum) && checkPolicy.quorum >= 1 ? checkPolicy.quorum : 1;
+      const conflictPolicy = checkPolicy.conflictPolicy || "fail-wins";
+      let passCount = 0;
+      let warnCount = 0;
+      let failCount = 0;
+      for (const sel of relevant) {
+        if (!sel.signatureValid) { failCount++; continue; }
+        if (sel.result === "fail") { failCount++; continue; }
+        if (sel.result === "pass") passCount++;
+        else if (sel.result === "warn") warnCount++;
+      }
+      if (conflictPolicy === "quorum-pass") {
+        if (passCount >= quorum) {
+          gate.satisfied.push(type);
+        } else {
+          const reason = failCount > 0
+            ? "selected attestation failed or has invalid signature"
+            : `quorum not met (${passCount}/${quorum} passing attestations)`;
+          gate.failures.push({ check: type, type, reason, hint: hintForFailure({ type, reason }) });
+        }
+      } else if (conflictPolicy === "majority") {
+        if (passCount > failCount && passCount > warnCount && passCount >= quorum) {
+          gate.satisfied.push(type);
+        } else {
+          const reason = failCount > 0
+            ? "selected attestation failed or has invalid signature"
+            : passCount > 0 && passCount < quorum
+              ? `quorum not met (${passCount}/${quorum} passing attestations)`
+              : "no passing attestation (warn/unknown only)";
+          gate.failures.push({ check: type, type, reason, hint: hintForFailure({ type, reason }) });
+        }
+      } else {
+        // Default: fail-wins
+        if (failCount > 0) {
+          const reason = "selected attestation failed or has invalid signature";
+          gate.failures.push({ check: type, type, reason, hint: hintForFailure({ type, reason }) });
+        } else if (passCount >= quorum) {
+          gate.satisfied.push(type);
+        } else if (passCount > 0) {
+          const reason = `quorum not met (${passCount}/${quorum} passing attestations)`;
+          gate.failures.push({ check: type, type, reason, hint: hintForFailure({ type, reason }) });
+        } else {
+          const reason = "no passing attestation (warn/unknown only)";
+          gate.failures.push({ check: type, type, reason, hint: hintForFailure({ type, reason }) });
+        }
+      }
+    }
+
+    // Also surface any selected attestation (even non-required) that is a hard fail from a signer allowed for that check.
+    for (const a of result.attestations) {
+      const cp = checkPolicyForCli(a.type, policyState, profileId);
+      if (
+        a.signatureValid &&
+        a.result === "fail" &&
+        cp.conflictPolicy !== "majority" &&
+        cp.conflictPolicy !== "quorum-pass" &&
+        isSignerTrustedForCheck(a.signerNode, cp)
+      ) {
+        const reason = "attestation result=fail";
+        gate.failures.push({ check: a.type, type: a.type, reason, hint: hintForFailure({ type: a.type, reason }) });
+      }
+    }
+
+    const hasIndependentAttestor = independentSigners.size > 0;
+
+    if (gate.failures.length > 0) {
+      gate.status = "FAIL";
+      result.ok = false;
+    }
+
+    result.gate = gate;
 
     if (human) {
-      console.log(`    Partition:    ${manifest.partitionId}`);
-      console.log(`    Root:         ${manifest.root} (recomputed MATCH)`);
-      console.log(`    ManifestHash: VERIFIED`);
-      if (meta.txHash) console.log(`    XRPL tx:      ${meta.txHash} (${xrplVerified ? "VERIFIED on-chain" : "NOT verified"})`);
-    }
-  }
-
-  // 6. Finalize the gate verdict now that anchor status is known.
-  if (gate.status !== "FAIL") {
-    // An anchor counts as an independent witness when it is XRPL-verified (the trusted XRPL
-    // anchor ACCOUNT is the independent third party — D4), OR when the operator explicitly
-    // accepted a locally-recomputed anchor via --anchored-or-local AND the anchor EVENT was
-    // signed by a bundled trusted attestor/anchor node (D18). A forged/unsigned anchor whose
-    // local manifest happens to recompute is NOT a witness — it cannot flip UNVERIFIED->PASS.
-    const anchorWitness = anchorXrplVerified ||
-      (anchoredOrLocal && result.anchor?.rootMatch === true && anchorSignerTrusted === true);
-    const hasIndependentWitness = hasIndependentAttestor || anchorWitness;
-    if (!hasIndependentWitness) {
-      // No independent attestor AND no on-chain-verified anchor -> UNVERIFIED, never PASS.
-      gate.status = "UNVERIFIED";
-      result.ok = false;
-      // B-OBS-01: record the precise independence cause so a CI consumer reading gate.failures
-      // sees WHY it's UNVERIFIED. If an anchor was checked but its signer wasn't trusted, name
-      // that (B-OBS-03 reason flows through here too); otherwise it's simply no witness at all.
-      const anchorReason = result.anchor?.signerReason;
-      gate.failures.push(anchorReason
-        ? {
-            check: "independence",
-            reason: `no independent witness — ${anchorReason}`,
-            hint: "The anchor signer is not a trusted RepoMesh attestor node, so it cannot witness this release. Wait for a trusted on-chain anchor, or obtain an independent attestation.",
-          }
-        : {
-            check: "independence",
-            reason: "no independent witness (self-signed only; no trusted attestation or verified anchor)",
-            hint: "A release needs at least one independent witness. Obtain an attestation signed by a trusted RepoMesh attestor, or verify it with --anchored once it is anchored on-chain.",
-          });
-    } else {
-      gate.status = "PASS";
-    }
-  }
-  result.gate = gate;
-
-  // Final human output (text format only). The structured emit (json/sarif/markdown) and the
-  // process exit are the caller's responsibility (verifyRelease / verifyAll).
-  if (human) {
-    if (anchored && result.anchor?.anchored) {
-      const a = result.anchor;
-      if (a.xrplVerified) {
-        console.log(`\n  Anchored: YES (partition=${a.partition}, tx=${a.txHash}, XRPL-verified)`);
-      } else {
-        console.log(`\n  Anchored: local-manifest-only (XRPL NOT verified)`);
+      console.log(`\n  Trust gate (profile=${profileId}): ${gate.status === "FAIL" ? "FAIL" : "(pending independence/anchor)"}`);
+      if (required.length) console.log(`    Required: ${required.join(", ")}`);
+      if (gate.satisfied.length) console.log(`    Satisfied: ${gate.satisfied.join(", ")}`);
+      for (const f of gate.failures) {
+        console.log(`    MISSING/FAILED: ${f.type} (${f.reason})`);
+        if (f.hint) console.log(`      Hint: ${f.hint}`);
       }
-    } else if (anchored) {
-      console.log(`\n  Anchored: NO`);
+      console.log(`    Independent attestors: ${hasIndependentAttestor ? [...independentSigners].join(", ") : "NONE"}`);
     }
-    // B-OBS-02: print the cause inline with the final verdict, not only buried earlier. For a
-    // non-PASS verdict the first gate failure is the headline reason an operator should see.
-    if (gate.status === "PASS") {
-      console.log(`\n  Verification: PASS\n`);
-    } else {
-      const primary = (gate.failures && gate.failures[0]) || null;
-      const cause = primary ? (primary.reason || primary.check) : "no independent witness";
-      console.log(`\n  Verification: ${gate.status} — ${cause}`);
-      if (primary?.hint) console.log(`  Hint: ${primary.hint}`);
-      console.log("");
-    }
-  }
 
-  return { result, status: gate.status };
+    // 5. Anchor verification (D4)
+    if (human) progress("4/4", "Checking anchor...");
+    let anchorXrplVerified = false;
+    let anchorSignerTrusted = false;
+    if (anchored) {
+      const releaseHash = release.signature.canonicalHash;
+      if (human) {
+        console.log(`\n  Anchor verification:`);
+        console.log(`    Release canonicalHash: ${releaseHash}`);
+      }
+
+      const anchorResult = await findAnchorForHash(events, releaseHash, opts);
+      if (!anchorResult) {
+        const reason = "no anchor partition contains this release";
+        const hint = "This release has not been anchored to the XRPL ledger yet. Drop --anchored, or wait for the next anchor cycle.";
+        result.ok = false;
+        result.anchor = { anchored: false, reason, hint };
+        result.gate.status = "UNVERIFIED";
+        result.gate.failures.push({ check: "anchor", reason: `anchor-not-found: ${reason}`, hint });
+        if (human) {
+          console.error(`    NOT anchored: ${reason} (--anchored requires a verified anchor)`);
+          console.error(`    Hint: ${hint}`);
+          console.log(`\n  Verification: UNVERIFIED — ${reason}\n`);
+        }
+        return pack(result, "UNVERIFIED");
+      }
+
+      const { anchor: anchorEvent, manifest, meta, leaves } = anchorResult;
+
+      const anchorTrust = await evaluateAnchorTrust(anchorEvent, events, opts);
+      anchorSignerTrusted = anchorTrust.trusted;
+      const anchorSignerReason = anchorSignerTrusted ? null : anchorTrust.reason;
+
+      // 5a. Manifest hash integrity.
+      const { manifestHash: mh, ...base } = manifest;
+      const recomputedMh = crypto.createHash("sha256").update(canonicalize(base), "utf8").digest("hex");
+      if (recomputedMh !== mh) {
+        result.ok = false;
+        const reason = "manifest hash does not match its contents";
+        const hint = "The anchor manifest is internally inconsistent (its declared manifestHash does not match its body). Do not trust this anchor.";
+        result.anchor = { anchored: true, manifestValid: false, reason, hint };
+        result.gate.status = "FAIL";
+        result.gate.failures.push({ check: "anchor.manifest", reason, hint });
+        if (human) {
+          console.error(`    ManifestHash: MISMATCH`);
+          console.error(`    Hint: ${hint}`);
+        }
+        return pack(result, "FAIL");
+      }
+
+      // 5b. D4 step 2: recompute the Merkle root from leaves (algo-dispatched) and assert == manifest.root.
+      if (!isSupportedMerkleAlgo(manifest.algo)) {
+        const reason = `unsupported merkle algo ${manifest.algo} — upgrade CLI`;
+        const hint = `This release was anchored with merkle algorithm '${manifest.algo}', which this version of repomesh cannot recompute. Upgrade: npm install -g @mcptoolshop/repomesh@latest`;
+        result.ok = false;
+        result.anchor = { anchored: true, manifestValid: true, algo: manifest.algo, unsupportedAlgo: true, reason, hint };
+        result.gate.status = "UNVERIFIED";
+        result.gate.failures.push({ check: "anchor.merkle", reason, hint });
+        if (human) {
+          console.error(`    Merkle root: ${reason}`);
+          console.error(`    Hint: ${hint}`);
+          console.log(`\n  Verification: UNVERIFIED — ${reason}\n`);
+        }
+        return pack(result, "UNVERIFIED");
+      }
+      let recomputedRoot = null;
+      try {
+        recomputedRoot = merkleRootForAlgo(leaves, manifest.algo);
+      } catch (e) { debugLog(`merkle recompute failed: ${e.message}`); }
+      const rootMatch = recomputedRoot === manifest.root;
+      if (!rootMatch) {
+        result.ok = false;
+        const reason = "recomputed merkle root does not match the manifest root";
+        const hint = "The anchored leaves do not reproduce the manifest's root. The ledger may have been altered, or this is the wrong partition. Do not trust this release.";
+        result.anchor = { anchored: true, manifestValid: true, rootMatch: false, reason, hint };
+        result.gate.status = "FAIL";
+        result.gate.failures.push({ check: "anchor.merkle", reason, hint });
+        if (human) {
+          console.error(`    Merkle root: MISMATCH (recomputed != manifest.root)`);
+          console.error(`    Hint: ${hint}`);
+        }
+        return pack(result, "FAIL");
+      }
+
+      // 5c. D4 step 3/4: XRPL on-chain verification when txHash present + online.
+      let xrplVerified = false;
+      let xrplReason = null;
+      const forceOfflineAnchor = process.env.REPOMESH_FORCE_OFFLINE === "1" || process.env.REPOMESH_OFFLINE === "1";
+      if (meta.txHash && !forceOfflineAnchor) {
+        try {
+          const xr = await verifyAnchorTx({
+            tx: meta.txHash,
+            network: meta.network || manifest.network || "testnet",
+            expect: { r: manifest.root, h: manifest.manifestHash, c: leaves.length },
+            opts,
+          });
+          xrplVerified = xr.ok;
+          if (!xr.ok) xrplReason = xr.reason;
+        } catch (e) {
+          xrplReason = `XRPL fetch failed: ${e.message}`;
+          debugLog(xrplReason);
+        }
+      } else if (meta.txHash) {
+        xrplReason = "offline (XRPL NOT verified)";
+      } else {
+        xrplReason = "no txHash in anchor (local-manifest-only)";
+      }
+      anchorXrplVerified = xrplVerified;
+
+      result.anchor = {
+        anchored: true, manifestValid: true, rootMatch: true,
+        partition: manifest.partitionId, root: manifest.root,
+        manifestHash: manifest.manifestHash,
+        txHash: meta.txHash || null, network: meta.network || null,
+        xrplVerified,
+        signerTrusted: anchorSignerTrusted,
+        ...(anchorSignerReason ? { signerReason: anchorSignerReason } : {}),
+        ...(anchorTrust.nodeId ? { signerNode: anchorTrust.nodeId } : {}),
+        ...(xrplReason ? { xrplReason } : {}),
+      };
+
+      if (!xrplVerified && !anchoredOrLocal) {
+        const hint = "Re-run online for on-chain XRPL verification, or use --anchored-or-local to accept the locally-recomputed manifest.";
+        result.ok = false;
+        result.gate.status = "UNVERIFIED";
+        result.gate.failures.push({ check: "anchor.xrpl", reason: `XRPL not verified: ${xrplReason || "offline"}`, hint });
+        if (human) {
+          console.error(`    anchored: local-manifest-only (XRPL NOT verified${xrplReason ? `: ${xrplReason}` : ""})`);
+          console.error(`    Hint: ${hint}`);
+          console.log(`\n  Verification: UNVERIFIED — XRPL not verified${xrplReason ? `: ${xrplReason}` : ""}\n`);
+        }
+        return pack(result, "UNVERIFIED");
+      }
+
+      if (human) {
+        console.log(`    Partition:    ${manifest.partitionId}`);
+        console.log(`    Root:         ${manifest.root} (recomputed MATCH)`);
+        console.log(`    ManifestHash: VERIFIED`);
+        if (meta.txHash) console.log(`    XRPL tx:      ${meta.txHash} (${xrplVerified ? "VERIFIED on-chain" : "NOT verified"})`);
+      }
+    }
+
+    // 6. Finalize the gate verdict now that anchor status is known.
+    if (gate.status !== "FAIL") {
+      const anchorWitness = anchorXrplVerified ||
+        (anchoredOrLocal && result.anchor?.rootMatch === true && anchorSignerTrusted === true);
+      const hasIndependentWitness = hasIndependentAttestor || anchorWitness;
+      if (!hasIndependentWitness) {
+        gate.status = "UNVERIFIED";
+        result.ok = false;
+        const anchorReason = result.anchor?.signerReason;
+        gate.failures.push(anchorReason
+          ? {
+              check: "independence",
+              reason: `no independent witness — ${anchorReason}`,
+              hint: "The anchor signer is not a trusted RepoMesh attestor node, so it cannot witness this release. Wait for a trusted on-chain anchor, or obtain an independent attestation.",
+            }
+          : {
+              check: "independence",
+              reason: "no independent witness (self-signed only; no trusted attestation or verified anchor)",
+              hint: "A release needs at least one independent witness. Obtain an attestation signed by a trusted RepoMesh attestor, or verify it with --anchored once it is anchored on-chain.",
+            });
+      } else {
+        gate.status = "PASS";
+      }
+    }
+    result.gate = gate;
+
+    if (human) {
+      if (anchored && result.anchor?.anchored) {
+        const a = result.anchor;
+        if (a.xrplVerified) {
+          console.log(`\n  Anchored: YES (partition=${a.partition}, tx=${a.txHash}, XRPL-verified)`);
+        } else {
+          console.log(`\n  Anchored: local-manifest-only (XRPL NOT verified)`);
+        }
+      } else if (anchored) {
+        console.log(`\n  Anchored: NO`);
+      }
+      if (gate.status === "PASS") {
+        console.log(`\n  Verification: PASS\n`);
+      } else {
+        const primary = (gate.failures && gate.failures[0]) || null;
+        const cause = primary ? (primary.reason || primary.check) : "no independent witness";
+        console.log(`\n  Verification: ${gate.status} — ${cause}`);
+        if (primary?.hint) console.log(`  Hint: ${primary.hint}`);
+        console.log("");
+      }
+    }
+
+    return pack(result, gate.status);
+  } finally {
+    if (ownsCtx) await activeCtx.close();
+  }
 }
 
 // --- Single emit path (FC4) ----------------------------------------------
@@ -1418,7 +1577,7 @@ export async function verifyRelease(args = {}) {
   const format = normalizeFormat({ format: args.format, json: args.json });
   const human = format === "text";
 
-  const { result, status } = await computeVerifyResult({
+  const { result, status, exitCode } = await computeVerifyResult({
     repo: args.repo,
     version: args.version,
     anchored: args.anchored,
@@ -1429,6 +1588,7 @@ export async function verifyRelease(args = {}) {
     policyUrl: args.policyUrl,
     local: args.local,
     localDir: args.localDir,
+    failOn,
     human,
   });
 
@@ -1441,5 +1601,5 @@ export async function verifyRelease(args = {}) {
     console.error("Warning: status is UNVERIFIED but --fail-on=fail treats it as success (exit 0).");
   }
 
-  process.exit(exitCodeForStatus(status, failOn));
+  process.exit(exitCode);
 }

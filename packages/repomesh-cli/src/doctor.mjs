@@ -1,12 +1,20 @@
 // Copyright (c) 2026 MCP Tool Shop
 // SPDX-License-Identifier: MIT
 // doctor — Diagnose a local repo's RepoMesh integration.
-// Validates node.json, profile, overrides, workflow against schemas.
+// Validates node.json, profile, overrides (honoring overridesPath + profile thresholds),
+// and broadcast workflow against schemas.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
+import {
+  isSafeRepoId,
+  isSafeProfileId,
+  resolveOverridesPath,
+  checkOverridesAgainstProfile,
+} from "./remote-defaults.mjs";
+import { isPathInside } from "./verify/safe-json.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PKG_ROOT = path.resolve(__dirname, "..");
@@ -17,20 +25,29 @@ function loadSchema(name) {
   return JSON.parse(fs.readFileSync(p, "utf8"));
 }
 
-export async function doctor({ dir, repo, json }) {
+function loadBundledProfile(profileId) {
+  if (!isSafeProfileId(profileId)) return null;
+  const profilesRoot = path.join(PKG_ROOT, "profiles");
+  const p = path.resolve(profilesRoot, `${profileId}.json`);
+  if (!isPathInside(profilesRoot, p) || !fs.existsSync(p)) return null;
+  try {
+    return JSON.parse(fs.readFileSync(p, "utf8"));
+  } catch {
+    return null;
+  }
+}
+
+export function runDoctorChecks({ dir, repo } = {}) {
   const target = dir || ".";
 
   // Fresh repo detection: if node.json doesn't exist, guide the user
   if (!fs.existsSync(path.join(target, "node.json"))) {
-    if (json) {
-      console.log(JSON.stringify({ ok: true, fresh: true, message: "No repomesh configuration found." }));
-    } else {
-      console.log('\nNo repomesh configuration found. Run: npx repomesh init --repo <org/repo> to get started.\n');
-    }
-    return;
+    return { ok: true, fresh: true, message: "No repomesh configuration found.", checks: [] };
   }
 
   const checks = [];
+  let parsedProfile = null;
+  let bundledProfileDef = null;
 
   function check(name, fn) {
     try {
@@ -43,6 +60,9 @@ export async function doctor({ dir, repo, json }) {
 
   // 1. node.json
   check("node.json", () => {
+    if (repo && !isSafeRepoId(repo)) {
+      return { ok: false, message: `Invalid --repo "${repo}": must be org/repo without traversal segments` };
+    }
     const p = path.join(target, "node.json");
     if (!fs.existsSync(p)) return { ok: false, message: "File not found" };
     const node = JSON.parse(fs.readFileSync(p, "utf8"));
@@ -75,6 +95,10 @@ export async function doctor({ dir, repo, json }) {
     if (!fs.existsSync(p)) return { ok: false, message: "File not found" };
     const profile = JSON.parse(fs.readFileSync(p, "utf8"));
 
+    if (!isSafeProfileId(profile?.profileId)) {
+      return { ok: false, message: `Invalid profileId "${profile?.profileId || ""}" (path traversal or unsupported characters)` };
+    }
+
     const schema = loadSchema("repomesh.profile.schema.json");
     if (schema) {
       const ajv = new Ajv2020({ allErrors: true });
@@ -85,12 +109,19 @@ export async function doctor({ dir, repo, json }) {
       }
     }
 
+    parsedProfile = profile;
+    bundledProfileDef = loadBundledProfile(profile.profileId);
+
     return { ok: true, message: `profile=${profile.profileId}, version=${profile.profileVersion}` };
   });
 
-  // 3. repomesh.overrides.json
+  // 3. repomesh.overrides.json (honors custom overridesPath in repomesh.profile.json safely)
   check("repomesh.overrides.json", () => {
-    const p = path.join(target, "repomesh.overrides.json");
+    const resolved = resolveOverridesPath(target, parsedProfile);
+    if (!resolved.ok) {
+      return { ok: false, message: resolved.reason };
+    }
+    const p = resolved.path;
     if (!fs.existsSync(p)) return { ok: true, message: "Not present (optional)" };
     const overrides = JSON.parse(fs.readFileSync(p, "utf8"));
 
@@ -104,7 +135,16 @@ export async function doctor({ dir, repo, json }) {
       }
     }
 
-    return { ok: true, message: `${Object.keys(overrides).length} override(s)` };
+    const profileCheck = checkOverridesAgainstProfile(overrides, bundledProfileDef);
+    if (!profileCheck.ok) {
+      return { ok: false, message: profileCheck.errors.join("; "), warnings: profileCheck.warnings };
+    }
+
+    return {
+      ok: true,
+      message: `${Object.keys(overrides).length} override(s)`,
+      ...(profileCheck.warnings.length ? { warnings: profileCheck.warnings } : {}),
+    };
   });
 
   // 4. Broadcast workflow
@@ -131,22 +171,36 @@ export async function doctor({ dir, repo, json }) {
     return { ok: true, message: "repomesh-keys/ excluded" };
   });
 
-  // Output
   const allOk = checks.every(c => c.ok);
+  return { ok: allOk, fresh: false, checks };
+}
+
+export async function doctor({ dir, repo, json } = {}) {
+  const target = dir || ".";
+  const report = runDoctorChecks({ dir: target, repo });
+
+  if (report.fresh) {
+    if (json) {
+      console.log(JSON.stringify({ ok: true, fresh: true, message: report.message }));
+    } else {
+      console.log('\nNo repomesh configuration found. Run: npx repomesh init --repo <org/repo> to get started.\n');
+    }
+    return;
+  }
 
   if (json) {
-    console.log(JSON.stringify({ ok: allOk, checks }, null, 2));
+    console.log(JSON.stringify({ ok: report.ok, checks: report.checks }, null, 2));
   } else {
     console.log(`\nRepoMesh Doctor — ${path.resolve(target)}\n`);
-    for (const c of checks) {
+    for (const c of report.checks) {
       const icon = c.ok ? "\u2705" : "\u274C";
       console.log(`  ${icon} ${c.name}: ${c.message}`);
       if (c.warnings?.length) {
         for (const w of c.warnings) console.log(`     \u26A0\uFE0F  ${w}`);
       }
     }
-    console.log(`\n  ${allOk ? "All checks passed." : "Some checks failed."}\n`);
+    console.log(`\n  ${report.ok ? "All checks passed." : "Some checks failed."}\n`);
   }
 
-  if (!allOk) process.exit(1);
+  if (!report.ok) process.exit(1);
 }
