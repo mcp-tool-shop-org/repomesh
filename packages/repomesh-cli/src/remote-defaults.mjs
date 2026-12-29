@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fetchText } from "./http.mjs";
 import { debug as debugLog } from "./log.mjs";
-import { parseStrictJson } from "./verify/safe-json.mjs";
+import { parseStrictJson, isPathInside } from "./verify/safe-json.mjs";
 
 const BASE = "https://raw.githubusercontent.com/mcp-tool-shop-org/repomesh/main";
 
@@ -105,7 +105,32 @@ export const BUNDLED_CHECK_POLICIES = Object.freeze({
   }),
 });
 
-const POLICY_REPO_ID_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+const SAFE_SEGMENT_RE = /^[A-Za-z0-9_.-]+$/;
+const SAFE_PROFILE_ID_RE = /^[a-z0-9][a-z0-9._-]*$/;
+
+/**
+ * Validate an org/repo identifier safely (rejects `.`, `..`, path traversal, and non-2-segment paths).
+ */
+export function isSafeRepoId(id) {
+  if (typeof id !== "string") return false;
+  const parts = id.split("/");
+  if (parts.length !== 2) return false;
+  const [org, repo] = parts;
+  if (!org || !repo) return false;
+  if (org === "." || org === ".." || repo === "." || repo === "..") return false;
+  if (org.includes("..") || repo.includes("..")) return false;
+  return SAFE_SEGMENT_RE.test(org) && SAFE_SEGMENT_RE.test(repo);
+}
+
+/**
+ * Validate a trust profile identifier safely (rejects `.`, `..`, slashes, and path traversal).
+ */
+export function isSafeProfileId(id) {
+  if (typeof id !== "string" || id.length === 0) return false;
+  if (id === "." || id === ".." || id.includes("..") || id.includes("/") || id.includes("\\")) return false;
+  return SAFE_PROFILE_ID_RE.test(id);
+}
+
 const ALLOWED_POLICY_KEYS = new Set([
   "v",
   "description",
@@ -129,7 +154,7 @@ const ALLOWED_CHECK_KEYS = new Set([
 ]);
 
 function isRepoIdArray(arr) {
-  return Array.isArray(arr) && arr.every((id) => typeof id === "string" && POLICY_REPO_ID_RE.test(id));
+  return Array.isArray(arr) && arr.every((id) => isSafeRepoId(id));
 }
 
 export function validateVerifierPolicyShape(policy) {
@@ -220,16 +245,44 @@ export function validateVerifierPolicyShape(policy) {
   ) {
     return { ok: false, reason: "policy.conflictPolicies must be a plain JSON object" };
   }
-  if (
-    policy.profileOverrides !== undefined &&
-    (!policy.profileOverrides || typeof policy.profileOverrides !== "object" || Array.isArray(policy.profileOverrides))
-  ) {
-    return { ok: false, reason: "policy.profileOverrides must be a plain JSON object" };
+  if (policy.profileOverrides !== undefined) {
+    const po = policy.profileOverrides;
+    if (!po || typeof po !== "object" || Array.isArray(po) || Object.hasOwn(po, "__proto__")) {
+      return { ok: false, reason: "policy.profileOverrides must be a plain JSON object" };
+    }
+    for (const [profileId, checksObj] of Object.entries(po)) {
+      if (!isSafeProfileId(profileId)) {
+        return { ok: false, reason: `policy.profileOverrides has invalid profileId '${profileId}'` };
+      }
+      if (!checksObj || typeof checksObj !== "object" || Array.isArray(checksObj) || Object.hasOwn(checksObj, "__proto__")) {
+        return { ok: false, reason: `policy.profileOverrides['${profileId}'] must be a plain JSON object` };
+      }
+      for (const [checkName, ov] of Object.entries(checksObj)) {
+        if (!checkName) {
+          return { ok: false, reason: `policy.profileOverrides['${profileId}'] check key must be non-empty` };
+        }
+        if (!ov || typeof ov !== "object" || Array.isArray(ov) || Object.hasOwn(ov, "__proto__")) {
+          return { ok: false, reason: `policy.profileOverrides['${profileId}']['${checkName}'] must be a plain JSON object` };
+        }
+        if (ov.mode !== undefined && ov.mode !== "open" && ov.mode !== "trusted-set") {
+          return { ok: false, reason: `policy.profileOverrides['${profileId}']['${checkName}'].mode must be 'open' or 'trusted-set'` };
+        }
+        if (ov.trustedNodes !== undefined && !isRepoIdArray(ov.trustedNodes)) {
+          return { ok: false, reason: `policy.profileOverrides['${profileId}']['${checkName}'].trustedNodes must be an array of org/repo strings` };
+        }
+        if (ov.quorum !== undefined && (!Number.isInteger(ov.quorum) || ov.quorum < 1)) {
+          return { ok: false, reason: `policy.profileOverrides['${profileId}']['${checkName}'].quorum must be a positive integer` };
+        }
+        if (ov.conflictPolicy !== undefined && (typeof ov.conflictPolicy !== "string" || !ov.conflictPolicy)) {
+          return { ok: false, reason: `policy.profileOverrides['${profileId}']['${checkName}'].conflictPolicy must be a non-empty string` };
+        }
+      }
+    }
   }
   return { ok: true, reason: null };
 }
 
-export function resolveCheckPolicy(checkType, policy) {
+export function resolveCheckPolicy(checkType, policy, profileId = null) {
   if (typeof checkType !== "string" || !checkType) {
     return { mode: "trusted-set", trustedNodes: [] };
   }
@@ -243,30 +296,159 @@ export function resolveCheckPolicy(checkType, policy) {
     checks && typeof checks === "object" && Object.hasOwn(checks, checkType);
   const entry = hasPolicyEntry ? checks[checkType] : null;
 
+  const profileOverrides =
+    typeof profileId === "string" &&
+    isSafeProfileId(profileId) &&
+    policy?.profileOverrides &&
+    typeof policy.profileOverrides === "object" &&
+    Object.hasOwn(policy.profileOverrides, profileId)
+      ? policy.profileOverrides[profileId]
+      : null;
+  const profEntry =
+    profileOverrides &&
+    typeof profileOverrides === "object" &&
+    Object.hasOwn(profileOverrides, checkType) &&
+    profileOverrides[checkType] &&
+    typeof profileOverrides[checkType] === "object"
+      ? profileOverrides[checkType]
+      : null;
+
+  // Step 1: narrow bundled ceiling by base policy.checks[checkType] (never widen).
+  let mode;
+  let trustedNodes;
   if (bundled.mode === "trusted-set") {
+    mode = "trusted-set";
     if (entry && entry.mode === "trusted-set" && Array.isArray(entry.trustedNodes)) {
       const allowed = new Set(entry.trustedNodes.filter((id) => typeof id === "string"));
-      return {
-        mode: "trusted-set",
-        trustedNodes: bundled.trustedNodes.filter((id) => allowed.has(id)),
-      };
+      trustedNodes = bundled.trustedNodes.filter((id) => allowed.has(id));
+    } else {
+      trustedNodes = [...bundled.trustedNodes];
     }
-    return {
-      mode: "trusted-set",
-      trustedNodes: [...bundled.trustedNodes],
-    };
-  }
-  if (entry && entry.mode === "trusted-set" && Array.isArray(entry.trustedNodes)) {
+  } else if (entry && entry.mode === "trusted-set" && Array.isArray(entry.trustedNodes)) {
+    mode = "trusted-set";
     const allowed = new Set(entry.trustedNodes.filter((id) => typeof id === "string"));
+    trustedNodes = BUNDLED_TRUSTED_ATTESTORS.filter((id) => allowed.has(id));
+  } else {
+    mode = "open";
+    trustedNodes = [];
+  }
+
+  // Step 2: apply profileOverrides[profileId][checkType] — narrow-only (can tighten mode,
+  // intersect trustedNodes, raise quorum, or set conflictPolicy; never widen).
+  if (profEntry) {
+    if (mode === "trusted-set") {
+      if (Array.isArray(profEntry.trustedNodes)) {
+        const profAllowed = new Set(profEntry.trustedNodes.filter((id) => typeof id === "string"));
+        trustedNodes = trustedNodes.filter((id) => profAllowed.has(id));
+      }
+    } else if (profEntry.mode === "trusted-set" && Array.isArray(profEntry.trustedNodes)) {
+      mode = "trusted-set";
+      const profAllowed = new Set(profEntry.trustedNodes.filter((id) => typeof id === "string"));
+      trustedNodes = BUNDLED_TRUSTED_ATTESTORS.filter((id) => profAllowed.has(id));
+    }
+  }
+
+  const out = { mode, trustedNodes };
+  const baseQuorum = Number.isInteger(entry?.quorum) && entry.quorum >= 1 ? entry.quorum : undefined;
+  const profQuorum = Number.isInteger(profEntry?.quorum) && profEntry.quorum >= 1 ? profEntry.quorum : undefined;
+  if (baseQuorum !== undefined || profQuorum !== undefined) {
+    out.quorum = Math.max(baseQuorum ?? 1, profQuorum ?? 1);
+  }
+  const conflictPolicy =
+    (typeof profEntry?.conflictPolicy === "string" && profEntry.conflictPolicy) ||
+    (typeof entry?.conflictPolicy === "string" && entry.conflictPolicy) ||
+    undefined;
+  if (conflictPolicy !== undefined) {
+    out.conflictPolicy = conflictPolicy;
+  }
+  return out;
+}
+
+// --- Overrides path & schema-aligned threshold validation (R12 / R26) ---
+
+const OVERRIDE_STRICTNESS = Object.freeze({ fail: 0, warn: 1, pass: 2 });
+
+/**
+ * Resolve the overrides file path declared by repomesh.profile.json (defaulting to
+ * `repomesh.overrides.json`), rejecting any path traversal escaping `repoDir`.
+ */
+export function resolveOverridesPath(repoDir, profileJson) {
+  const rel =
+    typeof profileJson?.overridesPath === "string" && profileJson.overridesPath.trim().length > 0
+      ? profileJson.overridesPath.trim()
+      : "repomesh.overrides.json";
+  const resolved = path.resolve(repoDir, rel);
+  if (!isPathInside(repoDir, resolved)) {
     return {
-      mode: "trusted-set",
-      trustedNodes: BUNDLED_TRUSTED_ATTESTORS.filter((id) => allowed.has(id)),
+      ok: false,
+      path: null,
+      reason: `overridesPath "${rel}" escapes repository directory`,
     };
   }
-  return {
-    mode: "open",
-    trustedNodes: [],
-  };
+  return { ok: true, path: resolved, reason: null };
+}
+
+/**
+ * Validate a repo's repomesh.overrides.json against its declared profile definition using
+ * the real repomesh.overrides.schema.json keys (`license.treatUnknownAs`,
+ * `security.failOnSeverities`, `scoring.assuranceWeights`) — never the nonexistent
+ * `thresholds` block. Surfaces any attempted threshold-weakening or weight-floor violations.
+ */
+export function checkOverridesAgainstProfile(overrides, profileDef) {
+  const warnings = [];
+  const errors = [];
+  if (!overrides || typeof overrides !== "object" || Array.isArray(overrides)) {
+    return { ok: true, warnings, errors };
+  }
+  if (!profileDef || typeof profileDef !== "object") {
+    return { ok: true, warnings, errors };
+  }
+
+  const profileThresholds = profileDef.thresholds || {};
+
+  // 1. license.treatUnknownAs vs profileDef.thresholds.licenseTreatUnknownAs
+  const ovUnknown = overrides.license?.treatUnknownAs;
+  const profUnknown = profileThresholds.licenseTreatUnknownAs;
+  if (typeof ovUnknown === "string" && typeof profUnknown === "string") {
+    const ovLevel = OVERRIDE_STRICTNESS[ovUnknown];
+    const profLevel = OVERRIDE_STRICTNESS[profUnknown];
+    if (ovLevel !== undefined && profLevel !== undefined && ovLevel > profLevel) {
+      warnings.push(
+        `license.treatUnknownAs="${ovUnknown}" is weaker than profile "${profileDef.id}" requirement "${profUnknown}" (ignored by verifier floor)`,
+      );
+    }
+  }
+
+  // 2. security.failOnSeverities vs profileDef.thresholds.securityFailOn (union floor)
+  if (Array.isArray(overrides.security?.failOnSeverities) && Array.isArray(profileThresholds.securityFailOn)) {
+    const ovSet = new Set(overrides.security.failOnSeverities);
+    const missing = profileThresholds.securityFailOn.filter((sev) => !ovSet.has(sev));
+    if (missing.length > 0) {
+      warnings.push(
+        `security.failOnSeverities omits profile "${profileDef.id}" required severities [${missing.join(", ")}] (profile floor remains enforced)`,
+      );
+    }
+  }
+
+  // 3. scoring.assuranceWeights: fail must be 0; warn cannot exceed profile ceiling
+  if (overrides.scoring?.assuranceWeights && typeof overrides.scoring.assuranceWeights === "object") {
+    const defaultWarnCeilings = { "license.audit": 15, "security.scan": 20, "repro.build": 15 };
+    const profileWeights = profileDef.scoring?.assuranceWeights || {};
+    for (const [checkName, w] of Object.entries(overrides.scoring.assuranceWeights)) {
+      if (!w || typeof w !== "object") continue;
+      if (typeof w.fail === "number" && w.fail > 0) {
+        errors.push(`scoring.assuranceWeights["${checkName}"].fail=${w.fail} exceeds 0 (failing checks cannot earn credit)`);
+      }
+      const ceiling = profileWeights[checkName]?.warn ?? defaultWarnCeilings[checkName];
+      if (typeof w.warn === "number" && typeof ceiling === "number" && w.warn > ceiling) {
+        warnings.push(
+          `scoring.assuranceWeights["${checkName}"].warn=${w.warn} exceeds profile "${profileDef.id}" ceiling (${ceiling}) and will be clamped`,
+        );
+      }
+    }
+  }
+
+  return { ok: errors.length === 0, warnings, errors };
 }
 
 // STGB-CLI-001 (observability): in REMOTE mode the local revocation defenses — the §12.1
@@ -375,42 +557,48 @@ export async function preloadVerifierPolicy(opts, fetchOpts = { retries: 1, time
     opts.policyState = state;
     return state;
   }
-  let raw;
-  try {
-    raw = await fetchText(url, fetchOpts);
-  } catch (e) {
-    debugLog(`remote verifier.policy.json fetch skipped (${url}): ${e.message}`);
-    if (explicit) {
+  // Share & coalesce in-flight remote policy fetches across a verification context.
+  const ctxCache = opts.ctx?.policyCache;
+  const cacheKey = `${url}::${explicit ? "1" : "0"}`;
+  if (ctxCache && ctxCache.has(cacheKey)) {
+    const state = await ctxCache.get(cacheKey);
+    opts.policyState = state;
+    return state;
+  }
+  const loadPromise = (async () => {
+    let raw;
+    try {
+      raw = await fetchText(url, fetchOpts);
+    } catch (e) {
+      debugLog(`remote verifier.policy.json fetch skipped (${url}): ${e.message}`);
+      if (explicit) {
+        const error = {
+          code: "VERIFIER_POLICY_UNREADABLE",
+          reason: `verifier.policy.json at ${url} could not be fetched: ${e.message}`,
+          hint: "Verify the policy URL or restore verifier.policy.json at the remote source.",
+        };
+        return { ok: false, policy: null, error };
+      }
+      return { ok: true, policy: null, error: null };
+    }
+    try {
+      const policy = parseStrictJson(raw);
+      const shapeCheck = validateVerifierPolicyShape(policy);
+      if (!shapeCheck.ok) throw new Error(shapeCheck.reason);
+      return { ok: true, policy, error: null };
+    } catch (e) {
       const error = {
         code: "VERIFIER_POLICY_UNREADABLE",
-        reason: `verifier.policy.json at ${url} could not be fetched: ${e.message}`,
-        hint: "Verify the policy URL or restore verifier.policy.json at the remote source.",
+        reason: `verifier.policy.json at ${url} could not be parsed: ${e.message}`,
+        hint: "Fix the JSON syntax or schema shape in verifier.policy.json or restore it from a clean checkout.",
       };
-      const state = { ok: false, policy: null, error };
-      opts.policyState = state;
-      return state;
+      return { ok: false, policy: null, error };
     }
-    const state = { ok: true, policy: null, error: null };
-    opts.policyState = state;
-    return state;
-  }
-  try {
-    const policy = parseStrictJson(raw);
-    const shapeCheck = validateVerifierPolicyShape(policy);
-    if (!shapeCheck.ok) throw new Error(shapeCheck.reason);
-    const state = { ok: true, policy, error: null };
-    opts.policyState = state;
-    return state;
-  } catch (e) {
-    const error = {
-      code: "VERIFIER_POLICY_UNREADABLE",
-      reason: `verifier.policy.json at ${url} could not be parsed: ${e.message}`,
-      hint: "Fix the JSON syntax or schema shape in verifier.policy.json or restore it from a clean checkout.",
-    };
-    const state = { ok: false, policy: null, error };
-    opts.policyState = state;
-    return state;
-  }
+  })();
+  if (ctxCache) ctxCache.set(cacheKey, loadPromise);
+  const state = await loadPromise;
+  opts.policyState = state;
+  return state;
 }
 
 export function readVerifierPolicy(opts) {
@@ -418,7 +606,7 @@ export function readVerifierPolicy(opts) {
   return state.ok ? state.policy : null;
 }
 
-export function checkPolicyForCli(checkType, policyState) {
+export function checkPolicyForCli(checkType, policyState, profileId = null) {
   if (typeof checkType !== "string" || !checkType || !Object.hasOwn(BUNDLED_CHECK_POLICIES, checkType)) {
     return { mode: "trusted-set", trustedNodes: [] };
   }
@@ -429,5 +617,5 @@ export function checkPolicyForCli(checkType, policyState) {
     }
     return { mode: "trusted-set", trustedNodes: [] };
   }
-  return resolveCheckPolicy(checkType, policyState?.policy || null);
+  return resolveCheckPolicy(checkType, policyState?.policy || null, profileId);
 }

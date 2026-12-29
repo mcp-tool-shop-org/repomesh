@@ -7,6 +7,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { clean } from "./log.mjs";
+import { isSafeRepoId } from "./remote-defaults.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PKG_ROOT = path.resolve(__dirname, "..");
@@ -40,11 +41,11 @@ export function deriveKeygenAdvisory(node) {
 }
 
 export async function init({ repo, profile, dir, keyId, secondKey, secondKeyId, noPr, json }) {
-  const [org, repoName] = (repo || "").split("/");
-  if (!org || !repoName) {
-    console.error(`Error: --repo must be org/repo format. Got: "${repo || ""}". Example: mcp-tool-shop-org/my-tool`);
+  if (!isSafeRepoId(repo)) {
+    console.error(`Error: --repo must be org/repo format (no path traversal). Got: "${repo || ""}". Example: mcp-tool-shop-org/my-tool`);
     process.exit(1);
   }
+  const [org, repoName] = repo.split("/");
 
   const profileId = profile || "open-source";
   const validProfiles = ["baseline", "open-source", "regulated"];

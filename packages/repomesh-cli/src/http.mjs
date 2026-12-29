@@ -137,25 +137,37 @@ async function readCapped(res, url, maxBytes) {
  *                                         Trust-critical fetches set this so that a
  *                                         pinned URL cannot be bounced to attacker content.
  * @param {boolean} [opts.checkContentType] Reject non-text/JSON content-types (CLI-005).
+ * @param {number} [opts.retries]         Number of retries after the initial attempt (default MAX_RETRIES - 1).
+ * @param {number} [opts.timeoutMs]       Per-attempt timeout in ms (default REPOMESH_FETCH_TIMEOUT / 10000).
+ * @param {function} [opts.sleepImpl]     Optional sleep implementation `(ms) => Promise<void>` (for deterministic tests).
+ * @param {function} [opts.fetchImpl]     Optional fetch implementation (defaults to globalThis.fetch).
  */
 export async function fetchText(url, opts = {}) {
   const maxBytes = Number.isFinite(opts.maxBytes) && opts.maxBytes > 0 ? opts.maxBytes : DEFAULT_MAX_BYTES;
   const manualRedirect = opts.manualRedirect === true;
   const checkContentType = opts.checkContentType !== false; // on by default
+  const maxAttempts = Number.isInteger(opts.retries) && opts.retries >= 0 ? opts.retries + 1 : MAX_RETRIES;
+  const timeoutMs = Number.isFinite(opts.timeoutMs) && opts.timeoutMs > 0 ? opts.timeoutMs : TIMEOUT_MS;
+  const sleepFn = typeof opts.sleepImpl === "function"
+    ? opts.sleepImpl
+    : (ms) => new Promise(r => setTimeout(r, ms));
+  const fetchFn = typeof opts.fetchImpl === "function" ? opts.fetchImpl : fetch;
   // CLI-A-003: enforce https (or loopback http) BEFORE any network attempt or retry.
   assertScheme(url);
   let lastError;
-  for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     let nonRetryable = false;
+    let timer;
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-      const res = await fetch(url, {
+      timer = setTimeout(() => controller.abort(), timeoutMs);
+      const res = await fetchFn(url, {
         signal: controller.signal,
         // CLI-006: 'manual' surfaces the redirect to us instead of transparently following it.
         redirect: manualRedirect ? "manual" : "follow",
       });
       clearTimeout(timer);
+      timer = undefined;
 
       // CLI-006: a trust-critical fetch must not be silently bounced elsewhere.
       if (manualRedirect && (res.status >= 300 && res.status < 400 || res.type === "opaqueredirect")) {
@@ -166,6 +178,7 @@ export async function fetchText(url, opts = {}) {
 
       if (!res.ok) {
         if (res.status === 404) {
+          nonRetryable = true;
           throw new Error(`Not found: ${url}. Check the URL or run: npx repomesh doctor --repo <org/repo>`);
         }
         throw new Error(`HTTP ${res.status} for ${url}`);
@@ -182,8 +195,9 @@ export async function fetchText(url, opts = {}) {
 
       return await readCapped(res, url, maxBytes);
     } catch (err) {
+      if (timer !== undefined) clearTimeout(timer);
       if (err.name === 'AbortError') {
-        lastError = new Error(`Timeout after ${TIMEOUT_MS / 1000}s fetching ${url}. Try --local for offline verification or set REPOMESH_FETCH_TIMEOUT`);
+        lastError = new Error(`Timeout after ${timeoutMs / 1000}s fetching ${url}. Try --local for offline verification or set REPOMESH_FETCH_TIMEOUT`);
       } else if (err.message?.includes('ENOTFOUND')) {
         lastError = new Error(`Cannot resolve host for ${url}. Check your network connection or use --local for offline verification`);
       } else {
@@ -195,19 +209,19 @@ export async function fetchText(url, opts = {}) {
           /too large|exceeds size cap|content-length|Refusing to follow redirect|Unexpected content-type|Malformed URL/.test(lastError.message || "")) {
         throw lastError;
       }
-      if (attempt < MAX_RETRIES) {
+      if (attempt < maxAttempts) {
         // STGB-CLI-005: keep the retry chatter out of --quiet and --json output (--debug still
         // shows the per-attempt cause). A JSON consumer must get a clean single blob; --quiet
         // means quiet.
-        if (!isQuiet() && !isJsonMode()) console.error(`Retrying... (attempt ${attempt + 1}/${MAX_RETRIES})`);
+        if (!isQuiet() && !isJsonMode()) console.error(`Retrying... (attempt ${attempt + 1}/${maxAttempts})`);
         if (isDebug()) console.error(`[http] ${url}: ${lastError.message}`);
-        await new Promise(r => setTimeout(r, 500 * attempt));
+        await sleepFn(500 * attempt);
       }
     }
   }
   const msg = lastError.message?.includes('fetch') || lastError.message?.includes('ENOTFOUND')
     ? `Network unavailable. Use --local with a local ledger clone for offline verification. (${lastError.message})`
-    : `Failed to fetch ${url} after ${MAX_RETRIES} attempts: ${lastError.message}`;
+    : `Failed to fetch ${url} after ${maxAttempts} attempts: ${lastError.message}`;
   throw new Error(msg);
 }
 
