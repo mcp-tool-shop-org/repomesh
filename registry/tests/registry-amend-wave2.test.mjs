@@ -12,7 +12,7 @@
 //        attestor consensus is 'pass' — inline self-claims earn no checkmark/credit.
 //        Test: a release with only an inline self-declared sbom attestation -> NOT satisfied.
 
-import { describe, it, before } from "node:test";
+import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -85,8 +85,14 @@ before(() => { RK = genKeyPair(); AK = genKeyPair(); GK = genKeyPair(); });
 // Build a sandbox: nodes tree + events.jsonl + profiles + verifier.policy.json + (optional) overrides.
 // When opts.persistRegistry is true the trust index is WRITTEN so verify-trust.mjs (a separate
 // process reading registry/trust.json) can be exercised end-to-end against it.
+const tmpDirs = [];
+after(() => {
+  for (const d of tmpDirs) fs.rmSync(d, { recursive: true, force: true });
+});
+
 function sandbox(events, opts = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rm-reg2-"));
+  tmpDirs.push(dir);
   const nodesDir = path.join(dir, "nodes");
   const profilesDir = path.join(dir, "profiles");
   const registryDir = path.join(dir, "registry");
@@ -229,9 +235,9 @@ describe("D13 'unscored' token (registry half)", () => {
       notes: "repro.build: unscored — build command not in allowlist",
     }), "att-key", AK.privateKey);
     const out = sandbox([rel, att], {
-      repoProfileId: "strict",
+      repoProfileId: "regulated",
       profile: {
-        id: "strict", version: "1.0.0",
+        id: "regulated", version: "1.0.0",
         requiredChecks: { integrity: ["signed", "hasArtifacts", "noPolicyViolations"], assurance: ["repro.build"] },
       },
     }).run();
@@ -344,9 +350,9 @@ describe("D13b 'unscored' is sticky across multiple trusted attestors (MEDIUM)",
 
     const out = sandbox([rel, unscoredAtt, passAtt], {
       nodes: twoAttestorNodes(), policy: twoAttestorPolicy(),
-      repoProfileId: "strict",
+      repoProfileId: "regulated",
       profile: {
-        id: "strict", version: "1.0.0",
+        id: "regulated", version: "1.0.0",
         requiredChecks: { integrity: ["signed", "hasArtifacts", "noPolicyViolations"], assurance: ["security.scan"] },
       },
     }).run();
@@ -398,6 +404,7 @@ describe("D17 verify-trust present gating (HIGH #6)", () => {
     // Run the real verify-trust.mjs against a fake repo root whose registry/ledger/nodes/profiles
     // point at the sandbox, so the CLI reads our persisted trust.json + ledger.
     const fakeRoot = fs.mkdtempSync(path.join(os.tmpdir(), "rm-root-"));
+    tmpDirs.push(fakeRoot);
     const reg = path.join(fakeRoot, "registry");
     const led = path.join(fakeRoot, "ledger", "events");
     const ledNodes = path.join(fakeRoot, "ledger", "nodes");
@@ -447,6 +454,7 @@ describe("D17 verify-trust present gating (HIGH #6)", () => {
     sb.run();
 
     const fakeRoot = fs.mkdtempSync(path.join(os.tmpdir(), "rm-root-"));
+    tmpDirs.push(fakeRoot);
     const reg = path.join(fakeRoot, "registry");
     const led = path.join(fakeRoot, "ledger", "events");
     const ledNodes = path.join(fakeRoot, "ledger", "nodes");

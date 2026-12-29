@@ -8,7 +8,7 @@
 // then assert on exit code / stderr. The validator is a top-level script, so subprocess is the
 // honest way to exercise its real control flow end to end.
 
-import { describe, it, before } from "node:test";
+import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -106,9 +106,15 @@ function nodeManifest(id, kind, keyId, pubPem) {
   };
 }
 
+const createdDirs = [];
+after(() => {
+  for (const d of createdDirs) fs.rmSync(d, { recursive: true, force: true });
+});
+
 /** Builds a sandbox: nodes/ tree + events.jsonl, returns paths + a runner. */
 function sandbox(events, opts = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rm-ledger-"));
+  createdDirs.push(dir);
   const nodesDir = path.join(dir, "nodes");
   const eventsPath = path.join(dir, "events.jsonl");
   // Isolate anchor manifests: a fresh fixture ledger has no committed anchors, so point the
@@ -321,7 +327,9 @@ describe("LDG-001 immutability without BASE_LEDGER (anchor-manifest path)", () =
     // check would catch that. Instead, swap the ORDER of the first two genesis events — both have
     // valid signatures individually, but the Merkle root over the partition changes.
     const swapped = [lines[1], lines[0], ...lines.slice(2)].join("\n") + "\n";
-    const tamperedPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "rm-imm-")), "events.jsonl");
+    const tamperedDir = fs.mkdtempSync(path.join(os.tmpdir(), "rm-imm-"));
+    createdDirs.push(tamperedDir);
+    const tamperedPath = path.join(tamperedDir, "events.jsonl");
     fs.writeFileSync(tamperedPath, swapped);
     const res = spawnSync("node", [VALIDATOR], {
       env: { ...process.env, HEAD_LEDGER: tamperedPath },

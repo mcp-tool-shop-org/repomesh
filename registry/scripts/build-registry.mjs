@@ -2,71 +2,97 @@
 // Copyright (c) 2026 MCP Tool Shop
 // SPDX-License-Identifier: MIT
 // Builds registry/nodes.json and registry/capabilities.json
-// from ledger/nodes/**/node.json manifests.
+// from ledger/nodes/**/node.json manifests with eager schema + invariant validation (R02/R19/R26).
 
 import fs from "node:fs";
 import path from "node:path";
+import { writeJsonAtomic } from "../../verifiers/lib/common.mjs";
+import { validateNodeManifest } from "../../verifiers/lib/load-overrides.mjs";
+import { isSafeSegment, resolveContainedPath } from "../../verifiers/lib/path-safety.mjs";
 
-const ROOT = path.resolve(import.meta.dirname, "..", "..");
-const NODES_DIR = path.join(ROOT, "ledger", "nodes");
-const REGISTRY_DIR = path.join(ROOT, "registry");
+export { validateNodeManifest };
 
-function walkNodeJsons(dir) {
+const DEFAULT_ROOT = path.resolve(import.meta.dirname, "..", "..");
+const FIXTURE_DIRS = new Set(["a", "fixtures", "__fixtures__", "test", "tests", "example", "examples"]);
+
+export function walkValidatedNodeJsons(nodesDir, schemaPath) {
   const results = [];
-  if (!fs.existsSync(dir)) return results;
+  if (!fs.existsSync(nodesDir)) return results;
 
-  for (const org of fs.readdirSync(dir)) {
-    const orgDir = path.join(dir, org);
-    if (!fs.statSync(orgDir).isDirectory()) continue;
+  const orgs = fs.readdirSync(nodesDir, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && !FIXTURE_DIRS.has(d.name))
+    .map((d) => d.name)
+    .sort();
 
-    for (const repo of fs.readdirSync(orgDir)) {
-      const nodeJsonPath = path.join(orgDir, repo, "node.json");
-      if (fs.existsSync(nodeJsonPath)) {
-        try {
-          const manifest = JSON.parse(fs.readFileSync(nodeJsonPath, "utf8"));
-          results.push(manifest);
-        } catch (e) {
-          console.warn(`Skipping ${nodeJsonPath}: ${e.message}`);
-        }
+  for (const org of orgs) {
+    if (!isSafeSegment(org)) {
+      throw new Error(`Unsafe org directory segment "${org}" under ${nodesDir}`);
+    }
+    const orgDir = resolveContainedPath(nodesDir, org);
+    const repos = fs.readdirSync(orgDir, { withFileTypes: true })
+      .filter((d) => d.isDirectory() && !FIXTURE_DIRS.has(d.name))
+      .map((d) => d.name)
+      .sort();
+
+    for (const repo of repos) {
+      if (!isSafeSegment(repo)) {
+        throw new Error(`Unsafe repo directory segment "${repo}" under ${orgDir}`);
       }
+      const nodeJsonPath = resolveContainedPath(orgDir, repo, "node.json");
+      if (!fs.existsSync(nodeJsonPath)) continue;
+
+      let manifest;
+      try {
+        manifest = JSON.parse(fs.readFileSync(nodeJsonPath, "utf8"));
+      } catch (e) {
+        throw new Error(`Invalid JSON in ${nodeJsonPath}: ${e.message}`);
+      }
+
+      validateNodeManifest(manifest, `${org}/${repo}`, schemaPath);
+      results.push(manifest);
     }
   }
   return results;
 }
 
-// Build nodes index
-const nodes = walkNodeJsons(NODES_DIR);
+export function buildRegistry({ root = DEFAULT_ROOT, write = true } = {}) {
+  const nodesDir = path.join(root, "ledger", "nodes");
+  const registryDir = path.join(root, "registry");
+  const schemaPath = path.join(root, "schemas", "node.schema.json");
 
-const nodesIndex = nodes.map((n) => ({
-  id: n.id,
-  kind: n.kind,
-  description: n.description || "",
-  provides: n.provides || [],
-  consumes: n.consumes || [],
-  tags: n.tags || [],
-  homepage: n.homepage || ""
-}));
+  const nodes = walkValidatedNodeJsons(nodesDir, schemaPath);
 
-// Build capabilities reverse index
-const capabilities = {};
-for (const node of nodes) {
-  for (const cap of node.provides || []) {
-    if (!capabilities[cap]) capabilities[cap] = [];
-    capabilities[cap].push(node.id);
+  const nodesIndex = nodes.map((n) => ({
+    id: n.id,
+    kind: n.kind,
+    description: n.description || "",
+    provides: n.provides || [],
+    consumes: n.consumes || [],
+    tags: n.tags || [],
+    homepage: n.homepage || "",
+  }));
+
+  const capabilities = {};
+  for (const node of nodes) {
+    for (const cap of node.provides || []) {
+      if (!capabilities[cap]) capabilities[cap] = [];
+      capabilities[cap].push(node.id);
+    }
   }
+
+  if (write) {
+    writeJsonAtomic(path.join(registryDir, "nodes.json"), JSON.stringify(nodesIndex, null, 2) + "\n");
+    writeJsonAtomic(path.join(registryDir, "capabilities.json"), JSON.stringify(capabilities, null, 2) + "\n");
+  }
+
+  return { nodesIndex, capabilities };
 }
 
-// Write outputs
-fs.writeFileSync(
-  path.join(REGISTRY_DIR, "nodes.json"),
-  JSON.stringify(nodesIndex, null, 2) + "\n",
-  "utf8"
-);
+const INVOKED_AS_SCRIPT =
+  Boolean(process.argv[1]) &&
+  path.resolve(process.argv[1]) === path.resolve(import.meta.dirname, "build-registry.mjs");
 
-fs.writeFileSync(
-  path.join(REGISTRY_DIR, "capabilities.json"),
-  JSON.stringify(capabilities, null, 2) + "\n",
-  "utf8"
-);
-
-console.log(`Registry built: ${nodesIndex.length} node(s), ${Object.keys(capabilities).length} capability(ies).`);
+if (INVOKED_AS_SCRIPT) {
+  const { nodesIndex, capabilities } = buildRegistry({ root: DEFAULT_ROOT, write: true });
+  console.log(`Registry built: ${nodesIndex.length} node(s), ${Object.keys(capabilities).length} capability(ies).`);
+}

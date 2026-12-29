@@ -16,6 +16,42 @@ import {
   isBundledTrustedAnchorEvent,
 } from "../../verifiers/lib/key-window.mjs";
 
+// R28: use the shared parseAnchorPartitionMeta when present; keep an identical last-line
+// fallback when isolated-copy tests stage only verify-release.mjs + key-window.mjs.
+let parseAnchorPartitionMeta;
+try {
+  ({ parseAnchorPartitionMeta } = await import("../../verifiers/lib/anchor-notes.mjs"));
+} catch {
+  parseAnchorPartitionMeta = (notes) => {
+    if (typeof notes !== "string") return null;
+    const nl = notes.lastIndexOf("\n");
+    const lastLine = (nl === -1 ? notes : notes.slice(nl + 1)).trim();
+    if (lastLine.length === 0 || lastLine[0] !== "{" || lastLine[lastLine.length - 1] !== "}") {
+      return null;
+    }
+    try {
+      const meta = JSON.parse(lastLine);
+      return meta && typeof meta === "object" && !Array.isArray(meta) ? meta : null;
+    } catch {
+      return null;
+    }
+  };
+}
+
+// R26: strict repoId parser rejecting dot-only traversal segments and checking containment.
+const SAFE_SEGMENT = /^[a-zA-Z0-9_.-]+$/;
+function isSafeSeg(seg) {
+  return typeof seg === "string" && seg.length > 0 && SAFE_SEGMENT.test(seg) && !/^\.+$/.test(seg);
+}
+function resolveNodePathSafe(repoId) {
+  const parts = String(repoId || "").split("/");
+  if (parts.length !== 2 || !isSafeSeg(parts[0]) || !isSafeSeg(parts[1])) return null;
+  const base = path.resolve(NODES_DIR);
+  const target = path.resolve(base, parts[0], parts[1], "node.json");
+  const prefix = base.endsWith(path.sep) ? base : base + path.sep;
+  return target.startsWith(prefix) ? target : null;
+}
+
 const ROOT = path.resolve(import.meta.dirname, "..");
 const REPO_ROOT = path.resolve(ROOT, "..");
 
@@ -67,29 +103,17 @@ function buildOfflineTrustCtx(events) {
     const isAnchor = Array.isArray(ev.attestations) &&
       ev.attestations.some((a) => a?.type === "ledger.anchor");
     if (!isAnchor) continue;
-    let range = null;
-    try {
-      // The partition meta (incl. range) is the JSON object embedded after the first newline in notes.
-      const nl = typeof ev.notes === "string" ? ev.notes.indexOf("{") : -1;
-      if (nl !== -1) {
-        const meta = JSON.parse(ev.notes.slice(nl));
-        if (Array.isArray(meta.range) && meta.range.length === 2) range = meta.range;
-      }
-    } catch {
-      // unparseable anchor notes → not usable as a clock
-    }
+    const meta = parseAnchorPartitionMeta(ev.notes);
+    const range = meta && Array.isArray(meta.range) && meta.range.length === 2 ? meta.range : null;
     if (range) anchors.push({ index: i, ev, range });
   }
 
   function loadNode(repoId) {
     if (nodeCache.has(repoId)) return nodeCache.get(repoId);
-    const [org, repoName] = (repoId || "").split("/");
     let node = null;
-    if (org && repoName && SAFE_SEGMENT.test(org) && SAFE_SEGMENT.test(repoName)) {
-      const p = path.join(NODES_DIR, org, repoName, "node.json");
-      if (fs.existsSync(p)) {
-        try { node = JSON.parse(fs.readFileSync(p, "utf8")); } catch { node = null; }
-      }
+    const p = resolveNodePathSafe(repoId);
+    if (p && fs.existsSync(p)) {
+      try { node = JSON.parse(fs.readFileSync(p, "utf8")); } catch { node = null; }
     }
     nodeCache.set(repoId, node);
     return node;
@@ -198,14 +222,12 @@ if (computedHash !== found.signature.canonicalHash) {
 }
 console.log(`  Hash:      ${computedHash} (verified)`);
 
-// Verify signature against registered node
-const SAFE_SEGMENT = /^[a-zA-Z0-9_.-]+$/; // path traversal guard
-const [org, repoName] = repo.split("/");
-if (!org || !repoName || !SAFE_SEGMENT.test(org) || !SAFE_SEGMENT.test(repoName)) {
-  console.error(`Invalid repo "${repo}": org and repo must match /^[a-zA-Z0-9_.-]+$/.`);
+// Verify signature against registered node (R26: strict dot-only rejection + containment).
+const nodePath = resolveNodePathSafe(repo);
+if (!nodePath) {
+  console.error(`Invalid repo "${repo}": must be org/repo without dot-only traversal segments.`);
   process.exit(1);
 }
-const nodePath = path.join(NODES_DIR, org, repoName, "node.json");
 if (!fs.existsSync(nodePath)) {
   console.error(`  Node manifest not found at ${path.relative(REPO_ROOT, nodePath)}`);
   process.exit(1);

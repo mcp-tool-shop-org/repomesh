@@ -135,10 +135,22 @@ describe("FC11 osvQueryAll uses a bounded-concurrency pool (default ~5)", () => 
   it("never runs more than `concurrency` fetches in flight at once", async () => {
     let inFlight = 0;
     let peak = 0;
+    const pending = [];
+    const flushOne = () => {
+      const next = pending.shift();
+      if (next) next();
+    };
     const fetchImpl = async () => {
       inFlight++;
       peak = Math.max(peak, inFlight);
-      await new Promise(r => setTimeout(r, 5));
+      await new Promise((resolve) => {
+        pending.push(resolve);
+        if (pending.length >= 5) {
+          queueMicrotask(() => {
+            while (pending.length > 0) flushOne();
+          });
+        }
+      });
       inFlight--;
       return { ok: true, json: async () => ({ vulns: [] }) };
     };
@@ -151,15 +163,24 @@ describe("FC11 osvQueryAll uses a bounded-concurrency pool (default ~5)", () => 
   it("defaults to a bound of 5 when concurrency is unset", async () => {
     let inFlight = 0;
     let peak = 0;
+    const pending = [];
     const fetchImpl = async () => {
       inFlight++;
       peak = Math.max(peak, inFlight);
-      await new Promise(r => setTimeout(r, 5));
+      await new Promise((resolve) => {
+        pending.push(resolve);
+        if (pending.length >= 5) {
+          queueMicrotask(() => {
+            while (pending.length > 0) pending.shift()();
+          });
+        }
+      });
       inFlight--;
       return { ok: true, json: async () => ({ vulns: [] }) };
     };
     await osvQueryAll(makeManyQueries(20), { fetchImpl });
     assert.ok(peak <= 5, `default bound is 5; peak was ${peak}`);
+    assert.equal(peak, 5, `default bound reaches 5 deterministically without timers; peak was ${peak}`);
   });
 });
 
@@ -230,7 +251,7 @@ describe("FC11 per-package isolation + alignment still hold with the pool", () =
       }
       return { ok: true, json: async () => ({ vulns: [] }) };
     };
-    const results = await osvQueryAll(QUERIES, { fetchImpl, concurrency: 5 });
+    const results = await osvQueryAll(QUERIES, { fetchImpl, sleepImpl: async () => {}, concurrency: 5 });
     assert.equal(results.length, 3, "results align 1:1 with queries despite a failure");
     const alpha = results.find(r => r.package === "alpha");
     assert.equal(alpha.vulns[0].id, "CVE-2021-44228");

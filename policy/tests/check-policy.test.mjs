@@ -33,23 +33,27 @@ function makeEvent(version, ts, opts = {}) {
 
 function runPolicy(events, opts = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rm-policy-"));
-  const ledgerPath = path.join(dir, "events.jsonl");
-  fs.writeFileSync(ledgerPath, events.map((e) => JSON.stringify(e)).join("\n") + "\n");
-  const args = [CHECKER];
-  let outPath = null;
-  if (opts.output) {
-    outPath = path.join(dir, "out.jsonl");
-    args.push("--output", outPath);
+  try {
+    const ledgerPath = path.join(dir, "events.jsonl");
+    fs.writeFileSync(ledgerPath, events.map((e) => JSON.stringify(e)).join("\n") + "\n");
+    const args = [CHECKER];
+    let outPath = null;
+    if (opts.output) {
+      outPath = path.join(dir, "out.jsonl");
+      args.push("--output", outPath);
+    }
+    if (opts.sign) args.push("--sign");
+    const env = { ...process.env, REPOMESH_LEDGER_PATH: ledgerPath, REPOMESH_NODES_PATH: path.join(dir, "nodes") };
+    if (opts.sign) {
+      delete env.REPOMESH_SIGNING_KEY;
+      delete env.REPOMESH_KEY_ID;
+    }
+    const res = spawnSync("node", args, { env, encoding: "utf8" });
+    const outFile = outPath && fs.existsSync(outPath) ? fs.readFileSync(outPath) : null;
+    return { code: res.status ?? 1, out: res.stdout || "", err: res.stderr || "", outFile };
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
   }
-  if (opts.sign) args.push("--sign");
-  const env = { ...process.env, REPOMESH_LEDGER_PATH: ledgerPath, REPOMESH_NODES_PATH: path.join(dir, "nodes") };
-  if (opts.sign) {
-    delete env.REPOMESH_SIGNING_KEY;
-    delete env.REPOMESH_KEY_ID;
-  }
-  const res = spawnSync("node", args, { env, encoding: "utf8" });
-  const outFile = outPath && fs.existsSync(outPath) ? fs.readFileSync(outPath) : null;
-  return { code: res.status ?? 1, out: res.stdout || "", err: res.stderr || "", outFile };
 }
 
 describe("LDG-005 compareSemver NaN guard", () => {

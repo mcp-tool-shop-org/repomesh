@@ -96,9 +96,9 @@ describe("verify-license.mjs branch coverage", () => {
 
     const events = [
       { type: "ReleasePublished", repo: "acme/no-sbom", version: "1.0.0", commit: "a".repeat(40), artifacts: [{ name: "a.tgz", sha256: shaPass }], attestations: [] },
-      { type: "ReleasePublished", repo: "acme/pass", version: "1.0.0", commit: "a".repeat(40), artifacts: [{ name: "a.tgz", sha256: shaPass }], attestations: [{ type: "sbom", uri: "https://example.test/pass.json", sha256: shaPass }] },
-      { type: "ReleasePublished", repo: "acme/fail", version: "1.0.0", commit: "a".repeat(40), artifacts: [{ name: "a.tgz", sha256: shaFail }], attestations: [{ type: "sbom", uri: "https://example.test/fail.json", sha256: shaFail }] },
-      { type: "ReleasePublished", repo: "acme/warn", version: "1.0.0", commit: "a".repeat(40), artifacts: [{ name: "a.tgz", sha256: shaWarn }], attestations: [{ type: "sbom", uri: "https://example.test/warn.json", sha256: shaWarn }] },
+      { type: "ReleasePublished", repo: "acme/pass", version: "1.0.0", commit: "a".repeat(40), artifacts: [{ name: "a.tgz", sha256: shaPass }], attestations: [{ type: "sbom", uri: "https://93.184.216.34/pass.json", sha256: shaPass }] },
+      { type: "ReleasePublished", repo: "acme/fail", version: "1.0.0", commit: "a".repeat(40), artifacts: [{ name: "a.tgz", sha256: shaFail }], attestations: [{ type: "sbom", uri: "https://93.184.216.34/fail.json", sha256: shaFail }] },
+      { type: "ReleasePublished", repo: "acme/warn", version: "1.0.0", commit: "a".repeat(40), artifacts: [{ name: "a.tgz", sha256: shaWarn }], attestations: [{ type: "sbom", uri: "https://93.184.216.34/warn.json", sha256: shaWarn }] },
       { type: "ReleasePublished", repo: "acme/done", version: "1.0.0", commit: "a".repeat(40), artifacts: [{ name: "a.tgz", sha256: shaPass }], attestations: [] },
       { type: "AttestationPublished", repo: "acme/done", version: "1.0.0", commit: "a".repeat(40), artifacts: [{ name: "a.tgz", sha256: shaPass }], attestations: [{ type: "license.audit", uri: "repomesh:attestor:license.audit:pass" }] },
     ];
@@ -145,8 +145,8 @@ describe("verify-security.mjs and verify-repro.mjs branch coverage", () => {
 
     const events = [
       { type: "ReleasePublished", repo: "acme/no-sbom", version: "1.0.0", commit: "a".repeat(40), artifacts: [{ name: "a.tgz", sha256: shaEmpty }], attestations: [] },
-      { type: "ReleasePublished", repo: "acme/zero", version: "1.0.0", commit: "a".repeat(40), artifacts: [{ name: "a.tgz", sha256: shaEmpty }], attestations: [{ type: "sbom", uri: "https://example.test/empty.json", sha256: shaEmpty }] },
-      { type: "ReleasePublished", repo: "acme/clean", version: "1.0.0", commit: "a".repeat(40), artifacts: [{ name: "a.tgz", sha256: shaPkg }], attestations: [{ type: "sbom", uri: "https://example.test/pkg.json", sha256: shaPkg }] },
+      { type: "ReleasePublished", repo: "acme/zero", version: "1.0.0", commit: "a".repeat(40), artifacts: [{ name: "a.tgz", sha256: shaEmpty }], attestations: [{ type: "sbom", uri: "https://93.184.216.34/empty.json", sha256: shaEmpty }] },
+      { type: "ReleasePublished", repo: "acme/clean", version: "1.0.0", commit: "a".repeat(40), artifacts: [{ name: "a.tgz", sha256: shaPkg }], attestations: [{ type: "sbom", uri: "https://93.184.216.34/pkg.json", sha256: shaPkg }] },
     ];
     const dir = setupVerifierWorkspace(events);
     const origCwd = process.cwd();

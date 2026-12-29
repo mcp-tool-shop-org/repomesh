@@ -35,7 +35,7 @@ describe("STGB-VER-004 SBOM fetch carries an abort timeout", () => {
     };
     try {
       await assert.rejects(
-        () => fetchCycloneDxComponentsBound("https://example.com/sbom.json", undefined, ),
+        () => fetchCycloneDxComponentsBound("https://93.184.216.34/sbom.json", undefined, { sleepImpl: async () => {} }),
         /simulated network drop/
       );
     } finally {
@@ -53,7 +53,7 @@ describe("STGB-VER-004 SBOM fetch carries an abort timeout", () => {
     };
     try {
       await assert.rejects(
-        () => fetchCycloneDxComponentsBound("https://example.com/sbom.json", undefined),
+        () => fetchCycloneDxComponentsBound("https://93.184.216.34/sbom.json", undefined, { sleepImpl: async () => {} }),
         /drop/
       );
     } finally {
@@ -88,7 +88,7 @@ function withFailingSbomLedger(fn) {
     version: VERSION,
     commit: "abc123",
     artifacts: [{ name: "pkg.tgz", sha256: "deadbeef" }],
-    attestations: [{ type: "sbom", uri: "https://example.com/sbom.json", sha256: "a".repeat(64) }],
+    attestations: [{ type: "sbom", uri: "https://93.184.216.34/sbom.json", sha256: "a".repeat(64) }],
   };
   fs.writeFileSync(path.join(ledgerDir, "events.jsonl"), JSON.stringify(releaseEvent) + "\n", "utf8");
 
@@ -100,33 +100,42 @@ function withFailingSbomLedger(fn) {
   return Promise.resolve(fn()).finally(() => {
     process.chdir(origCwd);
     globalThis.fetch = origFetch;
+    fs.rmSync(baseDir, { recursive: true, force: true });
   });
 }
 
 describe("STGB-VER-004 un-fetchable SBOM -> verify-security 'unscored'", () => {
   it("an SBOM fetch that always fails yields result 'unscored' + reason 'sbom fetch failed'", async () => {
     const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "rm-ver004-out-"));
-    const outPath = path.join(outDir, "security.jsonl");
-    await withFailingSbomLedger(async () => {
-      const r = await runSecurity({ repo: REPO, version: VERSION, sign: false, out: outPath });
-      assert.equal(r.result, "unscored", "an un-fetchable SBOM is non-scoring, not a crash or a pass");
-      assert.equal(r.reason, "sbom fetch failed");
-      assert.ok(r.hint, "carries a human hint");
-    });
-    const ev = JSON.parse(fs.readFileSync(outPath, "utf8").trim().split("\n")[0]);
-    assert.match(ev.attestations[0].uri, /:unscored$/, "writes a :unscored URI");
+    try {
+      const outPath = path.join(outDir, "security.jsonl");
+      await withFailingSbomLedger(async () => {
+        const r = await runSecurity({ repo: REPO, version: VERSION, sign: false, out: outPath, fetchOpts: { sleepImpl: async () => {} } });
+        assert.equal(r.result, "unscored", "an un-fetchable SBOM is non-scoring, not a crash or a pass");
+        assert.equal(r.reason, "sbom fetch failed");
+        assert.ok(r.hint, "carries a human hint");
+      });
+      const ev = JSON.parse(fs.readFileSync(outPath, "utf8").trim().split("\n")[0]);
+      assert.match(ev.attestations[0].uri, /:unscored$/, "writes a :unscored URI");
+    } finally {
+      fs.rmSync(outDir, { recursive: true, force: true });
+    }
   });
 
   it("an SBOM fetch failure (e.g. 404/timeout) yields verify-license 'unscored' + reason 'sbom fetch failed'", async () => {
     const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "rm-ver004-lic-out-"));
-    const outPath = path.join(outDir, "license.jsonl");
-    await withFailingSbomLedger(async () => {
-      const r = await runLicense({ repo: REPO, version: VERSION, sign: false, out: outPath });
-      assert.equal(r.result, "unscored", "an un-fetchable SBOM is non-scoring in license verifier too");
-      assert.equal(r.reason, "sbom fetch failed");
-      assert.ok(r.hint, "carries a human hint");
-    });
-    const ev = JSON.parse(fs.readFileSync(outPath, "utf8").trim().split("\n")[0]);
-    assert.match(ev.attestations[0].uri, /license\.audit:unscored$/, "writes a license.audit:unscored URI");
+    try {
+      const outPath = path.join(outDir, "license.jsonl");
+      await withFailingSbomLedger(async () => {
+        const r = await runLicense({ repo: REPO, version: VERSION, sign: false, out: outPath, fetchOpts: { sleepImpl: async () => {} } });
+        assert.equal(r.result, "unscored", "an un-fetchable SBOM is non-scoring in license verifier too");
+        assert.equal(r.reason, "sbom fetch failed");
+        assert.ok(r.hint, "carries a human hint");
+      });
+      const ev = JSON.parse(fs.readFileSync(outPath, "utf8").trim().split("\n")[0]);
+      assert.match(ev.attestations[0].uri, /license\.audit:unscored$/, "writes a license.audit:unscored URI");
+    } finally {
+      fs.rmSync(outDir, { recursive: true, force: true });
+    }
   });
 });

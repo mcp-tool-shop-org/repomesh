@@ -24,10 +24,17 @@ import {
 import { findSbomAttestation, fetchCycloneDxComponentsBound } from "../../lib/fetch-sbom.mjs";
 import { osvQueryAll, severityBucketWithReason, isIgnored } from "../../lib/osv.mjs";
 import { loadValidatedOverrides } from "../../lib/load-overrides.mjs";
+import { isValidRepoId } from "../../lib/path-safety.mjs";
+import {
+  loadRepoProfile,
+  loadProfileDefinition,
+  resolveEffectiveSecurityFailSeverities,
+  SECURITY_SEVERITY_ORDER,
+} from "../../lib/profile-resolver.mjs";
 
-// Severity buckets, worst → least. "unknown" is appended LAST and is treated as FAILING by default
+// Severity buckets, worst -> least. "unknown" is appended LAST and is treated as FAILING by default
 // (SEC-001): a vuln OSV cannot score is not evidence of safety.
-const SEVERITY_ORDER = ["critical", "high", "moderate", "low"];
+const SEVERITY_ORDER = SECURITY_SEVERITY_ORDER;
 
 function loadConfig() {
   const p = path.join(process.cwd(), "verifiers/security/config.json");
@@ -57,23 +64,17 @@ function failSeveritiesFromThreshold(threshold) {
   return new Set([...base, "unknown"]);
 }
 
-// D15 (HIGH #4): the repo-supplied `failOnSeverities` is a UNION with the threshold-derived floor
-// (which always includes critical+high) plus "unknown" — an override can ADD severities but can
-// NEVER remove critical/high/unknown. Mirrors the strictness floor on treatUnknownAs (license) and
-// keeps the SEC-001 guarantee intact regardless of what a repo writes in its overrides file.
-export function computeFailSeverities(severityThreshold, overrides) {
-  const floor = failSeveritiesFromThreshold(severityThreshold);
-  return new Set([
-    ...floor,
-    ...(Array.isArray(overrides?.failOnSeverities) ? overrides.failOnSeverities : []),
-    "unknown",
-  ]);
+// D15 (HIGH #4) + R12: union of threshold-derived floor + profile.thresholds.securityFailOn +
+// repo-supplied `failOnSeverities` + "unknown". An override can ADD severities but can NEVER
+// remove profile-required severities or critical/high/unknown.
+export function computeFailSeverities(severityThreshold, overrides, profileDef = null) {
+  return resolveEffectiveSecurityFailSeverities(severityThreshold, overrides, profileDef);
 }
 
-// Load + schema-validate the per-repo overrides (SEC-003). Returns the `security` sub-block or null.
-// A schema-invalid override file throws (rejected) — never silently swallowed into "no override".
-function loadSecurityOverrides(repo) {
-  const data = loadValidatedOverrides(repo);
+// Load + schema-validate the per-repo overrides (SEC-003 / R12). Honors repomesh.profile.json
+// `overridesPath` and enforces monotonic profile threshold strictness when profileDef is supplied.
+function loadSecurityOverrides(repo, { baseDir, repoProfile, profileDef } = {}) {
+  const data = loadValidatedOverrides(repo, { baseDir, repoProfile, profileDef });
   return data?.security || null;
 }
 
@@ -129,16 +130,52 @@ export function scoreVulns(results, { ignoreIds, failSeverities }) {
   return { result, counts, topCritical, total, ignoredApplied, unknownReasons };
 }
 
-function purlToOsvPackage(purl) {
+export function purlToOsvPackage(purl) {
   if (!purl || typeof purl !== "string") return null;
   if (!purl.startsWith("pkg:npm/")) return null;
   const rest = purl.slice("pkg:npm/".length);
-  const [namePart, verPart] = rest.split("@");
+  const atIdx = rest.lastIndexOf("@");
+  if (atIdx <= 0 || atIdx === rest.length - 1) return null;
+  const namePart = rest.slice(0, atIdx);
+  const verPart = rest.slice(atIdx + 1).split(/[?#]/)[0];
   if (!namePart || !verPart) return null;
-  return { ecosystem: "npm", name: decodeURIComponent(namePart), version: decodeURIComponent(verPart) };
+  try {
+    return { ecosystem: "npm", name: decodeURIComponent(namePart), version: decodeURIComponent(verPart) };
+  } catch {
+    return null;
+  }
 }
 
-async function runOne({ repo, version, sign, keyId, signingKeyPath, out }) {
+// R15: track components that cannot be mapped to an OSV query so we NEVER emit a signed pass
+// when SBOM dependencies went unscanned.
+export function classifySbomComponents(components) {
+  const queryable = [];
+  const unscannable = [];
+  for (const c of Array.isArray(components) ? components : []) {
+    const pkg = purlToOsvPackage(c?.purl);
+    if (pkg) {
+      queryable.push(pkg);
+    } else {
+      const reason = !c?.purl
+        ? "missing-purl"
+        : !String(c.purl).startsWith("pkg:npm/")
+          ? "unsupported-purl-ecosystem"
+          : "malformed-purl";
+      unscannable.push({
+        name: c?.name || "(unnamed)",
+        version: c?.version || "",
+        purl: c?.purl || null,
+        reason,
+      });
+    }
+  }
+  return { queryable, unscannable };
+}
+
+async function runOne({ repo, version, sign, keyId, signingKeyPath, out, fetchOpts, osvOpts }) {
+  if (!isValidRepoId(repo)) {
+    throw new Error(`Invalid repo format: ${repo} (expected org/repo without dot-only segments)`);
+  }
   const events = readEvents();
   const rel = findReleaseEvent(events, repo, version);
   if (!rel) throw new Error(`No ReleasePublished found for ${repo}@${version}`);
@@ -163,20 +200,13 @@ async function runOne({ repo, version, sign, keyId, signingKeyPath, out }) {
     return { result: "warn", reason: "no sbom" };
   }
 
-  // SEC-002 / D6 / D13: hash the RAW fetched bytes and bind to the committed sha256. A missing OR
-  // mismatched digest means we ran the scan on un-trustable SBOM data \u2014 we CANNOT certify, so this
-  // is NON-SCORING ('unscored'), not 'warn'. The scorer awards 0 assurance points and reports the
-  // check as missing (D13: the 'unscored' token is the shared cross-domain contract value).
-  //
-  // STGB-VER-004: a SBOM fetch that times out / errors out (hung URI, network drop, non-200, invalid
-  // JSON) throws here. That is a scan we could not run \u2014 non-scoring, not a silent crash. Map it to
-  // 'unscored' with a machine-readable reason + a human hint rather than letting it abort the CLI.
+  // SEC-002 / D6 / D13 / STGB-VER-004: bind trust to raw fetched SBOM digest; fetch failures map to 'unscored'.
   let comps, digestStatus;
   try {
-    ({ components: comps, digestStatus } = await fetchCycloneDxComponentsBound(sbomUri, sbomAtt?.sha256));
+    ({ components: comps, digestStatus } = await fetchCycloneDxComponentsBound(sbomUri, sbomAtt?.sha256, fetchOpts));
   } catch (e) {
     const why = `SBOM could not be fetched/parsed from ${sbomUri}: ${String(e?.message || e)}`;
-    const hint = "Confirm the SBOM URI is reachable and returns valid CycloneDX JSON within the timeout; an un-fetchable SBOM is non-scoring, not a pass.";
+    const hint = "Confirm the SBOM URI is reachable over HTTPS (public host), within the size limit, and returns valid CycloneDX JSON within the timeout; an un-fetchable SBOM is non-scoring, not a pass.";
     const ev0 = buildAttestationEvent({
       repo, version, commit: rel.commit,
       artifacts: rel.artifacts,
@@ -204,11 +234,13 @@ async function runOne({ repo, version, sign, keyId, signingKeyPath, out }) {
     return { result: "unscored", reason: "sbom digest unbound", digestStatus };
   }
 
-  const pkgs = comps.map(c => purlToOsvPackage(c.purl)).filter(Boolean);
-  console.error(`[security] Parsed ${comps.length} SBOM components, ${pkgs.length} queryable packages`);
+  const { queryable: pkgs, unscannable } = classifySbomComponents(comps);
+  console.error(
+    `[security] Parsed ${comps.length} SBOM components, ${pkgs.length} queryable packages, ${unscannable.length} unscannable`
+  );
 
-  if (pkgs.length === 0) {
-    // Zero dependencies = zero vulnerabilities = pass
+  // R15: zero-dependency pass is permitted ONLY when `components` is genuinely empty.
+  if (comps.length === 0) {
     const ev0 = buildAttestationEvent({
       repo, version, commit: rel.commit,
       artifacts: rel.artifacts,
@@ -221,27 +253,49 @@ async function runOne({ repo, version, sign, keyId, signingKeyPath, out }) {
     return { result: "pass", reason: "no deps" };
   }
 
+  // R15: components exist in SBOM, but NONE could be mapped to OSV queries -> non-scoring 'unscored'.
+  if (pkgs.length === 0) {
+    const sample = unscannable.slice(0, 5).map(u => `${u.name}${u.purl ? ` (${u.purl})` : " (missing purl)"}`).join(", ");
+    const reason = `${unscannable.length} of ${comps.length} SBOM component(s) could not be mapped to OSV queries (${sample}); cannot certify clean`;
+    const hint = "Ensure SBOM components carry supported pkg:npm/ PURLs with versions (or use a verifier supporting their ecosystem); unscanned components earn no assurance credit (unscored).";
+    const ev0 = buildAttestationEvent({
+      repo, version, commit: rel.commit,
+      artifacts: rel.artifacts,
+      attestations: [{ type: "security.scan", uri: "repomesh:attestor:security.scan:unscored" }],
+      notes: `security.scan: unscored \u2014 ${reason}\n${JSON.stringify({
+        reason: "unscannable sbom components",
+        hint,
+        componentsTotal: comps.length,
+        packagesScanned: 0,
+        unscannableCount: unscannable.length,
+        unscannableComponents: unscannable.slice(0, 20),
+      })}`
+    });
+    const signed = sign ? signEvent(ev0, loadSigningKeyFromEnvOrFile({ filePath: signingKeyPath }), keyId) : ev0;
+    if (out) writeJsonlLine(out, signed);
+    console.log(`  \u26a0\ufe0f security.scan: ${reason} (non-scoring)`);
+    return { result: "unscored", reason: "unscannable sbom components", hint, unscannable };
+  }
+
   // SEC-001 + SEC-010: query OSV /v1/query per package for FULL vuln objects (severity + aliases),
   // aligned 1:1 with queries and tagged with the package name.
   const queries = pkgs.map(p => ({ package: { ecosystem: p.ecosystem, name: p.name }, version: p.version }));
   console.error(`[security] Querying OSV for ${pkgs.length} packages...`);
 
-  // Load config and per-repo overrides (SEC-003: schema-validated; a malformed override throws).
+  // R12 + SEC-003: resolve profile thresholds + custom overridesPath + validated overrides.
   const baseCfg = loadConfig();
-  const overrides = loadSecurityOverrides(repo);
+  const repoProfile = loadRepoProfile(repo);
+  const profileDef = repoProfile?.profileId ? loadProfileDefinition(repoProfile.profileId) : null;
+  const overrides = loadSecurityOverrides(repo, { repoProfile, profileDef });
   const cfg = mergeSecurityConfig(baseCfg, overrides);
   const { ignoreIds, ignoreEntries } = buildIgnoreSet(cfg, overrides);
-  // D15: UNION the repo override onto the threshold-derived floor — never replace it.
-  const failSeverities = computeFailSeverities(cfg.severityThreshold, overrides);
+  // D15 + R12: UNION profile thresholds and repo override onto the threshold-derived floor.
+  const failSeverities = computeFailSeverities(cfg.severityThreshold, overrides, profileDef);
 
-  // STGB-VER-001 + STGB-VER-002: OSV degradation follows the unscored doctrine (Mike's policy) \u2014 a
-  // transient outage must NOT inflate the assurance score with 'warn' partial credit.
-  //   - osvQueryAll only throws now on a structural alignment violation (never on a per-package
-  //     transient error, which it tolerates and records in results.failures). Either way, a scan we
-  //     could not complete cleanly is NON-SCORING ('unscored', 0 pts), not 'warn'.
+  // STGB-VER-001 + STGB-VER-002: OSV degradation follows the unscored doctrine.
   let results;
   try {
-    results = await osvQueryAll(queries);
+    results = await osvQueryAll(queries, osvOpts);
   } catch (e) {
     const why = `OSV API unreachable / scan could not complete: ${String(e?.message || e)}`;
     const hint = "Re-run when OSV.dev (api.osv.dev) is reachable; a transient outage is non-scoring, not a pass.";
@@ -254,29 +308,39 @@ async function runOne({ repo, version, sign, keyId, signingKeyPath, out }) {
     const signed = sign ? signEvent(ev0, loadSigningKeyFromEnvOrFile({ filePath: signingKeyPath }), keyId) : ev0;
     if (out) writeJsonlLine(out, signed);
     console.log(`  \u26A0\uFE0F security.scan: ${why} (non-scoring)`);
-    return { result: "unscored", reason: "osv unreachable", hint, failures: [] };
+    return { result: "unscored", reason: "osv unreachable", hint, failures: [], unscannable };
   }
 
-  // STGB-VER-002: if ANY package could not be scanned, we cannot certify the release clean \u2014 but we
-  // STILL surface the criticals found in the packages that DID scan. Overall result is 'unscored'.
+  // STGB-VER-002 + R15: if ANY package failed OSV lookup OR any SBOM component was dropped as
+  // unscannable, we cannot certify the release clean — keep real `fail`s visible, otherwise
+  // downgrade would-be pass/warn to 'unscored'.
   const osvFailures = Array.isArray(results.failures) ? results.failures : [];
 
   const { result: scanResult, counts, topCritical, total, ignoredApplied, unknownReasons } =
     scoreVulns(results, { ignoreIds, failSeverities });
 
-  // The scan result the operator sees: a real fail (criticals found) still reads as fail so danger
-  // is not hidden; otherwise a partial scan downgrades a would-be pass/warn to non-scoring.
+  const incomplete = osvFailures.length > 0 || unscannable.length > 0;
   let result = scanResult;
   let hint;
-  if (osvFailures.length > 0 && scanResult !== "fail") {
+  if (incomplete && scanResult !== "fail") {
     result = "unscored";
   }
 
   let reason;
   if (result === "unscored") {
-    const pkgList = osvFailures.map(f => f.package).filter(Boolean).join(", ") || "one or more packages";
-    reason = `${osvFailures.length} of ${pkgs.length} package(s) could not be scanned (${pkgList}); cannot certify clean`;
-    hint = "Re-run when OSV.dev is reachable for all packages; a partial scan earns no assurance credit (unscored).";
+    const parts = [];
+    if (osvFailures.length > 0) {
+      const pkgList = osvFailures.map(f => f.package).filter(Boolean).join(", ") || "one or more packages";
+      parts.push(`${osvFailures.length} of ${pkgs.length} package(s) could not be scanned (${pkgList})`);
+    }
+    if (unscannable.length > 0) {
+      const sample = unscannable.slice(0, 5).map(u => `${u.name}${u.purl ? ` (${u.purl})` : " (missing purl)"}`).join(", ");
+      parts.push(`${unscannable.length} of ${comps.length} SBOM component(s) were unscannable (${sample})`);
+    }
+    reason = `${parts.join("; ")}; cannot certify clean`;
+    hint = osvFailures.length > 0
+      ? "Re-run when OSV.dev is reachable for all packages and ensure all SBOM components have supported PURLs; an incomplete scan earns no assurance credit (unscored)."
+      : "Ensure all SBOM components carry supported pkg:npm/ PURLs with versions; an incomplete scan earns no assurance credit (unscored).";
   } else if (result === "pass") {
     reason = `No known vulnerabilities found in ${pkgs.length} packages`;
   } else if (result === "warn") {
@@ -286,6 +350,9 @@ async function runOne({ repo, version, sign, keyId, signingKeyPath, out }) {
     hint = "Upgrade or remove the affected packages, or add a justified ignoreVulns override; criticals/high/unscored block a pass.";
     if (osvFailures.length > 0) {
       reason += `; ADDITIONALLY ${osvFailures.length} package(s) could not be scanned`;
+    }
+    if (unscannable.length > 0) {
+      reason += `; ADDITIONALLY ${unscannable.length} SBOM component(s) were unscannable`;
     }
   }
 
@@ -299,10 +366,11 @@ async function runOne({ repo, version, sign, keyId, signingKeyPath, out }) {
     hint: hint || null,
     counts,
     topCritical,
+    componentsTotal: comps.length,
     packagesScanned: pkgs.length,
-    // STGB-VER-002: which packages could not be scanned (empty on a complete scan).
     scanFailures: osvFailures,
-    // STGB-VER-007: why any unknown-severity vulns could not be decoded.
+    unscannableCount: unscannable.length,
+    unscannableComponents: unscannable.slice(0, 20),
     unknownReasons,
     honoredIgnores
   })}`;
@@ -318,7 +386,7 @@ async function runOne({ repo, version, sign, keyId, signingKeyPath, out }) {
   if (out) writeJsonlLine(out, signed);
   const icon = result === "pass" ? "\u2705" : result === "warn" ? "\u26A0\uFE0F" : result === "unscored" ? "\u26A0\uFE0F" : "\u274C";
   console.log(`  ${icon} security.scan: ${reason}`);
-  return { result, counts, topCritical, reason, hint: hint || null, failures: osvFailures, unknownReasons };
+  return { result, counts, topCritical, reason, hint: hint || null, failures: osvFailures, unscannable, unknownReasons };
 }
 
 async function scanNew({ sign, keyId, signingKeyPath, out }) {
@@ -346,9 +414,7 @@ async function scanNew({ sign, keyId, signingKeyPath, out }) {
   return { scanned: targets.length, results };
 }
 
-// Exports for tests (pure scoring + override loading paths). scoreVulns + computeFailSeverities are
-// already exported above. runOne is exported so the unbound-SBOM -> 'unscored' I/O path (D13) is
-// testable end-to-end with a temp ledger + mocked fetch.
+// Exports for tests.
 export { failSeveritiesFromThreshold, buildIgnoreSet, mergeSecurityConfig, loadSecurityOverrides, runOne };
 
 // --- main (only when invoked directly, not when imported by tests) ---

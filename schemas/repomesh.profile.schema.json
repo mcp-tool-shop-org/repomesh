@@ -21,7 +21,8 @@
     "overridesPath": {
       "type": "string",
       "default": "repomesh.overrides.json",
-      "description": "Path to optional overrides file, relative to node snapshot directory"
+      "pattern": "^(?:\\.\\/)?(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*\\/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*\\.json$",
+      "description": "Path to optional overrides file, relative to node snapshot directory (no traversal or absolute paths)"
     },
     "notes": {
       "type": "string",

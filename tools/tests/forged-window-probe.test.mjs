@@ -117,7 +117,7 @@ function leafRangeAnchor(coveredLeaf, ts, anchorKey) {
     txHash: "DEADBEEF".repeat(8),
     network: "testnet",
     partitionId: "p1",
-    merkleRoot: "f".repeat(64),
+    merkleRoot: coveredLeaf,
     eventCount: 1,
     range: [coveredLeaf, coveredLeaf],
   };

@@ -47,6 +47,12 @@ import {
 // trailing-JSON regex in findAnchorForHash). Imported from the repo-root verifiers/lib mirror; the
 // published CLI carries its own byte-identical copy (a drift test pins the two).
 import { parseAnchorPartitionMeta } from "../verifiers/lib/anchor-notes.mjs";
+import {
+  isValidProfileId,
+  isValidRepoId,
+  resolveNodeFile,
+  resolveProfileFile,
+} from "../verifiers/lib/path-safety.mjs";
 
 const ROOT = process.env.REPOMESH_ROOT || path.resolve(import.meta.dirname, "..");
 const LEDGER_PATH = process.env.REPOMESH_LEDGER_PATH || path.join(ROOT, "ledger", "events", "events.jsonl");
@@ -196,9 +202,11 @@ function readEvents() {
 // the resolved key is gated at its trusted (offline) signature time AFTER the maintainer is found
 // by keyId and BEFORE it is returned. A windowed key out of window => null. Grandfathered keys pass.
 function findPublicKeyInRepo(repoId, keyId, keyCtx) {
-  const [org, repo] = (repoId || "").split("/");
-  if (!org || !repo) return null;
-  const nodePath = path.join(NODES_DIR, org, repo, "node.json");
+  if (!isValidRepoId(repoId)) return null;
+  let nodePath;
+  try {
+    nodePath = resolveNodeFile(NODES_DIR, repoId, "node.json");
+  } catch { return null; }
   if (!fs.existsSync(nodePath)) return null;
   let node;
   try {
@@ -269,10 +277,11 @@ function readTrustedPolicyNodes() {
 
 // Resolve a maintainer object by keyId from a node.json under NODES_DIR. Returns the maintainer or null.
 function findMaintainerInNode(orgRepo, keyId) {
-  if (typeof orgRepo !== "string") return null;
-  const [org, repo] = orgRepo.split("/");
-  if (!org || !repo) return null;
-  const nodePath = path.join(NODES_DIR, org, repo, "node.json");
+  if (!isValidRepoId(orgRepo)) return null;
+  let nodePath;
+  try {
+    nodePath = resolveNodeFile(NODES_DIR, orgRepo, "node.json");
+  } catch { return null; }
   if (!fs.existsSync(nodePath)) return null;
   let node;
   try { node = JSON.parse(fs.readFileSync(nodePath, "utf8")); } catch { return null; }
@@ -520,11 +529,13 @@ function getPartitionEvents(events, partitionId) {
 // present (repomesh.profile.json), else falls back to the baseline profile. Missing profile dir
 // means "no profile" → baseline (require nothing) so the gate degrades gracefully but honestly.
 function loadProfileForRepo(repoId) {
-  const [org, repo] = (repoId || "").split("/");
   let profileId = "baseline";
-  if (org && repo) {
-    const pointer = path.join(NODES_DIR, org, repo, "repomesh.profile.json");
-    if (fs.existsSync(pointer)) {
+  if (isValidRepoId(repoId)) {
+    let pointer;
+    try {
+      pointer = resolveNodeFile(NODES_DIR, repoId, "repomesh.profile.json");
+    } catch { pointer = null; }
+    if (pointer && fs.existsSync(pointer)) {
       try {
         const p = JSON.parse(fs.readFileSync(pointer, "utf8"));
         if (p.profileId) profileId = p.profileId;
@@ -533,7 +544,16 @@ function loadProfileForRepo(repoId) {
       }
     }
   }
-  const profilePath = path.join(PROFILES_DIR, `${profileId}.json`);
+  if (!isValidProfileId(profileId)) {
+    console.error(`Warning: ignoring invalid/unallowlisted profileId "${profileId}" for ${repoId}; falling back to baseline`);
+    profileId = "baseline";
+  }
+  let profilePath;
+  try {
+    profilePath = resolveProfileFile(PROFILES_DIR, profileId);
+  } catch {
+    return { profileId, requiredAttestationTypes: [] };
+  }
   if (!fs.existsSync(profilePath)) {
     return { profileId, requiredAttestationTypes: [] };
   }

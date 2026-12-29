@@ -17,7 +17,7 @@
 // trusted clock is the bundled-trusted ANCHOR EVENT's timestamp (rung-2), so fixtures that need a
 // PROVABLE time include a ledger.anchor AttestationPublished signed by a trustedAttestors node.
 
-import { describe, it, before } from "node:test";
+import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -120,8 +120,14 @@ function nodeManifest(id, kind, maintainers) {
 // Fixture sandbox — nodes/ tree + events.jsonl + an isolated (empty) manifests dir, plus a policy.
 // ---------------------------------------------------------------------------
 
+const createdDirs = [];
+after(() => {
+  for (const d of createdDirs) fs.rmSync(d, { recursive: true, force: true });
+});
+
 function sandbox({ nodes, events, trustedAttestors, trustedPolicy }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rm-keylc-"));
+  createdDirs.push(dir);
   const nodesDir = path.join(dir, "nodes");
   const eventsPath = path.join(dir, "events.jsonl");
   const manifestsDir = path.join(dir, "manifests"); // empty → no anchor-manifest immutability check
@@ -167,6 +173,7 @@ function sandbox({ nodes, events, trustedAttestors, trustedPolicy }) {
 // canonicalize.mjs AND the cross-package key-window import) resolves to our fixture, never the real repo.
 function runVerifyRelease({ nodes, events, repo, version, policy }) {
   const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), "rm-vr-"));
+  createdDirs.push(repoRoot);
   const ledgerDir = path.join(repoRoot, "ledger");
   const scriptsDir = path.join(ledgerDir, "scripts");
   const eventsDir = path.join(ledgerDir, "events");

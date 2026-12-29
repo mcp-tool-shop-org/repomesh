@@ -28,8 +28,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { signEvent } from "../../verifiers/lib/common.mjs";
-
-const SAFE_SEGMENT = /^[a-zA-Z0-9_.-]+$/;
+import { parseRepoId, resolveNodeFile } from "../../verifiers/lib/path-safety.mjs";
 
 export function buildKeyRotationEvent({ repo, retiringKeyId, newKeyId, newPublicKey, effectiveAt, timestamp }) {
   return {
@@ -77,13 +76,10 @@ export function applyRevocationToNode(node, { revokedKeyId, reason, invalidAfter
 }
 
 function nodeJsonPath(root, repo) {
-  const parts = (repo || "").split("/");
-  const [org, repoName] = parts;
-  const safe = (s) => SAFE_SEGMENT.test(s) && s !== "." && s !== "..";
-  if (parts.length !== 2 || !org || !repoName || !safe(org) || !safe(repoName)) {
-    throw new Error(`Invalid --repo "${repo}": must be org/repo matching /^[a-zA-Z0-9_.-]+$/ (no path traversal).`);
+  if (!parseRepoId(repo)) {
+    throw new Error(`Invalid --repo "${repo}": must be org/repo without dot-only traversal segments.`);
   }
-  return path.join(root, "ledger", "nodes", org, repoName, "node.json");
+  return resolveNodeFile(path.join(root, "ledger", "nodes"), repo, "node.json");
 }
 
 function ledgerEventsPath(root) {

@@ -30,7 +30,7 @@
 //
 // GRANDFATHER stays byte-identical: no KeyRevocation/KeyRotation events => empty constraints => VALID.
 
-import { describe, it, before } from "node:test";
+import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -41,6 +41,7 @@ import crypto from "node:crypto";
 const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), "rm-b3-auth-"));
 const NODES = path.join(baseDir, "nodes");
 process.env.REPOMESH_NODES_PATH = NODES;
+after(() => fs.rmSync(baseDir, { recursive: true, force: true }));
 
 const REPO = "test-org/widget";
 // A bundled-trusted anchor node (must be in verifier.policy.json trustedAttestors so its self-asserted
@@ -98,8 +99,11 @@ function writeNode(maintainers) {
 
 // A bundled-trusted ledger.anchor AttestationPublished whose partition timestamp-range covers the K_b
 // release, with a chosen anchor timestamp = the trusted offline clock.
-function makeTrustedAnchorEvent({ anchorTs, partitionStart, partitionEnd }) {
-  const meta = { txHash: "TX-B3", network: "testnet", partitionId: "p-b3", partitionStart, partitionEnd, merkleRoot: "d".repeat(64) };
+function makeTrustedAnchorEvent({ anchorTs, partitionStart, partitionEnd, leaf }) {
+  const meta = {
+    txHash: "TX-B3", network: "testnet", partitionId: "p-b3",
+    partitionStart, partitionEnd, range: [leaf, leaf], merkleRoot: leaf,
+  };
   const ev = {
     type: "AttestationPublished",
     repo: ANCHOR_REPO,
@@ -166,7 +170,7 @@ describe("Wave-B3 §13.1 — attestor sig-chain order-aware authorization (a rev
     // The K_b release self-claims a time BEFORE effectiveAt; the anchor proves it existed by 2026-06-24
     // (also < effectiveAt). On the broken code K_b would have validFrom=effectiveAt => predates => fail.
     const rel = kbRelease("2026-06-23T00:00:00.000Z");
-    const anchor = makeTrustedAnchorEvent({ anchorTs: "2026-06-24T00:00:00.000Z", partitionStart: "2026-05-01T00:00:00.000Z", partitionEnd: "2026-06-30T00:00:00.000Z" });
+    const anchor = makeTrustedAnchorEvent({ anchorTs: "2026-06-24T00:00:00.000Z", partitionStart: "2026-05-01T00:00:00.000Z", partitionEnd: "2026-06-30T00:00:00.000Z", leaf: rel.signature.canonicalHash });
     const R = signedRevocation();
     const ROT = signedRotation();
 
@@ -183,7 +187,7 @@ describe("Wave-B3 §13.1 — attestor sig-chain order-aware authorization (a rev
       { name: "Rotation Target", keyId: "K_b", publicKey: kbPem, validFrom: EFFECTIVE_AT },
     ]);
     const rel = kbRelease("2026-06-23T00:00:00.000Z");
-    const anchor = makeTrustedAnchorEvent({ anchorTs: "2026-06-24T00:00:00.000Z", partitionStart: "2026-05-01T00:00:00.000Z", partitionEnd: "2026-06-30T00:00:00.000Z" });
+    const anchor = makeTrustedAnchorEvent({ anchorTs: "2026-06-24T00:00:00.000Z", partitionStart: "2026-05-01T00:00:00.000Z", partitionEnd: "2026-06-30T00:00:00.000Z", leaf: rel.signature.canonicalHash });
     const ctx = buildAttestorTimeCtx([rel, anchor]);
     const r = checkSignatureChain(rel, ctx);
     assert.equal(r.result, "fail");
@@ -202,7 +206,7 @@ describe("Wave-B3 §13.1 — attestor sig-chain order-aware authorization (a rev
       kaKp.privateKey,
       "K_a"
     );
-    const anchor = makeTrustedAnchorEvent({ anchorTs: "2026-06-19T00:00:00.000Z", partitionStart: "2026-05-01T00:00:00.000Z", partitionEnd: "2026-06-30T00:00:00.000Z" });
+    const anchor = makeTrustedAnchorEvent({ anchorTs: "2026-06-19T00:00:00.000Z", partitionStart: "2026-05-01T00:00:00.000Z", partitionEnd: "2026-06-30T00:00:00.000Z", leaf: rel.signature.canonicalHash });
     const R = signedRevocation();
     const ctx = buildAttestorTimeCtx([rel, anchor, R]);
     const r = checkSignatureChain(rel, ctx);

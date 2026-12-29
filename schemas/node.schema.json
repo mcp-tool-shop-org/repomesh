@@ -8,8 +8,8 @@
   "properties": {
     "id": {
       "type": "string",
-      "pattern": "^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$",
-      "description": "org/repo"
+      "pattern": "^\\.*[A-Za-z0-9_-][A-Za-z0-9_.-]*\\/\\.*[A-Za-z0-9_-][A-Za-z0-9_.-]*$",
+      "description": "org/repo (no dot-only traversal segments)"
     },
     "kind": {
       "type": "string",

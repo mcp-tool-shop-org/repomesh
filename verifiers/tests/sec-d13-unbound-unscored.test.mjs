@@ -60,7 +60,7 @@ function withTamperedLedger(fn) {
     commit: "abc123",
     artifacts: [{ name: "pkg.tgz", sha256: "deadbeef" }],
     attestations: [
-      { type: "sbom", uri: "https://example.com/sbom.json", sha256: TAMPERED_SHA256 },
+      { type: "sbom", uri: "https://93.184.216.34/sbom.json", sha256: TAMPERED_SHA256 },
     ],
   };
   fs.writeFileSync(path.join(ledgerDir, "events.jsonl"), JSON.stringify(releaseEvent) + "\n", "utf8");
@@ -78,6 +78,7 @@ function withTamperedLedger(fn) {
   return Promise.resolve(fn()).finally(() => {
     process.chdir(origCwd);
     globalThis.fetch = origFetch;
+    fs.rmSync(baseDir, { recursive: true, force: true });
   });
 }
 
@@ -102,25 +103,33 @@ describe("D13 unbound/tampered SBOM -> 'unscored' (verify-license.mjs)", () => {
 describe("D13 unbound attestation URI carries the 'unscored' token", () => {
   it("security writes a :unscored attestation, not :warn", async () => {
     const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "rm-d13-out-"));
-    const outPath = path.join(outDir, "security.jsonl");
-    await withTamperedLedger(async () => {
-      await runSecurity({ repo: REPO, version: VERSION, sign: false, out: outPath });
-    });
-    const line = fs.readFileSync(outPath, "utf8").trim().split("\n")[0];
-    const ev = JSON.parse(line);
-    const uri = ev.attestations[0].uri;
-    assert.match(uri, /:unscored$/, `expected :unscored URI, got ${uri}`);
+    try {
+      const outPath = path.join(outDir, "security.jsonl");
+      await withTamperedLedger(async () => {
+        await runSecurity({ repo: REPO, version: VERSION, sign: false, out: outPath });
+      });
+      const line = fs.readFileSync(outPath, "utf8").trim().split("\n")[0];
+      const ev = JSON.parse(line);
+      const uri = ev.attestations[0].uri;
+      assert.match(uri, /:unscored$/, `expected :unscored URI, got ${uri}`);
+    } finally {
+      fs.rmSync(outDir, { recursive: true, force: true });
+    }
   });
 
   it("license writes a :unscored attestation, not :warn", async () => {
     const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "rm-d13-out-"));
-    const outPath = path.join(outDir, "license.jsonl");
-    await withTamperedLedger(async () => {
-      await runLicense({ repo: REPO, version: VERSION, sign: false, out: outPath });
-    });
-    const line = fs.readFileSync(outPath, "utf8").trim().split("\n")[0];
-    const ev = JSON.parse(line);
-    const uri = ev.attestations[0].uri;
-    assert.match(uri, /:unscored$/, `expected :unscored URI, got ${uri}`);
+    try {
+      const outPath = path.join(outDir, "license.jsonl");
+      await withTamperedLedger(async () => {
+        await runLicense({ repo: REPO, version: VERSION, sign: false, out: outPath });
+      });
+      const line = fs.readFileSync(outPath, "utf8").trim().split("\n")[0];
+      const ev = JSON.parse(line);
+      const uri = ev.attestations[0].uri;
+      assert.match(uri, /:unscored$/, `expected :unscored URI, got ${uri}`);
+    } finally {
+      fs.rmSync(outDir, { recursive: true, force: true });
+    }
   });
 });

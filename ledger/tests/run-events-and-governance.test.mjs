@@ -9,7 +9,7 @@
 //   Part 3: Explicit Ed25519 signing contract (raw 32-byte Buffer.from(canonicalHash, "hex"),
 //           never UTF-8 canonical JSON or 64-byte ASCII hex) + LDG-006 contact check.
 
-import { describe, it, before } from "node:test";
+import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -82,6 +82,11 @@ function signAsciiHexDigest(ev, keyId, privateKey) {
   };
 }
 
+const tmpDirs = [];
+after(() => {
+  for (const d of tmpDirs) fs.rmSync(d, { recursive: true, force: true });
+});
+
 function nodeManifest(id, kind, keyId, pubPem, contact = "64996768+mcp-tool-shop@users.noreply.github.com") {
   return {
     id,
@@ -90,7 +95,7 @@ function nodeManifest(id, kind, keyId, pubPem, contact = "64996768+mcp-tool-shop
     provides: [`${kind}.test.v1`],
     consumes: [],
     interfaces: [{ name: "iface", version: "v1", schemaPath: "./schemas/event.schema.json" }],
-    invariants: { deterministicBuild: true, signedReleases: true, semver: true, changelog: true },
+    invariants: { deterministicBuild: true, signedReleases: kind !== "governance", semver: true, changelog: true },
     maintainers: [{ name: "tester", keyId, publicKey: pubPem.trim(), contact }],
     tags: ["test"],
   };
@@ -98,6 +103,7 @@ function nodeManifest(id, kind, keyId, pubPem, contact = "64996768+mcp-tool-shop
 
 function sandbox(events, { nodes, policy } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rm-p1-run-"));
+  tmpDirs.push(dir);
   const nodesDir = path.join(dir, "nodes");
   const manifestsDir = path.join(dir, "manifests");
   const eventsPath = path.join(dir, "events.jsonl");

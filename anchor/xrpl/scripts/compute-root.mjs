@@ -27,6 +27,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { merkleRootForAlgo } from "./merkle.mjs";
+import { parseAnchorPartitionMeta } from "../../../verifiers/lib/anchor-notes.mjs";
 
 // Manifest version — bump when anchor format changes (future: version negotiation)
 const MANIFEST_VERSION = 1;
@@ -79,14 +80,8 @@ function findLastAnchor(events) {
 
 function extractPrevRoot(anchorEvent) {
   if (!anchorEvent) return null;
-  const notes = anchorEvent.notes || "";
-  const lastNewline = notes.lastIndexOf("\n");
-  if (lastNewline === -1) return null;
-  const jsonStr = notes.slice(lastNewline + 1);
-  try {
-    const parsed = JSON.parse(jsonStr);
-    return parsed.merkleRoot || null;
-  } catch { return null; }
+  const parsed = parseAnchorPartitionMeta(anchorEvent.notes);
+  return parsed?.merkleRoot || null;
 }
 
 const args = process.argv.slice(2);

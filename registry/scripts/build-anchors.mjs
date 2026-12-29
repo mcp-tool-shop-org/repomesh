@@ -89,7 +89,28 @@ if (fs.existsSync(MANIFESTS_DIR)) {
   }
 }
 
-// 2. Build release → partition mapping
+// 2. Build release -> partition mapping (prefer committed range/count bounds over unbounded slices)
+const allLeafHashes = events
+  .map(e => e.signature?.canonicalHash)
+  .filter(h => typeof h === "string" && /^[0-9a-fA-F]{64}$/.test(h));
+
+function leavesForPartition(p) {
+  if (Array.isArray(p.range) && p.range.length === 2 && Number.isInteger(p.count) && p.count > 0) {
+    const start = allLeafHashes.indexOf(p.range[0]);
+    if (start !== -1) {
+      const slice = allLeafHashes.slice(start, start + p.count);
+      if (slice.length === p.count && slice[slice.length - 1] === p.range[1]) {
+        return slice;
+      }
+    }
+  }
+  return getPartitionEvents(events, p.partitionId)
+    .map(e => e.signature?.canonicalHash)
+    .filter(h => typeof h === "string" && /^[0-9a-fA-F]{64}$/.test(h));
+}
+
+const partitionLeaves = partitions.map(p => ({ p, leaves: new Set(leavesForPartition(p)) }));
+
 const releaseAnchors = {};
 for (const ev of events) {
   if (ev.type !== "ReleasePublished") continue;
@@ -97,12 +118,8 @@ for (const ev of events) {
   if (!hash) continue;
 
   // Check each partition for inclusion
-  for (const p of partitions) {
-    const partition = getPartitionEvents(events, p.partitionId);
-    const leaves = partition
-      .map(e => e.signature?.canonicalHash)
-      .filter(h => typeof h === "string" && /^[0-9a-fA-F]{64}$/.test(h));
-    if (leaves.includes(hash)) {
+  for (const { p, leaves } of partitionLeaves) {
+    if (leaves.has(hash)) {
       const key = `${ev.repo}@${ev.version}`;
       releaseAnchors[key] = {
         repo: ev.repo,

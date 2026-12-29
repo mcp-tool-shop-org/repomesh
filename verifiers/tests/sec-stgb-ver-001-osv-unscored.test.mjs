@@ -56,7 +56,7 @@ function withBoundLedger(osvFetch, fn) {
     version: VERSION,
     commit: "abc123",
     artifacts: [{ name: "pkg.tgz", sha256: "deadbeef" }],
-    attestations: [{ type: "sbom", uri: "https://example.com/sbom.json", sha256: SBOM_SHA256 }],
+    attestations: [{ type: "sbom", uri: "https://93.184.216.34/sbom.json", sha256: SBOM_SHA256 }],
   };
   fs.writeFileSync(path.join(ledgerDir, "events.jsonl"), JSON.stringify(releaseEvent) + "\n", "utf8");
 
@@ -77,6 +77,7 @@ function withBoundLedger(osvFetch, fn) {
   return Promise.resolve(fn()).finally(() => {
     process.chdir(origCwd);
     globalThis.fetch = origFetch;
+    fs.rmSync(baseDir, { recursive: true, force: true });
   });
 }
 
@@ -92,7 +93,7 @@ describe("STGB-VER-002 partial OSV scan -> unscored (would-be pass/warn downgrad
       return { ok: true, json: async () => ({ vulns: [] }) };
     };
     await withBoundLedger(osvFetch, async () => {
-      const r = await runSecurity({ repo: REPO, version: VERSION, sign: false, out: null });
+      const r = await runSecurity({ repo: REPO, version: VERSION, sign: false, out: null, osvOpts: { sleepImpl: async () => {} } });
       assert.equal(r.result, "unscored", "a partial scan cannot earn a clean pass -> unscored, not pass/warn");
       assert.ok(r.failures.some(f => f.package === "beta"), "the unscanned package is recorded in failures");
       assert.match(r.reason, /could not be scanned/i);
@@ -107,7 +108,7 @@ describe("STGB-VER-002 partial OSV scan -> unscored (would-be pass/warn downgrad
       return { ok: true, json: async () => ({ vulns: [{ id: "CVE-low", severity: [{ type: "CVSS_V3", score: LOW_VECTOR }] }] }) };
     };
     await withBoundLedger(osvFetch, async () => {
-      const r = await runSecurity({ repo: REPO, version: VERSION, sign: false, out: null });
+      const r = await runSecurity({ repo: REPO, version: VERSION, sign: false, out: null, osvOpts: { sleepImpl: async () => {} } });
       assert.equal(r.result, "unscored", "a would-be warn with an unscanned package is non-scoring");
     });
   });
@@ -121,7 +122,7 @@ describe("STGB-VER-002 partial OSV scan -> unscored (would-be pass/warn downgrad
       return { ok: true, json: async () => ({ vulns: [{ id: "CVE-2021-44228", severity: [{ type: "CVSS_V3", score: CRITICAL_VECTOR }] }] }) };
     };
     await withBoundLedger(osvFetch, async () => {
-      const r = await runSecurity({ repo: REPO, version: VERSION, sign: false, out: null });
+      const r = await runSecurity({ repo: REPO, version: VERSION, sign: false, out: null, osvOpts: { sleepImpl: async () => {} } });
       assert.equal(r.result, "fail", "a real critical keeps the result 'fail' even with a partial scan");
       // The critical from the scanned package is surfaced...
       assert.ok(r.topCritical.some(s => /CVE-2021-44228/.test(s)), "criticals from the scanned package are surfaced");
@@ -136,12 +137,16 @@ describe("STGB-VER-001 wholesale OSV outage -> unscored", () => {
   it("every package fails (total outage) -> result 'unscored', :unscored URI", async () => {
     const osvFetch = async () => { throw new Error("ENOTFOUND api.osv.dev"); };
     const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "rm-ver001-out-"));
-    const outPath = path.join(outDir, "security.jsonl");
-    await withBoundLedger(osvFetch, async () => {
-      const r = await runSecurity({ repo: REPO, version: VERSION, sign: false, out: outPath });
-      assert.equal(r.result, "unscored", "a total OSV outage is non-scoring, not warn");
-    });
-    const ev = JSON.parse(fs.readFileSync(outPath, "utf8").trim().split("\n")[0]);
-    assert.match(ev.attestations[0].uri, /:unscored$/, "outage writes a :unscored URI, not :warn");
+    try {
+      const outPath = path.join(outDir, "security.jsonl");
+      await withBoundLedger(osvFetch, async () => {
+        const r = await runSecurity({ repo: REPO, version: VERSION, sign: false, out: outPath, osvOpts: { sleepImpl: async () => {} } });
+        assert.equal(r.result, "unscored", "a total OSV outage is non-scoring, not warn");
+      });
+      const ev = JSON.parse(fs.readFileSync(outPath, "utf8").trim().split("\n")[0]);
+      assert.match(ev.attestations[0].uri, /:unscored$/, "outage writes a :unscored URI, not :warn");
+    } finally {
+      fs.rmSync(outDir, { recursive: true, force: true });
+    }
   });
 });

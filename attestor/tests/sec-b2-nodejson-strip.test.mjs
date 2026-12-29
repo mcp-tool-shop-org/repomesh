@@ -19,7 +19,7 @@
 // GRANDFATHER stays byte-identical: the §9 grandfather case (no KeyRevocation/KeyRotation events for
 // the repo) still produces an EMPTY constraint map => maintainer unchanged => VALID, re-asserted here.
 
-import { describe, it, before } from "node:test";
+import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -30,6 +30,7 @@ import crypto from "node:crypto";
 const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), "rm-b2-strip-"));
 const NODES = path.join(baseDir, "nodes");
 process.env.REPOMESH_NODES_PATH = NODES;
+after(() => fs.rmSync(baseDir, { recursive: true, force: true }));
 
 const REPO = "test-org/widget";
 // A bundled-trusted anchor node (must be in verifier.policy.json trustedAttestors so its
@@ -101,14 +102,15 @@ function makeSignedRelease({ privateKey, keyId, timestamp }) {
 
 // A bundled-trusted ledger.anchor AttestationPublished whose partition timestamp-range covers the
 // release event, with a chosen anchor timestamp = the trusted offline clock.
-function makeTrustedAnchorEvent({ anchorTs, partitionStart, partitionEnd }) {
+function makeTrustedAnchorEvent({ anchorTs, partitionStart, partitionEnd, leaf }) {
   const meta = {
     txHash: "TX-B2",
     network: "testnet",
     partitionId: "p-b2",
     partitionStart,
     partitionEnd,
-    merkleRoot: "d".repeat(64),
+    range: [leaf, leaf],
+    merkleRoot: leaf,
   };
   const ev = {
     type: "AttestationPublished",
@@ -171,6 +173,7 @@ describe("Wave-B2 §12.1 — attestor sig-chain node.json-STRIP bypass closed", 
       anchorTs: "2026-06-19T00:00:00.000Z",
       partitionStart: "2026-05-01T00:00:00.000Z",
       partitionEnd: "2026-06-30T00:00:00.000Z",
+      leaf: rel.signature.canonicalHash,
     });
     // The SIGNED KeyRevocation remains in the ledger (left behind by the tamper that stripped node.json).
     const revocation = makeSignedRevocation({
@@ -209,6 +212,7 @@ describe("Wave-B2 §12.1 — attestor sig-chain node.json-STRIP bypass closed", 
       anchorTs: "2026-06-19T00:00:00.000Z",
       partitionStart: "2026-05-01T00:00:00.000Z",
       partitionEnd: "2026-06-30T00:00:00.000Z",
+      leaf: rel.signature.canonicalHash,
     });
     // "Revocation" self-signed by the compromised key — unauthorized (§4.2).
     const forged = makeSignedRevocation({

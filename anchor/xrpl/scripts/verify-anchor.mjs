@@ -7,22 +7,25 @@
 //   node anchor/xrpl/scripts/verify-anchor.mjs --tx <txHash>
 //   node anchor/xrpl/scripts/verify-anchor.mjs --tx <txHash> --network testnet
 //
-// Verifies (D4 / ANC-001 / ANC-002 / REG-001):
+// Verifies (D4 / ANC-001 / ANC-002 / REG-001 / R18 / R28):
 //   1. Fetches the XRPL tx, extracts the repomesh-anchor-v1 memo.
-//   2. Recomputes the Merkle root from the local ledger partition USING THE ALGO the memo/manifest
+//   2. Resolves the bounded historical partition (committed manifest range/count, with on-chain
+//      memo rg/c bounds fallback) so appending newer events never breaks older anchor verification.
+//   3. Recomputes the Merkle root from the local ledger partition USING THE ALGO the memo/manifest
 //      declares (sha256-merkle-v1 vs sha256-merkle-v2).
-//   3. Recomputes manifestHash from the canonical manifest base.
-//   4. Asserts the on-chain tx is real and authoritative:
+//   4. Recomputes manifestHash from the canonical manifest base.
+//   5. Asserts the on-chain tx is real and authoritative:
 //        - tx.validated === true                      (ANC-002)
 //        - meta.TransactionResult === 'tesSUCCESS'
 //        - tx.Account ∈ trustedAnchorAccounts          (ANC-001)
-//   5. Asserts the on-chain memo r/h/c bind to the local root/manifestHash/count (REG-001).
-//   6. Validates the chain link (prev) if present.
+//   6. Asserts the on-chain memo r/h/c bind to the local root/manifestHash/count (REG-001).
+//   7. Validates the chain link (prev) via shared parseAnchorPartitionMeta.
 
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { merkleRootForAlgo } from "./merkle.mjs";
+import { parseAnchorPartitionMeta } from "../../../verifiers/lib/anchor-notes.mjs";
 import {
   BUNDLED_TRUSTED_ACCOUNTS,
   resolveTrustedAnchorAccounts,
@@ -31,10 +34,12 @@ import {
 
 // Manifest version — bump when anchor format changes (future: version negotiation)
 const MANIFEST_VERSION = 1;
+const HEX64_RE = /^[0-9a-fA-F]{64}$/;
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..", "..");
 const LEDGER_PATH = path.join(ROOT, "ledger", "events", "events.jsonl");
 const CONFIG_PATH = path.join(import.meta.dirname, "..", "config.json");
+const MANIFESTS_DIR = path.join(import.meta.dirname, "..", "manifests");
 
 // Re-export so callers and the drift test see the same array the CLI ships.
 export { BUNDLED_TRUSTED_ACCOUNTS };
@@ -56,20 +61,15 @@ function sha256hex(str) {
 }
 
 // LEDGER-A-004: convert an XRPL Ripple-epoch close-time (seconds since 2000-01-01T00:00:00Z) to a
-// JS Date. Ripple epoch offset from the Unix epoch is 946684800 s (contract §5.2). The on-chain
-// close-time is the ONLY trustworthy clock for the key-lifecycle compromise gate; the CLI's
-// verify-anchor threads it into the rung-1 'xrpl' resolver. This reference command surfaces it too
-// (it previously never read txObj.date), so an operator running `verify-anchor --tx` sees the real
-// on-chain time, not just the anchor event's self-asserted timestamp. Returns null when absent.
-function rippleDateToCloseTime(rippleEpochSeconds) {
+// JS Date. Ripple epoch offset from the Unix epoch is 946684800 s (contract §5.2).
+export function rippleDateToCloseTime(rippleEpochSeconds) {
   if (typeof rippleEpochSeconds !== "number" || !Number.isFinite(rippleEpochSeconds)) return null;
   const d = new Date((rippleEpochSeconds + 946684800) * 1000);
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
 // Best-effort local Merkle root for operator guidance when the network/tx is unavailable (ANC-B01).
-// Prefers the genesis manifest, then any committed manifest. Returns null if none can be read.
-function localManifestRoot(root) {
+export function localManifestRoot(root) {
   const manifestsDir = path.join(root, "anchor", "xrpl", "manifests");
   if (!fs.existsSync(manifestsDir)) return null;
   const files = fs.readdirSync(manifestsDir).filter(f => f.endsWith(".json"));
@@ -83,38 +83,137 @@ function localManifestRoot(root) {
   return null;
 }
 
-function readEvents() {
-  if (!fs.existsSync(LEDGER_PATH)) return [];
-  return fs.readFileSync(LEDGER_PATH, "utf8")
+function readEvents(ledgerPath = LEDGER_PATH) {
+  if (!fs.existsSync(ledgerPath)) return [];
+  return fs.readFileSync(ledgerPath, "utf8")
     .split("\n").filter(l => l.trim().length > 0).map(l => {
       try { return JSON.parse(l); } catch { return null; }
     }).filter(Boolean);
 }
 
-// Resolve a partition's events. Returns { events, fellBack } so the caller can WARN when a
-// `since:` boundary marker is missing (ANC-B06): a missing boundary silently WIDENS the partition
-// to the full ledger, which would otherwise produce a different (wrong) root than the anchor's
-// without any signal. fellBack=true means "the partition was widened beyond the requested window."
-export function resolvePartition(events, partitionId) {
-  if (partitionId === "all" || partitionId === "genesis") return { events, fellBack: false };
-  if (partitionId.startsWith("since:")) {
+// R18: locate committed manifest bounds (`range` + `count`) matching an on-chain memo.
+// Matches primarily on `manifestHash === memo.h` (unique partition identity, ANC-004), falling
+// back to `partitionId === memo.p` when present. If no local manifest matches, falls back to the
+// on-chain memo's own `rg` ("first..last") and `c` (count) bounds so historical partitions still
+// verify even after newer events are appended to the ledger.
+export function loadManifestBoundsForMemo(manifestsDir, memo) {
+  if (manifestsDir && fs.existsSync(manifestsDir)) {
+    const files = fs.readdirSync(manifestsDir).filter(f => f.endsWith(".json")).sort();
+    let byPartitionId = null;
+    for (const file of files) {
+      let manifest;
+      try {
+        manifest = JSON.parse(fs.readFileSync(path.join(manifestsDir, file), "utf8"));
+      } catch {
+        continue;
+      }
+      if (!manifest || typeof manifest !== "object") continue;
+      if (memo?.h && manifest.manifestHash === memo.h) {
+        return {
+          source: "manifest",
+          file,
+          range: Array.isArray(manifest.range) && manifest.range.length === 2 ? manifest.range : null,
+          count: Number.isInteger(manifest.count) && manifest.count > 0 ? manifest.count : null,
+        };
+      }
+      if (!byPartitionId && memo?.p && manifest.partitionId === memo.p) {
+        byPartitionId = {
+          source: "manifest",
+          file,
+          range: Array.isArray(manifest.range) && manifest.range.length === 2 ? manifest.range : null,
+          count: Number.isInteger(manifest.count) && manifest.count > 0 ? manifest.count : null,
+        };
+      }
+    }
+    if (byPartitionId) return byPartitionId;
+  }
+
+  // Fallback to on-chain memo bounds (`rg` and `c`).
+  const rangeParts =
+    typeof memo?.rg === "string" && memo.rg !== "0" && memo.rg.includes("..")
+      ? memo.rg.split("..")
+      : null;
+  const range =
+    rangeParts && rangeParts.length === 2 && HEX64_RE.test(rangeParts[0]) && HEX64_RE.test(rangeParts[1])
+      ? [rangeParts[0], rangeParts[1]]
+      : null;
+  const count = Number.isInteger(Number(memo?.c)) && Number(memo?.c) > 0 ? Number(memo.c) : null;
+  if (range || count) {
+    return { source: "memo", file: null, range, count };
+  }
+  return null;
+}
+
+// Resolve a partition's events.
+//
+// R18: when `bounds` (`{ range: [firstHash, lastHash], count }`) is supplied (from a committed
+// manifest or on-chain memo), slice the EXACT committed historical window so appending newer
+// events to the ledger never breaks verification of older anchors.
+//
+// When `bounds` is omitted (backward-compatible 2-arg call), preserves existing partition behavior
+// including `fellBack: true` when a `since:` boundary anchor marker is missing (ANC-B06).
+export function resolvePartition(events, partitionId, bounds = null) {
+  const evs = Array.isArray(events) ? events : [];
+  const validEvents = evs.filter(ev => {
+    const h = ev?.signature?.canonicalHash;
+    return typeof h === "string" && HEX64_RE.test(h);
+  });
+
+  if (bounds && typeof bounds === "object") {
+    const range = Array.isArray(bounds.range) && bounds.range.length === 2 ? bounds.range : null;
+    const count = Number.isInteger(bounds.count) && bounds.count > 0 ? bounds.count : null;
+
+    if (range && HEX64_RE.test(range[0]) && HEX64_RE.test(range[1])) {
+      const start = validEvents.findIndex(ev => ev.signature.canonicalHash === range[0]);
+      if (start === -1) {
+        return { events: [], fellBack: false, bounded: true, boundError: "partition start leaf not found" };
+      }
+      if (count !== null) {
+        const slice = validEvents.slice(start, start + count);
+        if (slice.length !== count) {
+          return { events: slice, fellBack: false, bounded: true, boundError: "partition truncated" };
+        }
+        if (slice[slice.length - 1].signature.canonicalHash !== range[1]) {
+          return { events: slice, fellBack: false, bounded: true, boundError: "partition end leaf mismatch" };
+        }
+        return { events: slice, fellBack: false, bounded: true };
+      }
+      const end = validEvents.findIndex((ev, idx) => idx >= start && ev.signature.canonicalHash === range[1]);
+      if (end === -1) {
+        return { events: [], fellBack: false, bounded: true, boundError: "partition end leaf not found" };
+      }
+      return { events: validEvents.slice(start, end + 1), fellBack: false, bounded: true };
+    }
+
+    if (count !== null) {
+      const base = resolvePartition(evs, partitionId, null);
+      return {
+        events: base.events.slice(0, count),
+        fellBack: base.fellBack,
+        bounded: true,
+      };
+    }
+  }
+
+  if (partitionId === "all" || partitionId === "genesis") return { events: evs, fellBack: false };
+  if (typeof partitionId === "string" && partitionId.startsWith("since:")) {
     const sinceTs = partitionId.slice(6);
-    const idx = events.findIndex(ev =>
+    const idx = evs.findIndex(ev =>
       ev.type === "AttestationPublished" &&
       ev.timestamp === sinceTs &&
       (ev.attestations || []).some(a => a.type === "ledger.anchor")
     );
-    if (idx >= 0) return { events: events.slice(idx + 1), fellBack: false };
+    if (idx >= 0) return { events: evs.slice(idx + 1), fellBack: false };
     // Boundary anchor marker not found — fall back to the full ledger, but flag it.
-    return { events, fellBack: true };
+    return { events: evs, fellBack: true };
   }
   // date-based partition
-  return { events: events.filter(ev => ev.timestamp?.startsWith(partitionId)), fellBack: false };
+  return { events: evs.filter(ev => ev.timestamp?.startsWith(partitionId)), fellBack: false };
 }
 
 // Backward-compatible thin wrapper (returns just the events array).
-export function partitionEvents(events, partitionId) {
-  return resolvePartition(events, partitionId).events;
+export function partitionEvents(events, partitionId, bounds = null) {
+  return resolvePartition(events, partitionId, bounds).events;
 }
 
 // Shipped list is the ceiling. Config may drop an account. Config may not add one.
@@ -168,118 +267,143 @@ export function verifyAnchorTx({ tx, memo, localRoot, localManifestHash, leafCou
   return { ok: true, reason: "all anchor checks passed", checks };
 }
 
-async function main() {
-  const xrpl = (await import("xrpl")).default;
-  const args = process.argv.slice(2);
-  const txIdx = args.indexOf("--tx");
-  const txHash = txIdx !== -1 ? args[txIdx + 1] : null;
-  if (!txHash) { console.error("Usage: verify-anchor.mjs --tx <txHash>"); process.exit(1); }
+// R28: locate the previous anchor in the local ledger using the shared parseAnchorPartitionMeta parser.
+export function findPrevAnchorEvent(events, prevRoot) {
+  if (!prevRoot || !Array.isArray(events)) return null;
+  for (let i = events.length - 1; i >= 0; i--) {
+    const ev = events[i];
+    if (ev?.type !== "AttestationPublished") continue;
+    const parsed = parseAnchorPartitionMeta(ev.notes);
+    if (parsed && parsed.merkleRoot === prevRoot) return ev;
+  }
+  return null;
+}
 
-  let config;
-  try { config = JSON.parse(fs.readFileSync(CONFIG_PATH, "utf8")); } catch (e) { console.error("Failed to read " + CONFIG_PATH + ": " + e.message); process.exit(1); }
-  const WS_URL = process.env.XRPL_WS_URL || config.rippledUrl;
+// Testable orchestration core — injects XRPL client, events, and manifestsDir for offline testing.
+export async function verifyAnchorWithClient({
+  txHash,
+  config,
+  wsUrl,
+  events,
+  manifestsDir = MANIFESTS_DIR,
+  rootDir = ROOT,
+  client,
+  log = console.log,
+  warn = console.warn,
+  error = console.error,
+}) {
+  const WS_URL = wsUrl || process.env.XRPL_WS_URL || config.rippledUrl;
   const trustedAccounts = resolveTrustedAccounts(config);
 
-  console.log(`\nVerifying anchor: ${txHash}`);
-  console.log(`  Network: ${config.network}`);
-  console.log(`  XRPL:    ${WS_URL}\n`);
+  log(`\nVerifying anchor: ${txHash}`);
+  log(`  Network: ${config.network}`);
+  log(`  XRPL:    ${WS_URL}\n`);
 
   // 1. Fetch transaction from XRPL and decode memo + tx metadata.
-  const client = new xrpl.Client(WS_URL);
   try {
     await client.connect();
     noteRippledBuild(client);
   } catch (connErr) {
-    // ANC-B01: the rippled endpoint is unreachable (DNS/timeout/refused). Give recovery guidance,
-    // not a raw stack trace — this is exactly when a trust tool must be legible.
-    console.error(
+    error(
       `\n  Could not connect to the XRPL network "${config.network}" at ${WS_URL}` +
       `\n  (${connErr.message}).` +
-      `\n  The network may be down or unreachable from here. The local manifest root is ${localManifestRoot(ROOT) || "(unknown — run compute-root.mjs)"}.` +
+      `\n  The network may be down or unreachable from here. The local manifest root is ${localManifestRoot(rootDir) || "(unknown — run compute-root.mjs)"}.` +
       `\n  Retry when connectivity is restored, or point --ws-url / XRPL_WS_URL at a reachable rippled.\n`
     );
-    process.exit(1);
+    return { ok: false, stage: "connect", reason: connErr.message };
   }
+
   let memo, txObj;
   try {
     let response;
     try {
       response = await client.request({ command: "tx", transaction: txHash });
     } catch (txErr) {
-      // ANC-B01: a purged (testnet reset) or otherwise-unfindable tx throws "txnNotFound". Translate
-      // it into operator guidance + the local root, then exit 1 cleanly — never a raw stack trace.
       const code = txErr?.data?.error || txErr?.message || String(txErr);
-      console.error(
+      error(
         `\n  Transaction ${txHash} not found on ${config.network} (${code}).` +
         `\n  It may have been purged after a testnet reset, or the network is unreachable.` +
-        `\n  The local manifest root is ${localManifestRoot(ROOT) || "(unknown — run compute-root.mjs)"}.` +
+        `\n  The local manifest root is ${localManifestRoot(rootDir) || "(unknown — run compute-root.mjs)"}.` +
         `\n  On testnet, re-anchor the current partition (compute-root.mjs + post-anchor.mjs) to mint a fresh tx.\n`
       );
-      process.exit(1);
+      return { ok: false, stage: "tx-fetch", reason: String(code) };
     }
     txObj = response.result;
-    const memos = txObj.Memos || [];
+    const memos = txObj?.Memos || [];
     const anchorMemo = memos.find(m =>
       hexToString(m.Memo?.MemoType || "") === "repomesh-anchor-v1"
     );
     if (!anchorMemo) {
-      console.error(
+      error(
         `\n  No repomesh-anchor-v1 memo found in transaction ${txHash}.` +
         `\n  This tx exists on ${config.network} but is not a RepoMesh anchor (wrong tx hash?).\n`
       );
-      process.exit(1);
+      return { ok: false, stage: "memo-missing", reason: "No repomesh-anchor-v1 memo found" };
     }
-    memo = JSON.parse(hexToString(anchorMemo.Memo.MemoData));
+    try {
+      memo = JSON.parse(hexToString(anchorMemo.Memo.MemoData || ""));
+    } catch (parseErr) {
+      error(`\n  Malformed JSON in repomesh-anchor-v1 memo: ${parseErr.message}\n`);
+      return { ok: false, stage: "memo-parse", reason: parseErr.message };
+    }
   } finally {
     await client.disconnect();
   }
 
-  // Parse range from "first..last" format
   const rangeParts = memo.rg && memo.rg !== "0" ? memo.rg.split("..") : null;
   const prevRoot = memo.pv && memo.pv !== "0" ? memo.pv : null;
-  // Algo dispatch: the memo may declare its algo; fall back to v1 for legacy memos.
   const algo = memo.algo || "sha256-merkle-v1";
 
-  console.log("  Memo decoded:");
-  console.log(`    Version:      ${memo.v}`);
-  console.log(`    Algo:         ${algo}`);
-  console.log(`    Partition:    ${memo.p}`);
-  console.log(`    Network:      ${memo.n}`);
-  console.log(`    Root:         ${memo.r}`);
-  console.log(`    ManifestHash: ${memo.h}`);
-  console.log(`    Count:        ${memo.c}`);
-  console.log(`    Prev:         ${prevRoot || "(genesis)"}`);
-  console.log(`    Range:        ${rangeParts ? `${rangeParts[0].slice(0, 12)}...${rangeParts[1].slice(0, 12)}` : "(none)"}`);
+  log("  Memo decoded:");
+  log(`    Version:      ${memo.v}`);
+  log(`    Algo:         ${algo}`);
+  log(`    Partition:    ${memo.p}`);
+  log(`    Network:      ${memo.n}`);
+  log(`    Root:         ${memo.r}`);
+  log(`    ManifestHash: ${memo.h}`);
+  log(`    Count:        ${memo.c}`);
+  log(`    Prev:         ${prevRoot || "(genesis)"}`);
+  log(`    Range:        ${rangeParts ? `${rangeParts[0].slice(0, 12)}...${rangeParts[1].slice(0, 12)}` : "(none)"}`);
 
-  // 2. Read local ledger and partition
-  const events = readEvents();
-  if (events.length === 0) { console.error("\n  No local ledger events found."); process.exit(1); }
+  // 2. Read local ledger and resolve bounded historical partition (R18).
+  if (!Array.isArray(events) || events.length === 0) {
+    error("\n  No local ledger events found.");
+    return { ok: false, stage: "ledger-empty", reason: "No local ledger events found" };
+  }
 
-  const { events: partition, fellBack } = resolvePartition(events, memo.p);
+  const bounds = loadManifestBoundsForMemo(manifestsDir, memo);
+  const { events: partition, fellBack, boundError } = resolvePartition(events, memo.p, bounds);
+  if (boundError) {
+    error(`\n  Partition bounds check failed for "${memo.p}": ${boundError}\n`);
+    return { ok: false, stage: "partition-bounds", reason: boundError };
+  }
   if (fellBack) {
-    // ANC-B06: the `since:` boundary anchor marker is not in the local ledger, so the partition was
-    // WIDENED to the full ledger. Warn loudly — a widened partition will produce a different root
-    // than the anchor's, surfacing as a MISMATCH below rather than a silent wrong answer.
-    console.warn(
+    warn(
       `\n  WARNING: partition boundary "${memo.p}" not found in the local ledger — ` +
       `falling back to the FULL ledger (${events.length} events). The recomputed root will not match ` +
       `the anchor unless the boundary anchor is present locally. Sync the ledger to the anchored state ` +
-      `(the boundary AttestationPublished with timestamp ${memo.p.slice(6)}) before trusting a PASS.`
+      `(the boundary AttestationPublished with timestamp ${String(memo.p || "").slice(6)}) before trusting a PASS.`
     );
   }
   const leaves = partition
     .map(ev => ev.signature?.canonicalHash)
-    .filter(h => typeof h === "string" && /^[0-9a-fA-F]{64}$/.test(h));
+    .filter(h => typeof h === "string" && HEX64_RE.test(h));
 
-  console.log(`\n  Local partition "${memo.p}": ${partition.length} events, ${leaves.length} leaves`);
+  log(`\n  Local partition "${memo.p}": ${partition.length} events, ${leaves.length} leaves`);
 
   if (leaves.length === 0) {
-    console.error("  No valid canonical hashes in partition.");
-    process.exit(1);
+    error("  No valid canonical hashes in partition.");
+    return { ok: false, stage: "no-leaves", reason: "No valid canonical hashes in partition" };
   }
 
   // 3. Recompute Merkle root using the declared algorithm.
-  const localRoot = merkleRootForAlgo(leaves, algo);
+  let localRoot;
+  try {
+    localRoot = merkleRootForAlgo(leaves, algo);
+  } catch (algoErr) {
+    error(`  Unsupported merkle algo "${algo}": ${algoErr.message}`);
+    return { ok: false, stage: "algo", reason: algoErr.message };
+  }
 
   // 4. Recompute manifestHash from the canonical manifest base.
   const localRange = [leaves[0], leaves[leaves.length - 1]];
@@ -305,54 +429,67 @@ async function main() {
     trustedAnchorAccounts: trustedAccounts,
   });
 
-  // LEDGER-A-004: surface the on-chain ledger close-time (the trustworthy clock). Derived from
-  // txObj.date (Ripple epoch seconds); this reference command previously never read it.
   const closeTime = rippleDateToCloseTime(txObj?.date);
-  console.log(`\n  On-chain tx checks:`);
-  console.log(`    validated:           ${verdict.checks.validated ? "OK" : "FAIL"}`);
-  console.log(`    TransactionResult:   ${verdict.checks.tesSUCCESS ? "tesSUCCESS" : `FAIL (${txObj?.meta?.TransactionResult})`}`);
-  console.log(`    Account allowlisted: ${verdict.checks.account ? `OK (${txObj?.Account})` : `FAIL (${txObj?.Account})`}`);
-  console.log(`    On-chain close-time: ${closeTime ? closeTime.toISOString() + " (trusted clock)" : "(unavailable — txObj.date absent)"}`);
-  console.log(`\n  Root check:`);
-  console.log(`    Local:  ${localRoot}`);
-  console.log(`    Memo:   ${memo.r}`);
-  console.log(`    ${verdict.checks.root ? "MATCH" : "MISMATCH"}`);
-  console.log(`\n  Manifest hash check:`);
-  console.log(`    Local:  ${localManifestHash}`);
-  console.log(`    Memo:   ${memo.h}`);
-  console.log(`    ${verdict.checks.manifestHash ? "MATCH" : "MISMATCH"}`);
+  log(`\n  On-chain tx checks:`);
+  log(`    validated:           ${verdict.checks.validated ? "OK" : "FAIL"}`);
+  log(`    TransactionResult:   ${verdict.checks.tesSUCCESS ? "tesSUCCESS" : `FAIL (${txObj?.meta?.TransactionResult})`}`);
+  log(`    Account allowlisted: ${verdict.checks.account ? `OK (${txObj?.Account})` : `FAIL (${txObj?.Account})`}`);
+  log(`    On-chain close-time: ${closeTime ? closeTime.toISOString() + " (trusted clock)" : "(unavailable — txObj.date absent)"}`);
+  log(`\n  Root check:`);
+  log(`    Local:  ${localRoot}`);
+  log(`    Memo:   ${memo.r}`);
+  log(`    ${verdict.checks.root ? "MATCH" : "MISMATCH"}`);
+  log(`\n  Manifest hash check:`);
+  log(`    Local:  ${localManifestHash}`);
+  log(`    Memo:   ${memo.h}`);
+  log(`    ${verdict.checks.manifestHash ? "MATCH" : "MISMATCH"}`);
 
   if (!verdict.ok) {
-    console.error(`\n  Verification: FAIL — ${verdict.reason}\n`);
-    process.exit(1);
+    error(`\n  Verification: FAIL — ${verdict.reason}\n`);
+    return { ok: false, stage: "verdict", reason: verdict.reason, verdict, closeTime };
   }
 
-  // 6. Chain link validation (informational)
+  // 6. Chain link validation (informational, R28 via parseAnchorPartitionMeta).
+  let prevAnchor = null;
   if (prevRoot) {
-    console.log(`\n  Chain link: prev=${prevRoot.slice(0, 16)}...`);
-    const prevAnchor = [...events].reverse().find(ev => {
-      if (ev.type !== "AttestationPublished") return false;
-      const notes = ev.notes || "";
-      try {
-        const lastNewline = notes.lastIndexOf("\n");
-        if (lastNewline !== -1) {
-          const jsonStr = notes.slice(lastNewline + 1);
-          const parsed = JSON.parse(jsonStr);
-          return parsed.merkleRoot === prevRoot;
-        }
-      } catch {}
-      return false;
-    });
+    log(`\n  Chain link: prev=${prevRoot.slice(0, 16)}...`);
+    prevAnchor = findPrevAnchorEvent(events, prevRoot);
     if (prevAnchor) {
-      console.log(`    Previous anchor found in ledger (${prevAnchor.timestamp})`);
+      log(`    Previous anchor found in ledger (${prevAnchor.timestamp})`);
     } else {
-      console.log(`    Previous anchor not in local ledger (may be pre-genesis or pruned)`);
+      log(`    Previous anchor not in local ledger (may be pre-genesis or pruned)`);
     }
   } else {
-    console.log(`\n  Chain link: genesis (no prev)`);
+    log(`\n  Chain link: genesis (no prev)`);
   }
 
-  console.log(`\n  Verification: PASS\n`);
+  log(`\n  Verification: PASS\n`);
+  return { ok: true, verdict, localRoot, localManifestHash, leafCount: leaves.length, closeTime, prevAnchor };
+}
+
+async function main() {
+  const xrpl = (await import("xrpl")).default;
+  const args = process.argv.slice(2);
+  const txIdx = args.indexOf("--tx");
+  const txHash = txIdx !== -1 ? args[txIdx + 1] : null;
+  if (!txHash) { console.error("Usage: verify-anchor.mjs --tx <txHash>"); process.exit(1); }
+
+  let config;
+  try { config = JSON.parse(fs.readFileSync(CONFIG_PATH, "utf8")); } catch (e) { console.error("Failed to read " + CONFIG_PATH + ": " + e.message); process.exit(1); }
+  const WS_URL = process.env.XRPL_WS_URL || config.rippledUrl;
+  const client = new xrpl.Client(WS_URL);
+  const events = readEvents();
+
+  const res = await verifyAnchorWithClient({
+    txHash,
+    config,
+    wsUrl: WS_URL,
+    events,
+    manifestsDir: MANIFESTS_DIR,
+    rootDir: ROOT,
+    client,
+  });
+  if (!res.ok) process.exit(1);
 }
 
 // Only run main() when invoked as a script, not when imported by tests.

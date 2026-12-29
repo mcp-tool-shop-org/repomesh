@@ -10,7 +10,7 @@
 //                 so the /100 renormalization is transparent.
 //   ANC-B10       build-trust note parsing tolerates em-dash, en-dash, AND ASCII hyphen separators.
 
-import { describe, it, before } from "node:test";
+import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -71,8 +71,14 @@ function nodeManifest(id, kind, keyId, pubPem) {
 let RK, AK, GK;
 before(() => { RK = genKeyPair(); AK = genKeyPair(); GK = genKeyPair(); });
 
+const tmpDirs = [];
+after(() => {
+  for (const d of tmpDirs) fs.rmSync(d, { recursive: true, force: true });
+});
+
 function sandbox(events, opts = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rm-hum-"));
+  tmpDirs.push(dir);
   const nodesDir = path.join(dir, "nodes");
   const profilesDir = path.join(dir, "profiles");
   const registryDir = path.join(dir, "registry");
@@ -156,9 +162,9 @@ describe("ANC-B04 legible UNVERIFIED/low-score summary", () => {
     // signed(15)+artifacts(15)+noPolicy(15) = 45 integrity -> PARTIAL; requires sbom/provenance/sigchain.
     const rel = sign(release(), "rel-key", RK.privateKey);
     const out = sandbox([rel], {
-      repoProfileId: "strict",
+      repoProfileId: "regulated",
       profile: {
-        id: "strict", version: "1.0.0",
+        id: "regulated", version: "1.0.0",
         requiredChecks: {
           integrity: ["signed", "hasArtifacts", "noPolicyViolations", "sbom.present", "provenance.present", "signature.chain"],
           assurance: ["security.scan"],
@@ -178,9 +184,9 @@ describe("ANC-B04 legible UNVERIFIED/low-score summary", () => {
       notes: "security.scan: fail — critical CVE",
     }), "att-key", AK.privateKey);
     const out = sandbox([rel, att], {
-      repoProfileId: "strict",
+      repoProfileId: "regulated",
       profile: {
-        id: "strict", version: "1.0.0",
+        id: "regulated", version: "1.0.0",
         requiredChecks: { integrity: ["signed", "hasArtifacts", "noPolicyViolations"], assurance: ["security.scan", "license.audit"] },
       },
     }).run();
@@ -195,9 +201,9 @@ describe("ANC-B04 legible UNVERIFIED/low-score summary", () => {
       notes: "repro.build: unscored — build command not in allowlist",
     }), "att-key", AK.privateKey);
     const out = sandbox([rel, att], {
-      repoProfileId: "strict",
+      repoProfileId: "regulated",
       profile: {
-        id: "strict", version: "1.0.0",
+        id: "regulated", version: "1.0.0",
         requiredChecks: { integrity: ["signed", "hasArtifacts", "noPolicyViolations"], assurance: ["repro.build"] },
       },
     }).run();
@@ -217,9 +223,9 @@ describe("ANC-B09 assurance renormalization transparency", () => {
       notes: "security.scan: pass — no vulns",
     }), "att-key", AK.privateKey);
     const out = sandbox([rel, att], {
-      repoProfileId: "strict",
+      repoProfileId: "regulated",
       profile: {
-        id: "strict", version: "1.0.0",
+        id: "regulated", version: "1.0.0",
         requiredChecks: { integrity: ["signed", "hasArtifacts", "noPolicyViolations"], assurance: ["security.scan"] },
       },
     }).run();

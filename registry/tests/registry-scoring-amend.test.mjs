@@ -22,7 +22,7 @@
 //     thresholds a SINGLE shared source of truth that all three import, so the same integrity value
 //     maps to the same band/exit decision in producer + consumers.
 
-import { describe, it, before } from "node:test";
+import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -124,8 +124,14 @@ function twoAttestorPolicy() {
   };
 }
 
+const tmpDirs = [];
+after(() => {
+  for (const d of tmpDirs) fs.rmSync(d, { recursive: true, force: true });
+});
+
 function sandbox(events, opts = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rm-score-"));
+  tmpDirs.push(dir);
   const nodesDir = path.join(dir, "nodes");
   const profilesDir = path.join(dir, "profiles");
   const registryDir = path.join(dir, "registry");
@@ -185,6 +191,7 @@ function entryFor(out, repo = RELEASE, version = "1.0.0") {
 // Run the REAL verify-trust.mjs against a persisted sandbox (mirrors verify-trust-disputes pattern).
 function runVerifyTrust(sb, { repo = RELEASE, version = "1.0.0" } = {}) {
   const fakeRoot = fs.mkdtempSync(path.join(os.tmpdir(), "rm-score-root-"));
+  tmpDirs.push(fakeRoot);
   const reg = path.join(fakeRoot, "registry");
   const led = path.join(fakeRoot, "ledger", "events");
   const ledNodes = path.join(fakeRoot, "ledger", "nodes");
@@ -253,9 +260,9 @@ describe("SCORING-A-001 note-form 'unscored' participates in sticky/poisoning (H
 
     const out = sandbox([rel, unscoredAtt, passAtt], {
       nodes: twoAttestorNodes(), policy: twoAttestorPolicy(),
-      repoProfileId: "strict",
+      repoProfileId: "regulated",
       profile: {
-        id: "strict", version: "1.0.0",
+        id: "regulated", version: "1.0.0",
         requiredChecks: { integrity: ["signed", "hasArtifacts", "noPolicyViolations"], assurance: ["security.scan"] },
       },
     }).run();
@@ -292,14 +299,14 @@ describe("SCORING-A-001 note-form 'unscored' participates in sticky/poisoning (H
     const notePass = passViaNote("security.scan", "att2-key", AK2.privateKey, "2026-03-01T02:00:00.000Z");
 
     const profile = {
-      id: "strict", version: "1.0.0",
+      id: "regulated", version: "1.0.0",
       requiredChecks: { integrity: ["signed", "hasArtifacts", "noPolicyViolations"], assurance: ["security.scan"] },
     };
     const uriOut = entryFor(sandbox([rel, uriUnscored, uriPass], {
-      nodes: twoAttestorNodes(), policy: twoAttestorPolicy(), repoProfileId: "strict", profile,
+      nodes: twoAttestorNodes(), policy: twoAttestorPolicy(), repoProfileId: "regulated", profile,
     }).run());
     const noteOut = entryFor(sandbox([rel, noteUnscored, notePass], {
-      nodes: twoAttestorNodes(), policy: twoAttestorPolicy(), repoProfileId: "strict", profile,
+      nodes: twoAttestorNodes(), policy: twoAttestorPolicy(), repoProfileId: "regulated", profile,
     }).run());
 
     assert.equal(noteOut.assuranceBreakdown["security.scan"].result, uriOut.assuranceBreakdown["security.scan"].result,

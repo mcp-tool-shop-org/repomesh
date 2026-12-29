@@ -15,6 +15,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execSync, execFileSync } from "node:child_process";
+import { parseRepoId, resolveNodeDir } from "../verifiers/lib/path-safety.mjs";
 
 // Signal handler for temp directory cleanup
 let tmpDir = null;
@@ -51,15 +52,14 @@ export function registerNode({ repoId, nodeJsonPath, profileJsonPath, overridesJ
   let step = 0;
   const progress = (msg) => console.error(`[${++step}/${TOTAL_STEPS}] ${msg}`);
 
-  const [org, repo] = repoId.split("/");
-  const SAFE_NAME = /^[a-zA-Z0-9_.-]+$/;
-  if (!SAFE_NAME.test(org) || !SAFE_NAME.test(repo)) {
-    throw new Error(`Invalid repoId: org and repo must match ${SAFE_NAME}`);
+  const parsedRepo = parseRepoId(repoId);
+  if (!parsedRepo) {
+    throw new Error(`Invalid repoId "${repoId}": must be org/repo without dot-only traversal segments`);
   }
+  const { org, repo } = parsedRepo;
   const ledger = ledgerRepo || "mcp-tool-shop-org/repomesh";
-  const SAFE_LEDGER = /^[a-zA-Z0-9_./-]+$/;
-  if (!SAFE_LEDGER.test(ledger)) {
-    throw new Error(`Invalid ledgerRepo: must match ${SAFE_LEDGER}`);
+  if (!parseRepoId(ledger)) {
+    throw new Error(`Invalid ledgerRepo "${ledger}": must be org/repo without dot-only traversal segments`);
   }
   // Manual-mode (no-PR) writes land under ROOT. Honor an explicit targetDir (or
   // REPOMESH_TARGET_DIR) so callers — and tests in particular — can isolate the
@@ -126,8 +126,8 @@ export function registerNode({ repoId, nodeJsonPath, profileJsonPath, overridesJ
     if (overridesJson) console.log(`  5. Copy repomesh.overrides.json to ${destDir}/repomesh.overrides.json`);
     console.log(`  6. Commit, push, and open a PR to ${ledger}`);
 
-    // Write files locally for convenience
-    const localDest = path.join(ROOT, destDir);
+    // Write files locally for convenience (R26: containment-checked under ledger/nodes).
+    const localDest = resolveNodeDir(path.join(ROOT, "ledger", "nodes"), repoId);
     fs.mkdirSync(localDest, { recursive: true });
     fs.writeFileSync(path.join(localDest, "node.json"), JSON.stringify(nodeJson, null, 2) + "\n", "utf8");
     if (profileJson != null) {
@@ -169,8 +169,8 @@ export function registerNode({ repoId, nodeJsonPath, profileJsonPath, overridesJ
     progress("Creating branch and writing files...");
     execFileSync('git', ['checkout', '-b', branch], { cwd: tmpDir, stdio: "pipe" });
 
-    // Write files
-    const destDir = path.join(tmpDir, "ledger", "nodes", org, repo);
+    // Write files (R26: containment-checked under ledger/nodes).
+    const destDir = resolveNodeDir(path.join(tmpDir, "ledger", "nodes"), repoId);
     fs.mkdirSync(destDir, { recursive: true });
     fs.writeFileSync(path.join(destDir, "node.json"), JSON.stringify(nodeJson, null, 2) + "\n", "utf8");
     if (profileJson != null) {
