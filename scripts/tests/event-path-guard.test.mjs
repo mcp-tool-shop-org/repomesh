@@ -283,4 +283,68 @@ describe("event-path-guard (offline lint helper)", () => {
       );
     }
   });
+
+  it("rejects malformed payloads, head SHA drift, truncated trees, bad statuses, missing tree entries, and non-blob objects (R37)", () => {
+    const nonObj = evaluateEventPathGuard(null);
+    assert.equal(nonObj.ok, false);
+    assert.ok(nonObj.reasons.some((r) => /must be an object/i.test(r)));
+
+    const shaDrift = evaluateEventPathGuard({
+      changedFilesCount: 1,
+      files: [{ filename: "ledger/events/events.jsonl", status: "modified" }],
+      headTreeEntries: makeRegularTreeEntries(["ledger/events/events.jsonl"]),
+      expectedHeadSha: "a".repeat(40),
+      actualHeadSha: "b".repeat(40),
+    });
+    assert.equal(shaDrift.ok, false);
+    assert.ok(shaDrift.reasons.some((r) => /Head SHA moved/i.test(r)));
+
+    const badCount = evaluateEventPathGuard({
+      changedFilesCount: -1,
+      files: "not-an-array",
+      headTreeEntries: {},
+    });
+    assert.equal(badCount.ok, false);
+    assert.ok(badCount.reasons.some((r) => /Invalid changed_files count/i.test(r)));
+    assert.ok(badCount.reasons.some((r) => /Missing changed-files array/i.test(r)));
+
+    const zeroFiles = evaluateEventPathGuard({
+      changedFilesCount: 0,
+      files: [],
+      headTreeEntries: {},
+    });
+    assert.equal(zeroFiles.ok, false);
+    assert.ok(zeroFiles.reasons.some((r) => /zero changed files/i.test(r)));
+
+    const truncatedAndMissingTree = evaluateEventPathGuard({
+      changedFilesCount: 1,
+      files: [{ filename: "ledger/events/events.jsonl", status: "modified" }],
+      headTreeEntries: null,
+      treeTruncated: true,
+    });
+    assert.equal(truncatedAndMissingTree.ok, false);
+    assert.ok(truncatedAndMissingTree.reasons.some((r) => /truncated/i.test(r)));
+    assert.ok(truncatedAndMissingTree.reasons.some((r) => /Missing head commit tree entries/i.test(r)));
+
+    const missingFilenameAndBadStatus = evaluateEventPathGuard({
+      changedFilesCount: 3,
+      files: [
+        { status: "modified" },
+        { filename: "ledger/events/events.jsonl", status: "copied" },
+        { filename: "registry/trust.json", status: "added" },
+      ],
+      headTreeEntries: {
+        "ledger/events/events.jsonl": { mode: "100644", type: "tree" },
+      },
+    });
+    assert.equal(missingFilenameAndBadStatus.ok, false);
+    assert.ok(missingFilenameAndBadStatus.reasons.some((r) => /missing filename/i.test(r)));
+    assert.ok(missingFilenameAndBadStatus.reasons.some((r) => /Disallowed file status 'copied'/i.test(r)));
+    assert.ok(missingFilenameAndBadStatus.reasons.some((r) => /Disallowed git object type 'tree'/i.test(r)));
+    assert.ok(missingFilenameAndBadStatus.reasons.some((r) => /Missing head git tree entry for allowed path registry\/trust\.json/i.test(r)));
+
+    const noArgCli = spawnSync(process.execPath, [GUARD_SCRIPT], { encoding: "utf8" });
+    assert.equal(noArgCli.status, 2);
+    assert.match(noArgCli.stderr, /Usage:/);
+  });
 });

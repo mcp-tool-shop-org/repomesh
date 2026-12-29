@@ -39,6 +39,12 @@ import {
   nodeKindsForEvent,
   canNodeSignAttestations,
 } from "../../verifiers/lib/policy.mjs";
+import {
+  isSafeSegment,
+  parseRepoId,
+  resolveContainedPath,
+  resolveNodeFile,
+} from "../../verifiers/lib/path-safety.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const REPO_ROOT = path.resolve(ROOT, "..");
@@ -113,7 +119,7 @@ function computeCanonicalHash(ev) {
   return crypto.createHash("sha256").update(canonical, "utf8").digest("hex");
 }
 
-const SAFE_SEGMENT = /^[a-zA-Z0-9_.-]+$/; // path traversal guard
+// Strict path traversal guard via verifiers/lib/path-safety.mjs (R26).
 
 // --- LDG-002: ONE shared key-builder for base-seeding AND head-checking ---------------------
 // For AttestationPublished the key is the composite of the sorted (type::uri) attestation pairs,
@@ -235,12 +241,17 @@ export function validateRunAttestations(ev, lineNo, preregByRunId) {
 }
 
 function findNodeManifest(repoId) {
-  const [org, repo] = repoId.split("/");
-  if (!org || !repo || !SAFE_SEGMENT.test(org) || !SAFE_SEGMENT.test(repo)) {
-    fail(`Invalid repoId "${repoId}": org and repo must match /^[a-zA-Z0-9_.-]+$/.`);
+  if (!parseRepoId(repoId)) {
+    fail(`Invalid repoId "${repoId}": must be org/repo without dot-only traversal segments.`);
   }
-  const p = path.join(NODES_DIR, org, repo, "node.json");
+  let p;
+  try {
+    p = resolveNodeFile(NODES_DIR, repoId, "node.json");
+  } catch (e) {
+    fail(`Invalid repoId "${repoId}": ${e.message}`);
+  }
   if (!fs.existsSync(p)) {
+    const [org, repo] = repoId.split("/");
     fail(
       `No node manifest for ${repoId} at ${path.relative(REPO_ROOT, p)}. ` +
       `Register the repo by adding its node.json under ledger/nodes/${org}/${repo}/.`
@@ -289,31 +300,66 @@ function extractPublicKey(nodeManifest, keyId, windowCheck) {
   return pk;
 }
 
-// Enumerate every registered node manifest, skipping fixture dirs (LDG-006).
+// Enumerate every registered node manifest, skipping fixture dirs (LDG-006 / R26).
 function listNodeManifests() {
   if (!fs.existsSync(NODES_DIR)) return [];
   const out = [];
   const orgs = fs
     .readdirSync(NODES_DIR, { withFileTypes: true })
     .filter((d) => d.isDirectory() && !FIXTURE_DIRS.has(d.name))
-    .map((d) => d.name);
+    .map((d) => d.name)
+    .sort();
   for (const org of orgs) {
-    const orgDir = path.join(NODES_DIR, org);
+    if (!isSafeSegment(org)) {
+      fail(`Unsafe org directory segment "${org}" under ${path.relative(REPO_ROOT, NODES_DIR)}`);
+    }
+    const orgDir = resolveContainedPath(NODES_DIR, org);
     const repos = fs
       .readdirSync(orgDir, { withFileTypes: true })
       .filter((d) => d.isDirectory() && !FIXTURE_DIRS.has(d.name))
-      .map((d) => d.name);
+      .map((d) => d.name)
+      .sort();
     for (const repo of repos) {
-      const manifestPath = path.join(orgDir, repo, "node.json");
+      if (!isSafeSegment(repo)) {
+        fail(`Unsafe repo directory segment "${repo}" under ${path.relative(REPO_ROOT, orgDir)}`);
+      }
+      const manifestPath = resolveContainedPath(orgDir, repo, "node.json");
       if (!fs.existsSync(manifestPath)) continue;
       try {
-        out.push({ id: `${org}/${repo}`, manifest: loadJson(manifestPath) });
+        out.push({ id: `${org}/${repo}`, manifestPath, manifest: loadJson(manifestPath) });
       } catch (e) {
         fail(`Invalid JSON in node manifest ${path.relative(REPO_ROOT, manifestPath)}: ${e.message}`);
       }
     }
   }
   return out;
+}
+
+// R02 / R19: eagerly validate EVERY registered node manifest under NODES_DIR at startup so
+// corrupt, schema-invalid, or invariant-violating snapshots fail closed even when no ledger
+// event for that node is appended in the current diff.
+export function validateNodeManifestInvariants(manifest, expectedRepoId, validateNodeFn = validateNode) {
+  if (!validateNodeFn(manifest)) {
+    return `node.json schema failed for ${expectedRepoId}: ${ajv.errorsText(validateNodeFn.errors)}`;
+  }
+  if (manifest.id !== expectedRepoId) {
+    return `node.json id "${manifest.id}" does not match directory path "${expectedRepoId}"`;
+  }
+  if (manifest.kind === "governance" && manifest.invariants?.signedReleases === true) {
+    return (
+      `Governance node "${manifest.id}" must set invariants.signedReleases=false ` +
+      `(governance nodes may only sign run attestation types, not releases).`
+    );
+  }
+  return null;
+}
+
+function validateAllNodeManifestsEagerly() {
+  const manifests = listNodeManifests();
+  for (const { id, manifest } of manifests) {
+    const err = validateNodeManifestInvariants(manifest, id, validateNode);
+    if (err) fail(err);
+  }
 }
 
 // D2 + LDG-007: resolve the verifying key for a third-party event from a TRUSTED, correctly-kinded
@@ -496,9 +542,11 @@ function buildOfflineTrustCtx(events, trustedAttestorsSet) {
 
 // Like findNodeManifest but returns null (instead of fail()) when absent — for ctx anchor resolution.
 function findNodeManifestSafe(repoId) {
-  const [org, repo] = (repoId || "").split("/");
-  if (!org || !repo || !SAFE_SEGMENT.test(org) || !SAFE_SEGMENT.test(repo)) return null;
-  const p = path.join(NODES_DIR, org, repo, "node.json");
+  if (!parseRepoId(repoId)) return null;
+  let p;
+  try {
+    p = resolveNodeFile(NODES_DIR, repoId, "node.json");
+  } catch { return null; }
   if (!fs.existsSync(p)) return null;
   try { return loadJson(p); } catch { return null; }
 }
@@ -678,6 +726,10 @@ const INVOKED_AS_SCRIPT =
   path.resolve(process.argv[1]) === path.resolve(import.meta.dirname, "validate-ledger.mjs");
 
 if (INVOKED_AS_SCRIPT) {
+// R02 / R19: eagerly validate all registered node manifests under NODES_DIR so corrupt or
+// schema-invalid snapshots fail closed immediately, even on an empty ledger diff.
+validateAllNodeManifestsEagerly();
+
 const headLines = readLines(headPath);
 const baseLines = basePath ? readLines(basePath) : [];
 console.error(`[validate] Base: ${baseLines.length} events, Head: ${headLines.length} events`);
@@ -904,6 +956,12 @@ function validateKeyLifecycleEvent(ev, lineNo) {
       fail(
         `KeyRotation at line ${lineNo}: node.json new key "${key.newKeyId}" must have ` +
         `validFrom=effectiveAt (${key.effectiveAt}) (binding §8.5).`
+      );
+    }
+    if (String(fresh.publicKey || "").trim() !== String(key.newPublicKey || "").trim()) {
+      fail(
+        `KeyRotation at line ${lineNo}: node.json new key "${key.newKeyId}" publicKey does not match ` +
+        `the event's newPublicKey (binding §8.5).`
       );
     }
   }

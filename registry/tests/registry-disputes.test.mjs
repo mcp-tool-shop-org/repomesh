@@ -15,7 +15,7 @@
 //   - an UNTRUSTED (non-allowlisted) dispute does NOT downgrade
 //   - a SELF dispute (release repo disputing its own release) does NOT downgrade
 
-import { describe, it, before } from "node:test";
+import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -80,8 +80,14 @@ function nodeManifest(id, kind, keyId, pubPem) {
 let RK, AK, GK;
 before(() => { RK = genKeyPair(); AK = genKeyPair(); GK = genKeyPair(); });
 
+const tmpDirs = [];
+after(() => {
+  for (const d of tmpDirs) fs.rmSync(d, { recursive: true, force: true });
+});
+
 function sandbox(events, opts = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rm-disp-"));
+  tmpDirs.push(dir);
   const nodesDir = path.join(dir, "nodes");
   const profilesDir = path.join(dir, "profiles");
   const registryDir = path.join(dir, "registry");

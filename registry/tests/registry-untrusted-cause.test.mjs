@@ -7,7 +7,7 @@
 // unchanged (untrusted stays 0 credit; the registry is correctly the stricter authority).
 //
 // TEST-FIRST: this fails on the pre-fix build-trust (which folds 'untrusted' into the "missing" bucket).
-import { describe, it, before } from "node:test";
+import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -69,8 +69,14 @@ function nodeManifest(id, kind, keyId, pubPem) {
 let RK, TK, OK;
 before(() => { RK = genKeyPair(); TK = genKeyPair(); OK = genKeyPair(); });
 
+const tmpDirs = [];
+after(() => {
+  for (const d of tmpDirs) fs.rmSync(d, { recursive: true, force: true });
+});
+
 function sandbox(events, opts = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rm-untrusted-"));
+  tmpDirs.push(dir);
   const nodesDir = path.join(dir, "nodes");
   const profilesDir = path.join(dir, "profiles");
   const registryDir = path.join(dir, "registry");
@@ -122,7 +128,7 @@ function entryFor(out) { return out.find((e) => e.repo === RELEASE && e.version 
 
 describe("STGB-TRUST-002 legible 'untrusted attestor' cause", () => {
   const strictProfile = {
-    id: "strict", version: "1.0.0",
+    id: "regulated", version: "1.0.0",
     requiredChecks: { integrity: ["signed", "hasArtifacts", "noPolicyViolations"], assurance: ["security.scan"] },
   };
 

@@ -17,7 +17,7 @@
 // temp dir, run the REAL validate-ledger.mjs as a subprocess via env overrides, assert on exit/output.
 // The data-driven nodeKinds case exercises the resolver directly (verifiers/lib/policy.mjs).
 
-import { describe, it, before } from "node:test";
+import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -97,10 +97,16 @@ function nodeManifest(id, kind, maintainers) {
   };
 }
 
+const createdDirs = [];
+after(() => {
+  for (const d of createdDirs) fs.rmSync(d, { recursive: true, force: true });
+});
+
 // Fixture sandbox: nodes/ tree + events.jsonl + an EMPTY manifests dir (no anchor-manifest immutability
 // check) + a policy file. Returns a runner that spawns the REAL validate-ledger.mjs against it.
 function sandbox({ nodes, events, policy }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rm-vpc-"));
+  createdDirs.push(dir);
   const nodesDir = path.join(dir, "nodes");
   const eventsPath = path.join(dir, "events.jsonl");
   const manifestsDir = path.join(dir, "manifests");

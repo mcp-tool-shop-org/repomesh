@@ -14,7 +14,7 @@
 // RED before fix: a missing signature block threw `TypeError: Cannot read properties of undefined`;
 // distinct causes all read as generic "fail" with no `code`.
 
-import { describe, it, before } from "node:test";
+import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -25,6 +25,7 @@ import crypto from "node:crypto";
 const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), "rm-att008-"));
 const NODES = path.join(baseDir, "nodes");
 process.env.REPOMESH_NODES_PATH = NODES;
+after(() => fs.rmSync(baseDir, { recursive: true, force: true }));
 
 const REPO = "test-org/widget";
 let checkSignatureChain;

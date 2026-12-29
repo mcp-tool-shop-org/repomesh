@@ -1032,12 +1032,12 @@ describe("D5 attestation gate", () => {
       registerNode(tmpDir, "att-org/attestor", { id: "att-org/attestor", kind: "attestor", maintainers: [{ keyId: ATTKEY, publicKey: attKeys.publicKeyPem, contact: "att@x" }] });
       const profileDir = path.join(tmpDir, "profiles");
       fs.mkdirSync(profileDir, { recursive: true });
-      fs.writeFileSync(path.join(profileDir, "gate.json"), JSON.stringify({
-        id: "gate", version: "v1",
+      fs.writeFileSync(path.join(profileDir, "regulated.json"), JSON.stringify({
+        id: "regulated", version: "v1",
         requiredChecks: { integrity: ["signed"], assurance: ["security.scan"] },
       }), "utf8");
       const repoNodeDir = path.join(tmpDir, "ledger", "nodes", "gate-org", "gate-repo");
-      fs.writeFileSync(path.join(repoNodeDir, "repomesh.profile.json"), JSON.stringify({ profileId: "gate" }), "utf8");
+      fs.writeFileSync(path.join(repoNodeDir, "repomesh.profile.json"), JSON.stringify({ profileId: "regulated" }), "utf8");
 
       buildLedger(tmpDir, [release, failAtt]);
 
@@ -1112,12 +1112,12 @@ describe("D5 attestation gate", () => {
       registerNode(tmpDir, repo, { id: repo, kind: "tool", maintainers: [{ keyId: RELKEY, publicKey: relKeys.publicKeyPem, contact: "s@x" }] });
       const profileDir = path.join(tmpDir, "profiles");
       fs.mkdirSync(profileDir, { recursive: true });
-      fs.writeFileSync(path.join(profileDir, "strict.json"), JSON.stringify({
-        id: "strict", version: "v1",
+      fs.writeFileSync(path.join(profileDir, "regulated.json"), JSON.stringify({
+        id: "regulated", version: "v1",
         requiredChecks: { integrity: ["signed"], assurance: ["security.scan"] },
       }), "utf8");
       const repoNodeDir = path.join(tmpDir, "ledger", "nodes", "self-org", "self-repo");
-      fs.writeFileSync(path.join(repoNodeDir, "repomesh.profile.json"), JSON.stringify({ profileId: "strict" }), "utf8");
+      fs.writeFileSync(path.join(repoNodeDir, "repomesh.profile.json"), JSON.stringify({ profileId: "regulated" }), "utf8");
 
       buildLedger(tmpDir, [release]);
 
@@ -1411,11 +1411,11 @@ describe("D12 bundled attestor allowlist (tools mirrors packages)", () => {
       registerNode(tmpDir, NOT_TRUSTED, { id: NOT_TRUSTED, kind: "attestor", maintainers: [{ keyId: ATTKEY, publicKey: attKeys.publicKeyPem, contact: "r@x" }] });
       const profileDir = path.join(tmpDir, "profiles");
       fs.mkdirSync(profileDir, { recursive: true });
-      fs.writeFileSync(path.join(profileDir, "strict.json"), JSON.stringify({
-        id: "strict", version: "v1", requiredChecks: { integrity: ["signed"], assurance: ["security.scan"] },
+      fs.writeFileSync(path.join(profileDir, "regulated.json"), JSON.stringify({
+        id: "regulated", version: "v1", requiredChecks: { integrity: ["signed"], assurance: ["security.scan"] },
       }), "utf8");
       const repoNodeDir = path.join(tmpDir, "ledger", "nodes", "d12b-org", "d12b-repo");
-      fs.writeFileSync(path.join(repoNodeDir, "repomesh.profile.json"), JSON.stringify({ profileId: "strict" }), "utf8");
+      fs.writeFileSync(path.join(repoNodeDir, "repomesh.profile.json"), JSON.stringify({ profileId: "regulated" }), "utf8");
 
       buildLedger(tmpDir, [release, rogueAtt]);
       const r = runVerify({

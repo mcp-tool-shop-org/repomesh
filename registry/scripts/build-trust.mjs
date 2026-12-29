@@ -44,9 +44,22 @@ import {
   isSignerTrustedForCheck,
   selectLatestVerdictPerSigner,
 } from "../../verifiers/lib/key-window.mjs";
-// SEAM-PARSE-001: the ONE canonical anchor-note metadata parser (replaces this file's old greedy
-// trailing-JSON regex). The anchor-event-type + range guards stay local to parseAnchorMeta below.
-import { parseAnchorPartitionMeta } from "../../verifiers/lib/anchor-notes.mjs";
+// R03: verified anchor-membership index (ledger-order slice + Merkle root + signer key window).
+import { buildVerifiedAnchorIndex } from "../../verifiers/lib/anchor-index.mjs";
+// R26: strict repoId/profileId validation + directory containment checks.
+import {
+  isValidRepoId,
+  resolveNodeFile,
+} from "../../verifiers/lib/path-safety.mjs";
+// R12: shared profile thresholds, safe overridesPath resolution, monotonic override strictness,
+// and verifier.policy.json profileOverrides merging.
+import {
+  loadRepoProfile as loadSharedRepoProfile,
+  loadProfileDefinition,
+  resolveOverridesFilePath,
+  enforceProfileOverrideStrictness,
+  resolveCheckPolicyForProfile,
+} from "../../verifiers/lib/profile-resolver.mjs";
 // STGB-TRUST-004: atomic temp-file + rename write so a crash mid-write can't tear trust.json.
 import { writeJsonAtomic } from "../../verifiers/lib/common.mjs";
 // #7 verifier-plugin contract — the SINGLE check-kinds registry + node-kinds permission map, resolved
@@ -78,7 +91,7 @@ export const ATTESTOR_KINDS = (() => {
   }
 })();
 
-const REPO_ID_RE = /^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/;
+// Strict repoId validator (R26): rejects dot-only traversal segments (".", "..").
 
 // SCORING-A-003: the verdict-band thresholds are a SINGLE shared source of truth. build-trust is the
 // AUTHORITATIVE producer (it writes the verdict into trust.json), so its canonical 70/40 thresholds
@@ -135,9 +148,6 @@ const INTRINSIC_INTEGRITY_WEIGHTS = {
   hasArtifacts: 15,        // release has real artifact hashes
   noPolicyViolations: 15,  // clean policy check
 };
-
-// Severity/strictness ordering for threshold validation (stricter = lower index)
-const THRESHOLD_STRICTNESS = { fail: 0, warn: 1, pass: 2 };
 
 // ANC-B10: attestation note lines are written "kind: result — reason". The separator was historically
 // an em-dash (—), but hand-written/ported notes drift to an en-dash (–) or an ASCII hyphen (-). Accept
@@ -209,9 +219,13 @@ function pemFor(manifest, keyId) {
 // maintainer of the event's OWN repo, and may NOT be a `governance` node (governance nodes may
 // only sign run attestation types, not releases). Returns { pem } or { error }.
 function resolveRepoBoundKey(nodesDir, repoId, keyId) {
-  if (!REPO_ID_RE.test(repoId)) return { error: `invalid repoId ${repoId}` };
-  const [org, repo] = repoId.split("/");
-  const nodePath = path.join(nodesDir, org, repo, "node.json");
+  if (!isValidRepoId(repoId)) return { error: `invalid repoId ${repoId}` };
+  let nodePath;
+  try {
+    nodePath = resolveNodeFile(nodesDir, repoId, "node.json");
+  } catch (e) {
+    return { error: e.message };
+  }
   if (!fs.existsSync(nodePath)) return { error: `no node manifest for ${repoId}` };
   let manifest;
   try { manifest = JSON.parse(fs.readFileSync(nodePath, "utf8")); }
@@ -370,9 +384,11 @@ function verifyKeyEventSignature(ev, ctx) {
 // signer is itself VALID at the event's trusted time. Returns the raw maintainer object (with whatever
 // window fields node.json carries) or null when the node/keyId is absent.
 function getMaintainerFor(keyId, nodeRepo, ctx) {
-  if (typeof nodeRepo !== "string" || !REPO_ID_RE.test(nodeRepo)) return null;
-  const [org, repo] = nodeRepo.split("/");
-  const nodePath = path.join(ctx.nodesDir, org, repo, "node.json");
+  if (typeof nodeRepo !== "string" || !isValidRepoId(nodeRepo)) return null;
+  let nodePath;
+  try {
+    nodePath = resolveNodeFile(ctx.nodesDir, nodeRepo, "node.json");
+  } catch { return null; }
   if (!fs.existsSync(nodePath)) return null;
   let manifest;
   try { manifest = JSON.parse(fs.readFileSync(nodePath, "utf8")); }
@@ -380,100 +396,45 @@ function getMaintainerFor(keyId, nodeRepo, ctx) {
   return (manifest.maintainers || []).find((m) => m.keyId === keyId) || null;
 }
 
-// --- OFFLINE trusted-time ctx (contract §5.2) -------------------------------------------------
-//
-// build-trust runs OFFLINE over the local ledger, so the trusted clock is the bundled-trusted
-// anchor EVENT's timestamp (rung 2). An anchor is an AttestationPublished carrying a `ledger.anchor`
-// attestation whose `notes` end in a JSON metadata block with the partition `range` (the lexicographic
-// [min,max] of leaf canonicalHashes the partition covers). An event's leaf is its signature.canonicalHash.
-//
-// This helper builds the `ctx` the SYNC resolver consumes:
-//   findEarliestAnchorForLeaf(leaf) -> { anchor } | null   the EARLIEST (by timestamp) covering anchor
-//   isBundledTrustedAnchor(anchorEvent) -> boolean         the rung-2 trust gate (§5.2)
-//
-// Rung-2 trust gate: the anchor event's signer must resolve to a TRUSTED attestor node (the same D18
-// bundled-trusted-signer property build-trust already enforces — an anchor only survives signature
-// verification if its keyId resolves to a trusted, attestor/registry-kinded node). We pre-verify the
-// anchor pool here so a forged/untrusted anchor's timestamp is never used as a trusted clock.
-
-function parseAnchorMeta(ev) {
-  if (ev.type !== "AttestationPublished") return null;
-  if (!(Array.isArray(ev.attestations) ? ev.attestations : []).some((a) => a.type === "ledger.anchor")) return null;
-  // SEAM-PARSE-001: parse the trailing metadata via the canonical parser, then keep this site's own
-  // range guard (an anchor with no valid [lo,hi] range is not usable as a clock here).
-  const meta = parseAnchorPartitionMeta(ev.notes);
-  if (!meta || !Array.isArray(meta.range) || meta.range.length !== 2) return null;
-  return meta;
-}
-
-// Build the offline trusted-time ctx over the loaded events. `ctx` is the signature-verification ctx
-// (it carries nodeManifests + trustedAttestors so we can reuse repo-bound/third-party key resolution
-// to confirm an anchor event is itself trusted before we trust its timestamp).
+// --- OFFLINE trusted-time ctx (contract §5.2, R03) --------------------------------------------
+// Build the verified anchor-membership index over the loaded events: each anchor's contiguous
+// ledger-order leaf slice is resolved, its Merkle root (v1/v2) is recomputed and checked against
+// meta.merkleRoot, and the anchor signer's trust + key window are verified via
+// isBundledTrustedAnchorEvent. Replaces the flawed lexicographic range comparison (R03).
 function buildTimeCtx(events, ctx) {
-  // Pre-filter to anchor events whose SIGNATURE verifies against a TRUSTED attestor node (rung-2).
-  // We reuse resolveRepoBoundKey/resolveTrustedKey + the canonicalHash recompute + crypto.verify so
-  // an untrusted or forged anchor never contributes a trusted clock. The set is small (anchors only).
-  const trustedAnchors = [];
-  for (const ev of events) {
-    const meta = parseAnchorMeta(ev);
-    if (!meta) continue;
-    // The anchor AttestationPublished is third-party-signed: resolve its key from a TRUSTED attestor
-    // (ATTESTOR_KINDS) node, then verify the signature end-to-end. Only then is its timestamp trusted.
-    const sig = ev.signature;
-    if (!sig || !sig.canonicalHash || !sig.value || !sig.keyId) continue;
-    if (computeCanonicalHash(ev) !== sig.canonicalHash) continue;
-    let resolved;
-    try {
-      // #7: an anchor is an AttestationPublished — its signer kinds come from the policy's
-      // AttestationPublished node-kinds via ctx. v1 fallback = old ATTESTOR_KINDS.
-      const attestorKinds = ctx.nodeKindsForEvent("AttestationPublished");
-      resolved = resolveTrustedKey(ctx.nodeManifests, sig.keyId, ctx.trustedAttestors, attestorKinds, ev.type, ev, ctx.verifierPolicy);
-    } catch { continue; } // keyId collision among trusted nodes — not a trusted clock here.
-    if (resolved.error || !verifyEd25519(resolved.pem, sig.canonicalHash, sig.value)) continue;
-    trustedAnchors.push({ ev, meta, signerNode: resolved.signerNode });
-  }
-  const trustedSet = new Set(trustedAnchors.map((a) => a.ev));
-  return {
-    findEarliestAnchorForLeaf(leaf) {
-      if (typeof leaf !== "string") return null;
-      let best = null;
-      for (const a of trustedAnchors) {
-        const [lo, hi] = a.meta.range;
-        if (typeof lo !== "string" || typeof hi !== "string") continue;
-        if (leaf < lo || leaf > hi) continue; // partition range is the lexicographic leaf interval.
-        if (best === null || new Date(a.ev.timestamp) < new Date(best.ev.timestamp)) best = a;
-      }
-      return best ? { anchor: best.ev } : null;
-    },
-    // Rung-2 gate: only anchors in the pre-verified trusted pool are a trusted clock.
-    isBundledTrustedAnchor(anchorEvent) {
-      return trustedSet.has(anchorEvent);
-    },
-  };
+  const manifestById = new Map(ctx.nodeManifests.map(({ id, manifest }) => [id, manifest]));
+  return buildVerifiedAnchorIndex(events, {
+    trustedAttestors: ctx.trustedAttestors,
+    trustedRunAttestors: new Set(ctx.verifierPolicy?.trustedRunAttestors || []),
+    trustedPolicy: ctx.trustedPolicy,
+    allowedAnchorKinds: ctx.nodeKindsForEvent("AttestationPublished"),
+    loadNode: (id) => manifestById.get(id) || null,
+    verifySignature: (pem, ev) =>
+      verifyEd25519(pem, ev?.signature?.canonicalHash, ev?.signature?.value),
+  });
 }
 
-// --- profile / overrides loaders --------------------------------------------------------------
+// --- profile / overrides loaders (R12 + R26) --------------------------------------------------
 
 function loadRepoProfile(nodesDir, repoId) {
-  if (!REPO_ID_RE.test(repoId)) return null;
-  const [org, repo] = repoId.split("/");
-  const p = path.join(nodesDir, org, repo, "repomesh.profile.json");
-  if (!fs.existsSync(p)) return null;
-  try { return JSON.parse(fs.readFileSync(p, "utf8")); } catch { return null; }
+  return loadSharedRepoProfile(repoId, { nodesDir });
 }
 function loadProfileDef(profilesDir, profileId) {
-  const p = path.join(profilesDir, `${profileId}.json`);
-  if (!fs.existsSync(p)) return null;
-  try { return JSON.parse(fs.readFileSync(p, "utf8")); } catch { return null; }
+  return loadProfileDefinition(profileId, { profilesDir });
 }
-function loadRepoOverrides(nodesDir, repoId) {
-  if (!REPO_ID_RE.test(repoId)) return null;
-  const [org, repo] = repoId.split("/");
-  const p = path.join(nodesDir, org, repo, "repomesh.overrides.json");
+function loadRepoOverrides(nodesDir, repoId, repoProfile = null) {
+  if (!isValidRepoId(repoId)) return null;
+  let p;
+  try {
+    p = resolveOverridesFilePath(repoId, repoProfile, { nodesDir });
+  } catch (e) {
+    console.warn(`Warning: ignoring unsafe overridesPath for ${repoId}: ${e.message}`);
+    return null;
+  }
   if (!fs.existsSync(p)) return null;
   try {
     const data = JSON.parse(fs.readFileSync(p, "utf8"));
-    return Object.keys(data).length > 0 ? data : null;
+    return data && typeof data === "object" && Object.keys(data).length > 0 ? data : null;
   } catch { return null; }
 }
 
@@ -499,6 +460,12 @@ function resolveConsensus(sources, checkPolicy) {
   const results = filtered.map((s) => s.result);
   const policy = checkPolicy?.conflictPolicy || "fail-wins";
 
+  if (policy === "quorum-pass") {
+    const quorum = checkPolicy?.quorum || 1;
+    const passCount = results.filter((r) => r === "pass").length;
+    return { consensus: passCount >= quorum ? "pass" : "fail", sources };
+  }
+
   if (results.every((r) => r === results[0])) return { consensus: results[0], sources };
 
   if (policy === "fail-wins") {
@@ -521,46 +488,11 @@ function resolveConsensus(sources, checkPolicy) {
     }
     return { consensus: sorted[0][0], sources };
   }
-  if (policy === "quorum-pass") {
-    const quorum = checkPolicy?.quorum || 1;
-    const passCount = results.filter((r) => r === "pass").length;
-    return { consensus: passCount >= quorum ? "pass" : "fail", sources };
-  }
   return { consensus: results[0], sources };
 }
 
-function validateOverrides(repoOverrides, profileDef) {
-  if (!repoOverrides || !profileDef) return repoOverrides;
-  const sanitized = JSON.parse(JSON.stringify(repoOverrides));
-  const profileThresholds = profileDef.thresholds || {};
-
-  if (sanitized.thresholds?.licenseTreatUnknownAs && profileThresholds.licenseTreatUnknownAs) {
-    const profileLevel = THRESHOLD_STRICTNESS[profileThresholds.licenseTreatUnknownAs];
-    const overrideLevel = THRESHOLD_STRICTNESS[sanitized.thresholds.licenseTreatUnknownAs];
-    if (profileLevel !== undefined && overrideLevel !== undefined && overrideLevel > profileLevel) {
-      console.warn(
-        `Warning: repo override licenseTreatUnknownAs="${sanitized.thresholds.licenseTreatUnknownAs}" ` +
-        `is weaker than profile "${profileDef.id}" requirement "${profileThresholds.licenseTreatUnknownAs}". Ignoring override.`
-      );
-      delete sanitized.thresholds.licenseTreatUnknownAs;
-    }
-  }
-
-  if (Array.isArray(sanitized.thresholds?.securityFailOn) && Array.isArray(profileThresholds.securityFailOn)) {
-    const profileSet = new Set(profileThresholds.securityFailOn);
-    const overrideSet = new Set(sanitized.thresholds.securityFailOn);
-    const removed = [...profileSet].filter((s) => !overrideSet.has(s));
-    if (removed.length > 0) {
-      console.warn(
-        `Warning: repo override securityFailOn removes profile-required severities [${removed.join(", ")}] ` +
-        `from profile "${profileDef.id}". Restoring profile requirements.`
-      );
-      sanitized.thresholds.securityFailOn = [...new Set([...sanitized.thresholds.securityFailOn, ...profileThresholds.securityFailOn])];
-    }
-  }
-
-  if (sanitized.thresholds && Object.keys(sanitized.thresholds).length === 0) delete sanitized.thresholds;
-  return sanitized;
+export function validateOverrides(repoOverrides, profileDef) {
+  return enforceProfileOverrideStrictness(repoOverrides, profileDef);
 }
 
 // D14: a repo-level override MUST NOT raise the value of a failing/warning bucket. Raising is
@@ -851,9 +783,26 @@ export function buildTrust(opts = {}) {
     releases[key].disputes.push(record);
   }
 
-  // Resolve consensus and populate backward-compatible attestations.
+  // Pre-resolve per-repo profile metadata so consensus resolution can apply verifier.policy.json
+  // `profileOverrides[profileId][kind]` (R12) before scoring.
+  const repoProfileCache = new Map();
+  const getRepoProfileContext = (repoId) => {
+    if (repoProfileCache.has(repoId)) return repoProfileCache.get(repoId);
+    const repoProfile = loadRepoProfile(nodesDir, repoId);
+    const rawProfileId = repoProfile?.profileId || null;
+    const profileDef = rawProfileId ? loadProfileDef(profilesDir, rawProfileId) : null;
+    const profileId = profileDef ? rawProfileId : (rawProfileId && !profileDef ? null : rawProfileId);
+    const rawOverrides = loadRepoOverrides(nodesDir, repoId, repoProfile);
+    const repoOverrides = validateOverrides(rawOverrides, profileDef);
+    const resolved = { repoProfile, profileId, profileDef, repoOverrides };
+    repoProfileCache.set(repoId, resolved);
+    return resolved;
+  };
+
+  // Resolve consensus and populate backward-compatible attestations (honoring profileOverrides, R12).
   for (const [key, kindMap] of Object.entries(rawSources)) {
     if (!releases[key]) continue;
+    const { profileId } = getRepoProfileContext(releases[key].repo);
     releases[key].attestationSources = {};
     for (const [kind, perSigner] of kindMap.entries()) {
       const sources = [...perSigner.values()].map(({ result, reason, node, timestamp }) => ({
@@ -862,16 +811,9 @@ export function buildTrust(opts = {}) {
         node,
         timestamp,
       }));
-      const checkPolicy = verifierPolicy?.checks?.[kind] || null;
+      const checkPolicy = resolveCheckPolicyForProfile(verifierPolicy, kind, profileId);
       const resolved = resolveConsensus(sources, checkPolicy);
       const entry = { consensus: resolved.consensus, sources: resolved.sources };
-      // #7 REGISTERED ≠ TRUSTED: a check kind that is NOT registered in verifier.policy.json earns ZERO
-      // credit by construction (no weight is resolved for it below — integrityCheckWeights/
-      // assuranceWeights only emit registered kinds), but it must be recorded LEGIBLY rather than mixed
-      // in silently. We flag the source `registered:false` so a consumer sees the attestation EXISTS but
-      // earned nothing because its kind is unregistered. We set the flag ONLY when false: a registered
-      // kind's entry is byte-identical to pre-#7 (no new field), which the regression gate pins. (The
-      // shipped/v1 policies register every kind this ledger uses, so this branch is never taken there.)
       if (!isRegisteredCheck(verifierPolicy, kind)) entry.registered = false;
       releases[key].attestationSources[kind] = entry;
       if (!releases[key].attestations.some((a) => a.kind === kind)) {
@@ -894,11 +836,7 @@ export function buildTrust(opts = {}) {
 
   // Compute trust scores (both dimensions, profile-aware)
   for (const entry of Object.values(releases)) {
-    const repoProfile = loadRepoProfile(nodesDir, entry.repo);
-    const profileId = repoProfile?.profileId || null;
-    const profileDef = profileId ? loadProfileDef(profilesDir, profileId) : null;
-    const rawOverrides = loadRepoOverrides(nodesDir, entry.repo);
-    const repoOverrides = validateOverrides(rawOverrides, profileDef);
+    const { profileId, profileDef, repoOverrides } = getRepoProfileContext(entry.repo);
     const assuranceWeights = resolveAssuranceWeights(defaultAssuranceWeights, profileDef, repoOverrides);
 
     entry.profileId = profileId;

@@ -68,7 +68,7 @@ function anchor(leaf) {
   const meta = {
     txHash: "TX-ORDER", network: "testnet", partitionId: "p-order",
     partitionStart: "2026-05-01T00:00:00.000Z", partitionEnd: "2026-10-01T00:00:00.000Z",
-    range: [leaf, leaf], merkleRoot: "d".repeat(64),
+    range: [leaf, leaf], merkleRoot: leaf,
   };
   return sign({
     type: "AttestationPublished", repo: ANCHOR_REPO, version: "0.0.0-anchor", commit: "c".repeat(40),

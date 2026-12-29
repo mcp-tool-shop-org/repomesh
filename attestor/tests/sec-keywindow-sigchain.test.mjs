@@ -19,7 +19,7 @@
 // no predicate, so cases 2 and 3 would PASS (result === "pass"). These assertions turn that into
 // failures. After the fix, the windowed key is rejected with a time-gate code carrying dec.reason.
 
-import { describe, it, before } from "node:test";
+import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -37,6 +37,7 @@ const LEDGER_VERIFY_RELEASE = path.join(REPO_ROOT, "ledger", "scripts", "verify-
 const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), "rm-kw-sig-"));
 const NODES = path.join(baseDir, "nodes");
 process.env.REPOMESH_NODES_PATH = NODES;
+after(() => fs.rmSync(baseDir, { recursive: true, force: true }));
 
 const REPO = "test-org/widget";
 // A bundled-trusted anchor node (must be in verifier.policy.json trustedAttestors so its
@@ -108,16 +109,16 @@ function makeSignedRelease({ privateKey, keyId, timestamp }) {
   return ev;
 }
 
-// A bundled-trusted ledger.anchor AttestationPublished whose partition timestamp-range covers the
-// release event, with a chosen anchor timestamp = the trusted offline clock.
-function makeTrustedAnchorEvent({ anchorTs, partitionStart, partitionEnd, anchorPrivateKey = anchorKp.privateKey, anchorKeyId }) {
+// A bundled-trusted ledger.anchor AttestationPublished whose partition covers the
+// release event with a real Merkle root, with a chosen anchor timestamp = the trusted offline clock.
+function makeTrustedAnchorEvent({ anchorTs, partitionStart, partitionEnd, leaf = null, anchorPrivateKey = anchorKp.privateKey, anchorKeyId }) {
   const meta = {
     txHash: "TX-FORGE",
     network: "testnet",
     partitionId: "p-test",
     partitionStart,
     partitionEnd,
-    merkleRoot: "d".repeat(64),
+    ...(leaf ? { range: [leaf, leaf], merkleRoot: leaf } : { merkleRoot: "d".repeat(64) }),
   };
   const ev = {
     type: "AttestationPublished",
@@ -185,6 +186,7 @@ describe("contract site 10 — attestor sig-chain key-window gate", () => {
       anchorTs: "2026-06-19T00:00:00.000Z",
       partitionStart: "2026-05-01T00:00:00.000Z",
       partitionEnd: "2026-06-30T00:00:00.000Z",
+      leaf: rel.signature.canonicalHash,
       anchorKeyId: "anchor-key",
     });
 
@@ -228,6 +230,7 @@ describe("contract site 10 — attestor sig-chain key-window gate", () => {
       anchorTs: "2026-06-17T00:00:00.000Z",
       partitionStart: "2026-05-01T00:00:00.000Z",
       partitionEnd: "2026-06-30T00:00:00.000Z",
+      leaf: rel.signature.canonicalHash,
       anchorKeyId: "anchor-key",
     });
     const ctx = buildAttestorTimeCtx([rel, anchor]);
@@ -251,6 +254,7 @@ describe("contract site 10 — attestor sig-chain key-window gate", () => {
       anchorTs: "2026-06-10T00:00:00.000Z",
       partitionStart: "2026-05-01T00:00:00.000Z",
       partitionEnd: "2026-06-30T00:00:00.000Z",
+      leaf: rel.signature.canonicalHash,
       anchorKeyId: "anchor-key",
     });
     anchor.repo = "evil-org/forged-anchor"; // not in trustedAttestors
@@ -286,6 +290,7 @@ describe("contract site 10 — attestor sig-chain key-window gate", () => {
       anchorTs: "2026-06-17T00:00:00.000Z",
       partitionStart: "2026-05-01T00:00:00.000Z",
       partitionEnd: "2026-06-30T00:00:00.000Z",
+      leaf: rel.signature.canonicalHash,
       anchorKeyId: "ci-cognate-2026",
     });
     govAnchor.repo = "mcp-tool-shop-org/cognate";
@@ -309,6 +314,7 @@ describe("contract site 10 — attestor sig-chain key-window gate", () => {
       anchorTs: "2026-06-17T00:00:00.000Z",
       partitionStart: "2026-05-01T00:00:00.000Z",
       partitionEnd: "2026-06-30T00:00:00.000Z",
+      leaf: rel.signature.canonicalHash,
       anchorPrivateKey: null,
       anchorKeyId: "anchor-key",
     });
@@ -348,6 +354,7 @@ describe("contract site 10 — attestor sig-chain key-window gate", () => {
       anchorTs: "2026-06-17T00:00:00.000Z",
       partitionStart: "2026-05-01T00:00:00.000Z",
       partitionEnd: "2026-06-30T00:00:00.000Z",
+      leaf: rel.signature.canonicalHash,
       anchorPrivateKey: gov2Kp.privateKey,
       anchorKeyId: "gov2-key",
     });
@@ -391,6 +398,41 @@ describe("contract site 10 — attestor sig-chain key-window gate", () => {
     }
 
     function setupAnchorFixture() {
+      const validAnchorMaintainers = [
+        {
+          name: "Revoked Anchor",
+          keyId: "anchor-revoked-comp",
+          publicKey: revCompPem,
+          contact: "rev@example.com",
+          revokedAt: "2026-06-16T00:00:00.000Z",
+          revocationReason: "compromise",
+          invalidAfter: "2026-06-16T00:00:00.000Z",
+        },
+        {
+          name: "Rotated Anchor",
+          keyId: "anchor-rotated",
+          publicKey: rotPem,
+          contact: "rot@example.com",
+          validUntil: "2026-06-18T00:00:00.000Z",
+          revokedAt: "2026-06-18T00:00:00.000Z",
+          revocationReason: "rotation",
+        },
+        {
+          name: "Rotated Anchor New",
+          keyId: "anchor-rotated-new",
+          publicKey: rotNewPem,
+          contact: "rot-new@example.com",
+          validFrom: "2026-06-18T00:00:00.000Z",
+        },
+      ];
+      const unparseableMaintainer = {
+        name: "Broken Boundary Anchor",
+        keyId: "anchor-unparseable",
+        publicKey: unparseablePem,
+        contact: "brk@example.com",
+        revocationReason: "compromise",
+        revokedAt: "not-a-valid-date",
+      };
       const nodes = [
         fullManifest(REPO, "compute", [{
           name: "Compromised Dev",
@@ -407,41 +449,7 @@ describe("contract site 10 — attestor sig-chain key-window gate", () => {
           publicKey: regPem,
           contact: "reg@example.com",
         }]),
-        fullManifest(ANCHOR_REPO, "attestor", [
-          {
-            name: "Revoked Anchor",
-            keyId: "anchor-revoked-comp",
-            publicKey: revCompPem,
-            contact: "rev@example.com",
-            revokedAt: "2026-06-16T00:00:00.000Z",
-            revocationReason: "compromise",
-            invalidAfter: "2026-06-16T00:00:00.000Z",
-          },
-          {
-            name: "Rotated Anchor",
-            keyId: "anchor-rotated",
-            publicKey: rotPem,
-            contact: "rot@example.com",
-            validUntil: "2026-06-18T00:00:00.000Z",
-            revokedAt: "2026-06-18T00:00:00.000Z",
-            revocationReason: "rotation",
-          },
-          {
-            name: "Rotated Anchor New",
-            keyId: "anchor-rotated-new",
-            publicKey: rotNewPem,
-            contact: "rot-new@example.com",
-            validFrom: "2026-06-18T00:00:00.000Z",
-          },
-          {
-            name: "Broken Boundary Anchor",
-            keyId: "anchor-unparseable",
-            publicKey: unparseablePem,
-            contact: "brk@example.com",
-            revocationReason: "compromise",
-            revokedAt: "not-a-valid-date",
-          },
-        ]),
+        fullManifest(ANCHOR_REPO, "attestor", validAnchorMaintainers),
         fullManifest("mcp-tool-shop-org/cognate", "governance", [{
           name: "Cognate",
           keyId: "ci-cognate-2026",
@@ -474,7 +482,7 @@ describe("contract site 10 — attestor sig-chain key-window gate", () => {
           partitionStart: "2026-05-01T00:00:00.000Z",
           partitionEnd: "2026-06-30T00:00:00.000Z",
           range: [leaf, leaf],
-          merkleRoot: "d".repeat(64),
+          merkleRoot: leaf,
         };
         const ev = {
           type: "AttestationPublished",
@@ -531,6 +539,17 @@ describe("contract site 10 — attestor sig-chain key-window gate", () => {
           rotEv.signature.value = crypto.sign(null, Buffer.from(rotEv.signature.canonicalHash, "hex"), rotKp.privateKey).toString("base64");
 
           function evalOnAllThreePaths(ev) {
+            // Only inject the intentionally schema-invalid `anchor-unparseable` maintainer
+            // (`revokedAt: "not-a-valid-date"`) for cases testing it, so eager node manifest
+            // schema validation in validate-ledger does not fail unrelated valid cases.
+            const anchorMaintainers = ev?.signature?.keyId === "anchor-unparseable"
+              ? [...validAnchorMaintainers, unparseableMaintainer]
+              : validAnchorMaintainers;
+            const anchorManifestJson = JSON.stringify(fullManifest(ANCHOR_REPO, "attestor", anchorMaintainers), null, 2);
+            const [aOrg, aRepo] = ANCHOR_REPO.split("/");
+            fs.writeFileSync(path.join(NODES, aOrg, aRepo, "node.json"), anchorManifestJson, "utf8");
+            fs.writeFileSync(path.join(vrNodes, aOrg, aRepo, "node.json"), anchorManifestJson, "utf8");
+
             const basePath = path.join(sbDir, "base.jsonl");
             const headPath = path.join(sbDir, "head.jsonl");
             fs.writeFileSync(basePath, [ev, rotEv].map((e) => JSON.stringify(e)).join("\n") + "\n", "utf8");

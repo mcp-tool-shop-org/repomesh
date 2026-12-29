@@ -5,7 +5,7 @@
 // A malformed line yields a STRUCTURED, line-numbered error (never a raw SyntaxError stack)
 // and the corrupt ledger is rejected — not silently truncated.
 
-import { describe, it } from "node:test";
+import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -17,9 +17,14 @@ import { readEvents } from "../lib/common.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ATTESTOR = path.join(HERE, "..", "..", "attestor", "scripts", "attest-release.mjs");
+const tmpDirs = [];
+after(() => {
+  for (const d of tmpDirs) fs.rmSync(d, { recursive: true, force: true });
+});
 
 function tmpLedger(contents) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rm-sec008-"));
+  tmpDirs.push(dir);
   const p = path.join(dir, "events.jsonl");
   fs.writeFileSync(p, contents, "utf8");
   return { dir, p };

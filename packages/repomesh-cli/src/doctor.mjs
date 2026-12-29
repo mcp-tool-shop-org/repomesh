@@ -94,6 +94,11 @@ export function runDoctorChecks({ dir, repo } = {}) {
     const p = path.join(target, "repomesh.profile.json");
     if (!fs.existsSync(p)) return { ok: false, message: "File not found" };
     const profile = JSON.parse(fs.readFileSync(p, "utf8"));
+    // Preserve parsed profile metadata before schema validation so check 3 still validates any
+    // declared overridesPath fail-closed instead of silently falling back to the default file.
+    if (profile && typeof profile === "object" && !Array.isArray(profile)) {
+      parsedProfile = profile;
+    }
 
     if (!isSafeProfileId(profile?.profileId)) {
       return { ok: false, message: `Invalid profileId "${profile?.profileId || ""}" (path traversal or unsupported characters)` };
@@ -109,7 +114,6 @@ export function runDoctorChecks({ dir, repo } = {}) {
       }
     }
 
-    parsedProfile = profile;
     bundledProfileDef = loadBundledProfile(profile.profileId);
 
     return { ok: true, message: `profile=${profile.profileId}, version=${profile.profileVersion}` };

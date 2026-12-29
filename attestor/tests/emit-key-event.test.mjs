@@ -176,4 +176,152 @@ describe("emit-key-event CLI (spawned)", () => {
 
     fs.rmSync(root, { recursive: true, force: true });
   });
+
+  it("CLI --help exits 0 and unknown action exits 1", async () => {
+    const { spawnSync } = await import("node:child_process");
+    const helpRes = spawnSync(process.execPath, [scriptPath, "--help"], { encoding: "utf8" });
+    assert.equal(helpRes.status, 0);
+    assert.match(helpRes.stderr, /Usage:/);
+
+    const badRes = spawnSync(process.execPath, [scriptPath, "bogus"], { encoding: "utf8" });
+    assert.equal(badRes.status, 1);
+    assert.match(badRes.stderr, /Usage:/);
+  });
+
+  it("CLI revoke --dry-run prints JSON without mutating node.json or events.jsonl", async () => {
+    const { spawnSync } = await import("node:child_process");
+    const compromised = makeKeypair();
+    const surviving = makeKeypair();
+    const { root, nodePath, eventsPath } = setupLedger({
+      maintainers: [
+        { name: "org", keyId: "k1", publicKey: compromised.publicPem, contact: "a@x.com" },
+        { name: "org", keyId: "k2", publicKey: surviving.publicPem, contact: "b@x.com" },
+      ],
+    });
+    const keyFile = path.join(root, "surv.priv.pem");
+    fs.writeFileSync(keyFile, surviving.privatePem);
+    try {
+      const before = fs.readFileSync(nodePath, "utf8");
+      const res = spawnSync(process.execPath, [
+        scriptPath, "revoke",
+        "--repo", "org/app", "--root", root,
+        "--revoked-key-id", "k1", "--reason", "compromise",
+        "--invalid-after", "2026-06-18T00:00:00Z",
+        "--signing-key-id", "k2", "--signing-key-file", keyFile,
+        "--dry-run",
+      ], { encoding: "utf8" });
+      assert.equal(res.status, 0, res.stderr);
+      assert.match(res.stdout, /DRY RUN: revoke org\/app/);
+      assert.equal(fs.existsSync(eventsPath), false);
+      assert.equal(fs.readFileSync(nodePath, "utf8"), before);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("CLI exits 1 on invalid flags or traversal --repo", async () => {
+    const { spawnSync } = await import("node:child_process");
+    const res = spawnSync(process.execPath, [
+      scriptPath, "rotate",
+      "--repo", "../escape",
+      "--signing-key-id", "k1",
+    ], { encoding: "utf8" });
+    assert.equal(res.status, 1);
+    assert.match(res.stderr, /Error:/);
+  });
+});
+
+describe("emitKeyEvent negative validation & path traversal rejection (R05/R26)", () => {
+  it("rejects traversal and malformed repo IDs before touching the filesystem", () => {
+    const kp = makeKeypair();
+    const { root } = setupLedger({
+      maintainers: [{ name: "org", keyId: "k1", publicKey: kp.publicPem, contact: "a@x.com" }],
+    });
+    try {
+      for (const badRepo of ["../evil", "org/..", "./app", "org/.", "a/b/c", "noslash"]) {
+        assert.throws(
+          () => emit.emitKeyEvent({
+            action: "rotate", repo: badRepo, root,
+            retiringKeyId: "k1", newKeyId: "k2", newPublicKey: kp.publicPem,
+            signingKeyId: "k1", signingKey: kp.privatePem,
+          }),
+          /Invalid --repo/i,
+          `must reject malformed/traversal repo "${badRepo}"`
+        );
+      }
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects unknown action, missing required args, missing node.json, and invalid reasons", () => {
+    const kp = makeKeypair();
+    const kp2 = makeKeypair();
+    const { root, eventsPath } = setupLedger({
+      maintainers: [{ name: "org", keyId: "k1", publicKey: kp.publicPem, contact: "a@x.com" }],
+    });
+    try {
+      assert.throws(() => emit.emitKeyEvent({ action: "delete", repo: "org/app", root, signingKeyId: "k1" }), /Unknown action/);
+      assert.throws(() => emit.emitKeyEvent({ action: "rotate", root, signingKeyId: "k1" }), /Missing --repo/);
+      assert.throws(() => emit.emitKeyEvent({ action: "rotate", repo: "org/app", root }), /Missing --signing-key-id/);
+      assert.throws(
+        () => emit.emitKeyEvent({ action: "rotate", repo: "org/nonexistent", root, signingKeyId: "k1" }),
+        /node\.json not found/
+      );
+      assert.throws(
+        () => emit.emitKeyEvent({ action: "rotate", repo: "org/app", root, retiringKeyId: "k1", signingKeyId: "k1", signingKey: kp.privatePem }),
+        /rotate requires/
+      );
+      assert.throws(
+        () => emit.emitKeyEvent({
+          action: "rotate", repo: "org/app", root,
+          retiringKeyId: "missing", newKeyId: "k2", newPublicKey: kp2.publicPem,
+          signingKeyId: "k1", signingKey: kp.privatePem,
+        }),
+        /Retiring keyId "missing" not found/
+      );
+      assert.throws(
+        () => emit.emitKeyEvent({
+          action: "rotate", repo: "org/app", root,
+          retiringKeyId: "k1", newKeyId: "k1", newPublicKey: kp2.publicPem,
+          signingKeyId: "k1", signingKey: kp.privatePem,
+        }),
+        /New keyId "k1" already exists/
+      );
+      assert.throws(
+        () => emit.emitKeyEvent({ action: "revoke", repo: "org/app", root, signingKeyId: "k1", signingKey: kp.privatePem }),
+        /revoke requires --revoked-key-id/
+      );
+      assert.throws(
+        () => emit.emitKeyEvent({ action: "revoke", repo: "org/app", root, revokedKeyId: "k1", signingKeyId: "k1", signingKey: kp.privatePem }),
+        /revoke requires --reason/
+      );
+      assert.throws(
+        () => emit.emitKeyEvent({ action: "revoke", repo: "org/app", root, revokedKeyId: "k1", reason: "lost", signingKeyId: "k1", signingKey: kp.privatePem }),
+        /Invalid --reason/
+      );
+      assert.throws(
+        () => emit.emitKeyEvent({ action: "revoke", repo: "org/app", root, revokedKeyId: "ghost", reason: "retirement", signingKeyId: "k1", signingKey: kp.privatePem }),
+        /Revoked keyId "ghost" not found/
+      );
+      assert.throws(
+        () => emit.emitKeyEvent({ action: "revoke", repo: "org/app", root, revokedKeyId: "k1", reason: "retirement", signingKeyId: "k1" }),
+        /No signing key/
+      );
+
+      // Non-trailing-newline events.jsonl gets a separating newline on append
+      fs.writeFileSync(eventsPath, "{\"type\":\"Seed\"}", "utf8");
+      const res = emit.emitKeyEvent({
+        action: "revoke", repo: "org/app", root,
+        revokedKeyId: "k1", reason: "retirement",
+        timestamp: "2026-07-01T00:00:00Z", signingKeyId: "k1", signingKey: kp.privatePem,
+      });
+      assert.equal(res.wrote.event, true);
+      assert.equal(res.wrote.node, true);
+      const raw = fs.readFileSync(eventsPath, "utf8");
+      assert.equal(raw.trim().split("\n").length, 2);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
 });

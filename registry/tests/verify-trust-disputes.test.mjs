@@ -12,7 +12,7 @@
 // trust index in a sandbox, assemble a fake repo root whose registry/ledger/nodes/profiles point at
 // it, copy the real verify-trust.mjs next to that fake registry, and run it as a child process.
 
-import { describe, it, before } from "node:test";
+import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -87,8 +87,14 @@ before(() => { RK = genKeyPair(); AK = genKeyPair(); });
 
 // Build a sandbox (nodes tree + events.jsonl + profiles + verifier.policy.json) and PERSIST the
 // trust index so a separate verify-trust.mjs process can read registry/trust.json end-to-end.
+const tmpDirs = [];
+after(() => {
+  for (const d of tmpDirs) fs.rmSync(d, { recursive: true, force: true });
+});
+
 function sandbox(events) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rm-vtd-"));
+  tmpDirs.push(dir);
   const nodesDir = path.join(dir, "nodes");
   const profilesDir = path.join(dir, "profiles");
   const registryDir = path.join(dir, "registry");
@@ -135,6 +141,7 @@ function sandbox(events) {
 // registry/ledger/nodes point at the sandbox artifacts and copy the script next to it.
 function runVerifyTrust(sb, { repo = RELEASE, version = "1.0.0" } = {}) {
   const fakeRoot = fs.mkdtempSync(path.join(os.tmpdir(), "rm-vtd-root-"));
+  tmpDirs.push(fakeRoot);
   const reg = path.join(fakeRoot, "registry");
   const led = path.join(fakeRoot, "ledger", "events");
   const ledNodes = path.join(fakeRoot, "ledger", "nodes");

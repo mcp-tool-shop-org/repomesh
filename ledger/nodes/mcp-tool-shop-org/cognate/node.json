@@ -19,13 +19,13 @@
     {
       "name": "cognate-api",
       "version": "v1",
-      "schemaPath": "./packages/node/src/server.ts",
+      "schemaPath": "./schemas/cognate-api.v1.json",
       "stability": "stable"
     }
   ],
   "invariants": {
     "deterministicBuild": true,
-    "signedReleases": true,
+    "signedReleases": false,
     "semver": true,
     "changelog": true
   },

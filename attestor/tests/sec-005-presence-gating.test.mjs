@@ -4,7 +4,7 @@
 // signature.chain does not verify. Presence is read from the release event's own attestation list,
 // which is only trustworthy if the event signature verifies.
 
-import { describe, it, before } from "node:test";
+import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -15,6 +15,7 @@ import crypto from "node:crypto";
 const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), "rm-sec005-"));
 const NODES = path.join(baseDir, "nodes");
 process.env.REPOMESH_NODES_PATH = NODES;
+after(() => fs.rmSync(baseDir, { recursive: true, force: true }));
 
 let computeGatedChecks;
 

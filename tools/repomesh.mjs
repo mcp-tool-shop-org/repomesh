@@ -24,6 +24,7 @@ Commands:
   keygen            Generate an ed25519 signing keypair
   print-secrets     Print the secrets checklist for a generated keypair
   verify-release    Verify a release's trust chain and anchor status
+  build-registry    Build registry/nodes.json and registry/capabilities.json from node manifests
   build-pages       Build the static Pages site from registry artifacts
   build-badges      Generate SVG badges for all repos
   build-snippets    Generate verification snippets for all repos
@@ -122,6 +123,20 @@ async function main() {
         anchoredOrLocal: Boolean(args["anchored-or-local"]),
         json: Boolean(args.json),
       });
+      break;
+    }
+
+    case "build-registry": {
+      const { execFileSync } = await import("node:child_process");
+      const cwd = path.resolve(toolsDir, "..");
+      try {
+        execFileSync(process.execPath, ["registry/scripts/build-registry.mjs"], { stdio: "inherit", cwd });
+      } catch (e) {
+        const context = { command: "build-registry", cwd };
+        console.error(`Build failed: ${e.message}`);
+        if (process.argv.includes("--debug")) console.error("Context:", JSON.stringify(context));
+        process.exit(1);
+      }
       break;
     }
 

@@ -90,8 +90,8 @@
   "$defs": {
     "repoId": {
       "type": "string",
-      "pattern": "^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$",
-      "description": "org/repo identifier"
+      "pattern": "^\\.*[A-Za-z0-9_-][A-Za-z0-9_.-]*\\/\\.*[A-Za-z0-9_-][A-Za-z0-9_.-]*$",
+      "description": "org/repo identifier (no dot-only traversal segments)"
     },
     "mode": {
       "type": "string",

@@ -11,7 +11,7 @@
 //   REG-005  dead event-cache.mjs is deleted.
 //   ANC-004  build-anchors matches anchor->manifest on manifestHash ONLY; txHash null otherwise.
 
-import { describe, it, before } from "node:test";
+import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -82,8 +82,14 @@ let RK, AK, GK; // release / attestor / rogue keys
 before(() => { RK = genKeyPair(); AK = genKeyPair(); GK = genKeyPair(); });
 
 // Build a sandbox dir: nodes tree + events.jsonl + profiles + verifier.policy.json.
+const tmpDirs = [];
+after(() => {
+  for (const d of tmpDirs) fs.rmSync(d, { recursive: true, force: true });
+});
+
 function sandbox(events, opts = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rm-reg-"));
+  tmpDirs.push(dir);
   const nodesDir = path.join(dir, "nodes");
   const profilesDir = path.join(dir, "profiles");
   const registryDir = path.join(dir, "registry");

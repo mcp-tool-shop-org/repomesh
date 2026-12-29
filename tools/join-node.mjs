@@ -17,6 +17,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
+import { parseRepoId, resolveNodeDir } from "../verifiers/lib/path-safety.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const NODES_DIR = path.join(ROOT, "ledger", "nodes");
@@ -68,19 +69,13 @@ if (!validate(nodeJson)) {
 
 console.log(`\u2705 node.json valid: ${nodeJson.id} (${nodeJson.kind})`);
 
-// Check required fields
-if (!nodeJson.id.includes("/")) {
-  console.error("\u274C id must be org/repo format");
+const parsedId = parseRepoId(nodeJson.id);
+if (!parsedId) {
+  console.error("\u274C id must be org/repo format without dot-only traversal segments");
   process.exit(1);
 }
-
-const [org, repo] = nodeJson.id.split("/");
-const SAFE_NAME = /^[a-zA-Z0-9_.-]+$/;
-if (!SAFE_NAME.test(org) || !SAFE_NAME.test(repo)) {
-  console.error(`\u274C org and repo must match ${SAFE_NAME}`);
-  process.exit(1);
-}
-const destDir = path.join(NODES_DIR, org, repo);
+const { org, repo } = parsedId;
+const destDir = resolveNodeDir(NODES_DIR, nodeJson.id);
 const destPath = path.join(destDir, "node.json");
 
 // Check if already registered

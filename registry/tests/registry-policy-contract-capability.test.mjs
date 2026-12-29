@@ -21,7 +21,7 @@
 // All policies are INJECTED via buildTrust({ policyPath }) into a sandbox ledger. The real
 // verifier.policy.json is NEVER mutated.
 
-import { describe, it, before } from "node:test";
+import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -85,8 +85,14 @@ before(() => { RK = genKeyPair(); AK = genKeyPair(); });
 
 // A sandbox that takes an explicit policy object + an explicit repo profile. The attestor node is an
 // `attestor` kind; the release repo node is a `registry` kind (so the release event is repo-bound).
+const tmpDirs = [];
+after(() => {
+  for (const d of tmpDirs) fs.rmSync(d, { recursive: true, force: true });
+});
+
 function sandbox(events, { policy, profile } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rm-cap-"));
+  tmpDirs.push(dir);
   const nodesDir = path.join(dir, "nodes");
   const profilesDir = path.join(dir, "profiles");
   const registryDir = path.join(dir, "registry");
@@ -125,7 +131,7 @@ function entryFor(out) { return out.find((e) => e.repo === RELEASE && e.version 
 // A profile that requires ONLY sast.scan as the assurance check (so the scored assurance set is exactly
 // {sast.scan} and its raw points are unambiguous). Integrity required-checks are the intrinsic three.
 const SAST_PROFILE = {
-  id: "sast-strict", version: "1.0.0",
+  id: "regulated", version: "1.0.0",
   requiredChecks: { integrity: ["signed", "hasArtifacts", "noPolicyViolations"], assurance: ["sast.scan"] },
 };
 

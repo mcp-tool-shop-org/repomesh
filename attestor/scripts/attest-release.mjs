@@ -19,8 +19,9 @@ import {
   resolveTrustedSignatureTimeSync,
   deriveKeyWindowConstraints,
   mergeStricterWindow,
-  isBundledTrustedAnchorEvent,
 } from "../../verifiers/lib/key-window.mjs";
+import { buildVerifiedAnchorIndex } from "../../verifiers/lib/anchor-index.mjs";
+import { parseRepoId, resolveNodeFile } from "../../verifiers/lib/path-safety.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
 // REPOMESH_LEDGER_PATH / REPOMESH_NODES_PATH allow tests (and alternate ledgers) to
@@ -61,15 +62,18 @@ function readEvents() {
   return events;
 }
 
-const SAFE_SEGMENT = /^[a-zA-Z0-9_.-]+$/; // path traversal guard
-
 function findNodeManifest(repoId) {
-  const [org, repo] = repoId.split("/");
-  if (!org || !repo || !SAFE_SEGMENT.test(org) || !SAFE_SEGMENT.test(repo)) {
-    console.error(`Invalid repoId "${repoId}": org and repo must match /^[a-zA-Z0-9_.-]+$/.`);
+  if (!parseRepoId(repoId)) {
+    console.error(`Invalid repoId "${repoId}": must be org/repo without dot-only segments.`);
     return null;
   }
-  const p = path.join(NODES_DIR, org, repo, "node.json");
+  let p;
+  try {
+    p = resolveNodeFile(NODES_DIR, repoId, "node.json");
+  } catch (e) {
+    console.error(e.message);
+    return null;
+  }
   if (!fs.existsSync(p)) return null;
   try { return JSON.parse(fs.readFileSync(p, "utf8")); } catch (e) { console.error("Failed to read " + p + ": " + e.message); return null; }
 }
@@ -110,10 +114,14 @@ function loadTrustedRunAttestors() {
 }
 
 function findNodeManifestForAnchor(repoId) {
-  const [org, repo] = String(repoId || "").split("/");
-  if (!org || !repo || !SAFE_SEGMENT.test(org) || !SAFE_SEGMENT.test(repo)) return null;
+  if (!parseRepoId(repoId)) return null;
   const nodesDir = process.env.REPOMESH_NODES_PATH || NODES_DIR;
-  const p = path.join(nodesDir, org, repo, "node.json");
+  let p;
+  try {
+    p = resolveNodeFile(nodesDir, repoId, "node.json");
+  } catch {
+    return null;
+  }
   if (!fs.existsSync(p)) return null;
   try {
     return JSON.parse(fs.readFileSync(p, "utf8"));
@@ -202,89 +210,30 @@ function makeDeriveOpts(timeCtx, trustedPolicy) {
   };
 }
 
-function anchorPartitionRange(anchorEvent) {
-  // The partition range is encoded as a trailing JSON metadata block in the anchor's notes
-  // (emit-anchor-event.mjs). Parse it defensively — a malformed/absent block => no usable range.
-  const notes = typeof anchorEvent?.notes === "string" ? anchorEvent.notes : "";
-  const brace = notes.indexOf("{");
-  if (brace === -1) return null;
-  try {
-    const meta = JSON.parse(notes.slice(brace));
-    const start = meta?.partitionStart ? new Date(meta.partitionStart) : null;
-    const end = meta?.partitionEnd ? new Date(meta.partitionEnd) : null;
-    if (start && Number.isNaN(start.getTime())) return null;
-    if (end && Number.isNaN(end.getTime())) return null;
-    return { start, end };
-  } catch {
-    return null;
-  }
-}
-
-function isLedgerAnchorEvent(ev) {
-  return ev?.type === "AttestationPublished" &&
-    Array.isArray(ev.attestations) &&
-    ev.attestations.some(a => a?.type === "ledger.anchor");
-}
-
 export function buildAttestorTimeCtx(events) {
   const evs = Array.isArray(events) ? events : [];
   const trusted = loadTrustedAttestors();
   const trustedRunAttestors = loadTrustedRunAttestors();
-
-  // Index source events by their leaf (signature.canonicalHash) so we can map a leaf -> its
-  // self-asserted timestamp, which is what a partition-by-time-range anchor covers.
-  const sourceByLeaf = new Map();
-  for (const ev of evs) {
-    const h = ev?.signature?.canonicalHash;
-    if (typeof h === "string" && /^[0-9a-fA-F]{64}$/.test(h) && !sourceByLeaf.has(h)) {
-      sourceByLeaf.set(h, ev);
-    }
-  }
-
-  const anchorEvents = evs.filter(isLedgerAnchorEvent);
-
-  function findEarliestAnchorForLeaf(leafHash) {
-    const source = sourceByLeaf.get(leafHash);
-    if (!source) return null;
-    const sourceTime = source.timestamp ? new Date(source.timestamp) : null;
-    if (!sourceTime || Number.isNaN(sourceTime.getTime())) return null;
-
-    let earliest = null;
-    let earliestTs = null;
-    for (const a of anchorEvents) {
-      const range = anchorPartitionRange(a);
-      if (!range) continue;
-      // The source event must fall inside this anchor's partition range (inclusive).
-      if (range.start && sourceTime < range.start) continue;
-      if (range.end && sourceTime > range.end) continue;
-      const at = a.timestamp ? new Date(a.timestamp) : null;
-      if (!at || Number.isNaN(at.getTime())) continue;
-      if (earliestTs === null || at < earliestTs) {
-        earliest = a;
-        earliestTs = at;
-      }
-    }
-    return earliest ? { anchor: earliest } : null;
-  }
-
   const trustedPolicy = loadTrustedPolicy();
 
-  function isBundledTrustedAnchor(anchorEvent) {
-    return isBundledTrustedAnchorEvent(anchorEvent, {
-      trustedAttestors: trusted,
-      trustedRunAttestors,
-      trustedPolicy,
-      events: evs,
-      loadNode: findNodeManifestForAnchor,
-      verifySignature: (pem, ev) => verifyEventSig(ev, pem),
-    });
-  }
+  // R03 + R28: build the verified anchor-membership index using parseAnchorPartitionMeta,
+  // ledger-order leaf slicing, Merkle root verification (v1/v2), and signer key-window checks.
+  // Replaces the flawed timestamp-only partitionStart/partitionEnd matching that allowed
+  // unanchored releases with backdated self-timestamps to claim pre-compromise anchor times.
+  const anchorIndex = buildVerifiedAnchorIndex(evs, {
+    trustedAttestors: trusted,
+    trustedRunAttestors,
+    trustedPolicy,
+    loadNode: findNodeManifestForAnchor,
+    verifySignature: (pem, ev) => verifyEventSig(ev, pem),
+  });
 
-  // Wave-B2 §12.1 + Wave-B3 §13.1: also expose the loaded events + the NEW-shape derive opts
-  // (verifySignature/getMaintainer/timeOf/trustedPolicy) so checkSignatureChain can derive the
-  // signed-event window floor via the ORDER-AWARE forward pass and merge the stricter window. The opts
-  // close over `ctx` (this object) so timeOf resolves trusted time against the same anchor index.
-  const ctx = { findEarliestAnchorForLeaf, isBundledTrustedAnchor, events: evs };
+  // Wave-B2 §12.1 + Wave-B3 §13.1: expose loaded events + NEW-shape derive opts.
+  const ctx = {
+    findEarliestAnchorForLeaf: anchorIndex.findEarliestAnchorForLeaf,
+    isBundledTrustedAnchor: anchorIndex.isBundledTrustedAnchor,
+    events: evs,
+  };
   ctx.deriveOpts = makeDeriveOpts(ctx, trustedPolicy);
   return ctx;
 }

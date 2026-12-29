@@ -7,6 +7,12 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import {
+  isValidProfileId,
+  isValidRepoId,
+  resolveNodeFile,
+  resolveProfileFile,
+} from "../../verifiers/lib/path-safety.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
 
@@ -81,8 +87,11 @@ export function buildVerifiers({ root = ROOT, write = true } = {}) {
   };
 
   const loadRepoProfile = (repoId) => {
-    const [org, repo] = repoId.split("/");
-    const profilePath = path.join(nodesDir, org, repo, "repomesh.profile.json");
+    if (!isValidRepoId(repoId)) return null;
+    let profilePath;
+    try {
+      profilePath = resolveNodeFile(nodesDir, repoId, "repomesh.profile.json");
+    } catch { return null; }
     if (!fs.existsSync(profilePath)) return null;
     try {
       return JSON.parse(fs.readFileSync(profilePath, "utf8"));
@@ -90,7 +99,11 @@ export function buildVerifiers({ root = ROOT, write = true } = {}) {
   };
 
   const loadProfileDef = (profileId) => {
-    const p = path.join(profilesDir, `${profileId}.json`);
+    if (!isValidProfileId(profileId)) return null;
+    let p;
+    try {
+      p = resolveProfileFile(profilesDir, profileId);
+    } catch { return null; }
     if (!fs.existsSync(p)) return null;
     try {
       return JSON.parse(fs.readFileSync(p, "utf8"));

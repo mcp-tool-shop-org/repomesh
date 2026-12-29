@@ -73,17 +73,33 @@ if (!entry) {
   process.exit(1);
 }
 
-// Load profile info
+// Load profile info (R26: strict repoId/profileId validation + path.resolve containment;
+// inline so isolated-copy runs of verify-trust.mjs stay self-contained).
+const ALLOWED_PROFILE_IDS = new Set(["baseline", "open-source", "regulated"]);
+const SAFE_SEG_RE = /^[A-Za-z0-9_.-]+$/;
+function isSafeSeg(s) {
+  return typeof s === "string" && s.length > 0 && SAFE_SEG_RE.test(s) && s !== "." && s !== ".." && !/^\.+$/.test(s);
+}
+function contained(baseDir, ...segs) {
+  const base = path.resolve(baseDir);
+  const target = path.resolve(base, ...segs);
+  const prefix = base.endsWith(path.sep) ? base : base + path.sep;
+  if (!target.startsWith(prefix)) return null;
+  return target;
+}
+
 function loadRepoProfile(repoId) {
-  const [org, r] = repoId.split("/");
-  const p = path.join(NODES_DIR, org, r, "repomesh.profile.json");
-  if (!fs.existsSync(p)) return null;
+  const parts = String(repoId || "").split("/");
+  if (parts.length !== 2 || !isSafeSeg(parts[0]) || !isSafeSeg(parts[1])) return null;
+  const p = contained(NODES_DIR, parts[0], parts[1], "repomesh.profile.json");
+  if (!p || !fs.existsSync(p)) return null;
   try { return JSON.parse(fs.readFileSync(p, "utf8")); } catch { return null; }
 }
 
 function loadProfileDef(profileId) {
-  const p = path.join(PROFILES_DIR, `${profileId}.json`);
-  if (!fs.existsSync(p)) return null;
+  if (typeof profileId !== "string" || !ALLOWED_PROFILE_IDS.has(profileId)) return null;
+  const p = contained(PROFILES_DIR, `${profileId}.json`);
+  if (!p || !fs.existsSync(p)) return null;
   try { return JSON.parse(fs.readFileSync(p, "utf8")); } catch { return null; }
 }
 

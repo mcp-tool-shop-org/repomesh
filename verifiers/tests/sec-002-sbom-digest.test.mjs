@@ -30,11 +30,13 @@ function withMockFetch(bytes, fn) {
   return Promise.resolve(fn()).finally(() => { globalThis.fetch = orig; });
 }
 
+const SBOM_URL = "https://93.184.216.34/sbom.json";
+
 describe("SEC-002 SBOM digest binding", () => {
   it("bound:true when the committed sha256 matches the fetched RAW bytes", async () => {
     await withMockFetch(SBOM_BYTES, async () => {
       const { components, sha256, digestStatus } =
-        await fetchCycloneDxComponentsBound("https://example.com/sbom.json", SBOM_SHA256);
+        await fetchCycloneDxComponentsBound(SBOM_URL, SBOM_SHA256);
       assert.equal(sha256, SBOM_SHA256, "digest must be computed from raw bytes");
       assert.equal(digestStatus.bound, true);
       assert.equal(components.length, 1);
@@ -45,7 +47,7 @@ describe("SEC-002 SBOM digest binding", () => {
   it("bound:false reason=mismatch when committed sha256 does not match", async () => {
     await withMockFetch(SBOM_BYTES, async () => {
       const { digestStatus } =
-        await fetchCycloneDxComponentsBound("https://example.com/sbom.json", "0".repeat(64));
+        await fetchCycloneDxComponentsBound(SBOM_URL, "0".repeat(64));
       assert.equal(digestStatus.bound, false);
       assert.equal(digestStatus.reason, "mismatch");
       assert.equal(digestStatus.actual, SBOM_SHA256);
@@ -55,7 +57,7 @@ describe("SEC-002 SBOM digest binding", () => {
   it("bound:false reason=missing when the attestation carries no sha256 (grandfathered)", async () => {
     await withMockFetch(SBOM_BYTES, async () => {
       const { digestStatus } =
-        await fetchCycloneDxComponentsBound("https://example.com/sbom.json", undefined);
+        await fetchCycloneDxComponentsBound(SBOM_URL, undefined);
       assert.equal(digestStatus.bound, false);
       assert.equal(digestStatus.reason, "missing");
     });
@@ -68,7 +70,7 @@ describe("SEC-002 SBOM digest binding", () => {
     assert.notDeepEqual(reformatted, SBOM_BYTES);
     await withMockFetch(reformatted, async () => {
       const { digestStatus } =
-        await fetchCycloneDxComponentsBound("https://example.com/sbom.json", SBOM_SHA256);
+        await fetchCycloneDxComponentsBound(SBOM_URL, SBOM_SHA256);
       assert.equal(digestStatus.bound, false, "re-serialized bytes must not match the canonical-bytes digest");
     });
   });

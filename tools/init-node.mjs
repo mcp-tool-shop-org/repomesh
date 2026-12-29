@@ -22,6 +22,7 @@ import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import { generateKeypair } from "./keygen.mjs";
 import { registerNode } from "./register-node.mjs";
+import { ALLOWED_PROFILE_IDS, isValidProfileId, parseRepoId } from "../verifiers/lib/path-safety.mjs";
 
 // SB-TOOLS-01: Normalize an arbitrary repo name into a schema-valid capability id.
 // The node schema requires a capability of the form
@@ -109,15 +110,15 @@ export async function initNode({ repo, profile, targetDir, ledgerRepo, keyId, no
     process.exit(1);
   };
 
-  const [org, repoName] = (repo || "").split("/");
-  if (!org || !repoName) {
-    fail("--repo must be org/repo format", `Pass --repo like your-org/your-repo (got "${repo ?? ""}").`);
+  const parsedRepo = parseRepoId(repo);
+  if (!parsedRepo) {
+    fail("--repo must be org/repo format without dot-only traversal segments", `Pass --repo like your-org/your-repo (got "${repo ?? ""}").`);
   }
+  const { org, repo: repoName } = parsedRepo;
 
   const profileId = profile || "open-source";
-  const validProfiles = ["baseline", "open-source", "regulated"];
-  if (!validProfiles.includes(profileId)) {
-    fail(`Invalid profile: ${profileId}`, `Choose one of: ${validProfiles.join(", ")}.`);
+  if (!isValidProfileId(profileId)) {
+    fail(`Invalid profile: ${profileId}`, `Choose one of: ${ALLOWED_PROFILE_IDS.join(", ")}.`);
   }
 
   const target = targetDir || ".";
@@ -136,17 +137,16 @@ export async function initNode({ repo, profile, targetDir, ledgerRepo, keyId, no
   // quotes, etc.) could otherwise inject arbitrary YAML. Patterns mirror
   // schemas/node.schema.json (maintainer.keyId) and node id (org/repo).
   const KEY_ID_PATTERN = /^[a-z0-9][a-z0-9._-]{0,118}[a-z0-9]$/;
-  const LEDGER_REPO_PATTERN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
   if (!KEY_ID_PATTERN.test(resolvedKeyId)) {
     fail(
       `Invalid --key-id "${resolvedKeyId}"`,
       `Must match ${KEY_ID_PATTERN} (lowercase alphanumerics plus . _ -, 2-120 chars, e.g. ci-${repoName}-2026).`
     );
   }
-  if (!LEDGER_REPO_PATTERN.test(ledger)) {
+  if (!parseRepoId(ledger)) {
     fail(
       `Invalid --ledger-repo "${ledger}"`,
-      `Must be org/repo matching ${LEDGER_REPO_PATTERN}.`
+      `Must be org/repo without dot-only traversal segments.`
     );
   }
 

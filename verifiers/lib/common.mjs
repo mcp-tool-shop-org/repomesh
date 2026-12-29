@@ -13,6 +13,7 @@ import {
   deriveKeyWindowConstraints,
   mergeStricterWindow,
 } from "./key-window.mjs";
+import { resolveNodeFile } from "./path-safety.mjs";
 
 export function canonicalize(value) {
   return JSON.stringify(sortKeys(value));
@@ -70,8 +71,7 @@ export function hasAttestationEvent(events, repo, version, attestationType) {
 }
 
 export function findNodeManifest(repoId) {
-  const [org, repo] = repoId.split("/");
-  const p = path.join(process.cwd(), "ledger/nodes", org, repo, "node.json");
+  const p = resolveNodeFile(path.join(process.cwd(), "ledger/nodes"), repoId, "node.json");
   if (!fs.existsSync(p)) {
     throw new Error(`Node manifest not found for ${repoId} at ${p}`);
   }
@@ -307,8 +307,10 @@ export function loadSigningKeyFromEnvOrFile({ envVar = "REPOMESH_SIGNING_KEY", f
 }
 
 export function getOverridesForRepo(repoId) {
-  const [org, repo] = repoId.split("/");
-  const p = path.join(process.cwd(), "ledger/nodes", org, repo, "repomesh.overrides.json");
+  let p;
+  try {
+    p = resolveNodeFile(path.join(process.cwd(), "ledger/nodes"), repoId, "repomesh.overrides.json");
+  } catch { return null; }
   if (!fs.existsSync(p)) return null;
   try {
     return JSON.parse(fs.readFileSync(p, "utf8"));

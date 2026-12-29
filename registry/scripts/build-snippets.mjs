@@ -10,6 +10,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { parseRepoId, resolveContainedPath } from "../../verifiers/lib/path-safety.mjs";
 
 const ROOT = process.env.REPOMESH_ROOT ? path.resolve(process.env.REPOMESH_ROOT) : path.resolve(import.meta.dirname, "..", "..");
 const REGISTRY_DIR = path.join(ROOT, "registry");
@@ -97,17 +98,22 @@ function buildSnippets() {
   }
 
   let count = 0;
+  const snippetsRoot = path.join(REGISTRY_DIR, "snippets");
   for (const [repo, entry] of Object.entries(byRepo)) {
-    const [org, name] = repo.split("/");
-    const dir = path.join(REGISTRY_DIR, "snippets", org);
-    fs.mkdirSync(dir, { recursive: true });
+    const parsed = parseRepoId(repo);
+    if (!parsed) {
+      console.warn(`Skipping unsafe repoId "${repo}" during snippet generation`);
+      continue;
+    }
+    const outFile = resolveContainedPath(snippetsRoot, parsed.org, `${parsed.repo}.md`);
+    fs.mkdirSync(path.dirname(outFile), { recursive: true });
 
     const anchorKey = `${repo}@${entry.version}`;
     const anchorInfo = anchors.releaseAnchors?.[anchorKey] || null;
     const isAnchored = !!anchorInfo;
 
     const md = renderSnippet(repo, entry, { anchored: isAnchored, anchorInfo });
-    fs.writeFileSync(path.join(dir, `${name}.md`), md, "utf8");
+    fs.writeFileSync(outFile, md, "utf8");
     count++;
   }
 

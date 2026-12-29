@@ -24,54 +24,50 @@ import {
 import { findSbomAttestation, fetchCycloneDxComponentsBound } from "../../lib/fetch-sbom.mjs";
 import { loadValidatedOverrides } from "../../lib/load-overrides.mjs";
 import { classifySpdxExpression } from "../../lib/spdx.mjs";
-
-const REPO_ID_RE = /^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/;
-
-// SEC-009: a repo cannot self-certify missing/unknown licenses as compliant. A self-applied
-// treatUnknownAs override may only make the result STRICTER ({warn, fail}); "pass" for unknowns is
-// reserved for governance/profile, not the repo's own overrides file.
-const SELF_APPLICABLE_TREAT_UNKNOWN = new Set(["warn", "fail"]);
+import { isValidRepoId } from "../../lib/path-safety.mjs";
+import {
+  loadRepoProfile,
+  loadProfileDefinition,
+  resolveEffectiveLicenseTreatUnknown,
+} from "../../lib/profile-resolver.mjs";
 
 function loadConfig() {
   const p = path.join(process.cwd(), "verifiers/license/config.json");
   return JSON.parse(fs.readFileSync(p, "utf8"));
 }
 
-// Load + schema-validate per-repo overrides (SEC-003/SEC-009). Returns the `license` sub-block or
-// null. A schema-invalid override file throws (rejected) — never silently swallowed.
-function loadOverrides(repo) {
-  const data = loadValidatedOverrides(repo);
+// Load + schema-validate per-repo overrides (SEC-003/SEC-009/R12). Honors repomesh.profile.json
+// `overridesPath` and enforces monotonic profile threshold strictness when profileDef is supplied.
+function loadOverrides(repo, { baseDir, repoProfile, profileDef } = {}) {
+  const data = loadValidatedOverrides(repo, { baseDir, repoProfile, profileDef });
   return data?.license || null;
 }
 
-// Merge base config with per-repo overrides.
-function mergeConfig(cfg, overrides) {
-  if (!overrides) return cfg;
+// Merge base config with profile thresholds and per-repo overrides.
+function mergeConfig(cfg, overrides, profileDef = null) {
   const merged = { ...cfg };
 
-  // Merge allowlist additions
-  if (Array.isArray(overrides.allowlistAdd)) {
-    merged.allowlist = [...new Set([...merged.allowlist, ...overrides.allowlistAdd])];
-  }
-
-  // Merge allowlist removals
-  if (Array.isArray(overrides.allowlistRemove)) {
-    const remove = new Set(overrides.allowlistRemove);
-    merged.allowlist = merged.allowlist.filter(l => !remove.has(l));
-  }
-
-  // SEC-009: a repo-level override may only TIGHTEN unknown handling. Reject a self-applied
-  // treatUnknownAs:'pass' (missing license is absence of evidence, not compliance).
-  if (overrides.treatUnknownAs) {
-    if (SELF_APPLICABLE_TREAT_UNKNOWN.has(overrides.treatUnknownAs)) {
-      merged.treatUnknownAs = overrides.treatUnknownAs;
-    } else {
-      console.warn(
-        `[license] Ignoring self-applied treatUnknownAs='${overrides.treatUnknownAs}' ` +
-        `(only ${[...SELF_APPLICABLE_TREAT_UNKNOWN].join("/")} permitted from repo overrides; ` +
-        `'pass' requires governance/profile).`
-      );
+  if (overrides) {
+    // Merge allowlist additions
+    if (Array.isArray(overrides.allowlistAdd)) {
+      merged.allowlist = [...new Set([...merged.allowlist, ...overrides.allowlistAdd])];
     }
+
+    // Merge allowlist removals
+    if (Array.isArray(overrides.allowlistRemove)) {
+      const remove = new Set(overrides.allowlistRemove);
+      merged.allowlist = merged.allowlist.filter(l => !remove.has(l));
+    }
+  }
+
+  // SEC-009 + R12: apply profile threshold first (governance floor), then allow repo override
+  // only to tighten ({warn, fail}) and never to weaken below the profile requirement or set 'pass'.
+  if (profileDef?.thresholds?.licenseTreatUnknownAs || overrides?.treatUnknownAs) {
+    merged.treatUnknownAs = resolveEffectiveLicenseTreatUnknown(
+      cfg.treatUnknownAs,
+      profileDef,
+      overrides
+    );
   }
 
   return merged;
@@ -117,16 +113,16 @@ export function classifyLicenses(components, cfg) {
   if (findings.copyleft.length > 0) result = "fail";
   else if (findings.unknownOrMissing.length > 0) {
     // Respect treatUnknownAs (already restricted to {warn,fail} for self-applied overrides; profile
-    // governance may set 'pass'). Default to warn.
+    // governance may set 'pass' or tighten to 'fail'). Default to warn.
     result = cfg.treatUnknownAs || "warn";
   }
 
   return { result, findings };
 }
 
-async function runOne({ repo, version, sign, keyId, signingKeyPath, out }) {
-  if (!REPO_ID_RE.test(repo)) {
-    throw new Error(`Invalid repo format: ${repo} (expected org/repo)`);
+async function runOne({ repo, version, sign, keyId, signingKeyPath, out, fetchOpts }) {
+  if (!isValidRepoId(repo)) {
+    throw new Error(`Invalid repo format: ${repo} (expected org/repo without dot-only segments)`);
   }
   const events = readEvents();
   const rel = findReleaseEvent(events, repo, version);
@@ -152,23 +148,20 @@ async function runOne({ repo, version, sign, keyId, signingKeyPath, out }) {
     return { result: "warn", reason: "no sbom" };
   }
 
+  // R12: load profile thresholds + custom overridesPath safely and merge monotonically.
   const baseCfg = loadConfig();
-  const overrides = loadOverrides(repo);
-  const cfg = mergeConfig(baseCfg, overrides);
+  const repoProfile = loadRepoProfile(repo);
+  const profileDef = repoProfile?.profileId ? loadProfileDefinition(repoProfile.profileId) : null;
+  const overrides = loadOverrides(repo, { repoProfile, profileDef });
+  const cfg = mergeConfig(baseCfg, overrides, profileDef);
 
-  // SEC-002 / D6 / D13: bind license auditing to the committed SBOM digest. A missing/mismatched
-  // digest means the audit ran on un-trustable data \u2014 we CANNOT certify, so this is NON-SCORING
-  // ('unscored'), not 'warn'. The scorer awards 0 assurance points and reports the check as missing
-  // (D13: the 'unscored' token is the shared cross-domain contract value).
-  //
-  // STGB-VER-004: an un-fetchable SBOM (404 asset, timeout, network drop, malformed JSON) is
-  // non-scoring ('unscored'), never an uncaught crash that trips the attestor-ci andon.
+  // SEC-002 / D6 / D13 / STGB-VER-004: bind license auditing to committed SBOM digest.
   let comps, digestStatus;
   try {
-    ({ components: comps, digestStatus } = await fetchCycloneDxComponentsBound(sbomUri, sbomAtt?.sha256));
+    ({ components: comps, digestStatus } = await fetchCycloneDxComponentsBound(sbomUri, sbomAtt?.sha256, fetchOpts));
   } catch (e) {
     const why = `SBOM could not be fetched/parsed from ${sbomUri}: ${String(e?.message || e)}`;
-    const hint = "Confirm the SBOM URI is reachable and returns valid CycloneDX JSON within the timeout; an un-fetchable SBOM is non-scoring, not a pass.";
+    const hint = "Confirm the SBOM URI is reachable over HTTPS (public host), within the size limit, and returns valid CycloneDX JSON within the timeout; an un-fetchable SBOM is non-scoring, not a pass.";
     const ev0 = buildAttestationEvent({
       repo, version, commit: rel.commit,
       artifacts: rel.artifacts,
@@ -203,8 +196,10 @@ async function runOne({ repo, version, sign, keyId, signingKeyPath, out }) {
     reason = `All ${comps.length} component licenses are in the allowlist`;
   } else if (result === "warn") {
     reason = `${findings.unknownOrMissing.length} component(s) have unknown or missing licenses`;
-  } else {
+  } else if (findings.copyleft.length > 0) {
     reason = `${findings.copyleft.length} component(s) have copyleft licenses`;
+  } else {
+    reason = `${findings.unknownOrMissing.length} component(s) have unknown or missing licenses (treated as fail by policy/profile)`;
   }
 
   const details = JSON.stringify({
@@ -254,9 +249,7 @@ async function scanNew({ sign, keyId, signingKeyPath, out }) {
   return { scanned: targets.length, results };
 }
 
-// Exports for tests (pure classification + config merge + override loading). runOne is exported so
-// the unbound-SBOM -> 'unscored' I/O path (D13) is testable end-to-end with a temp ledger + mocked
-// fetch.
+// Exports for tests.
 export { mergeConfig, loadOverrides, loadConfig, runOne };
 
 // --- main (only when invoked directly, not when imported by tests) ---

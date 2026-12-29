@@ -15,6 +15,26 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 
+const SAFE_REPO_SEGMENT_RE = /^[A-Za-z0-9_.-]+$/;
+function isSafeRepoSegment(seg) {
+  if (typeof seg !== "string" || seg.length === 0 || !SAFE_REPO_SEGMENT_RE.test(seg)) return false;
+  for (let i = 0; i < seg.length; i++) {
+    if (seg[i] !== ".") return true;
+  }
+  return false;
+}
+function resolveSafeNodeJson(nodesDir, repoId) {
+  if (typeof repoId !== "string") return null;
+  const parts = repoId.split("/");
+  if (parts.length !== 2) return null;
+  const [org, repo] = parts;
+  if (!isSafeRepoSegment(org) || !isSafeRepoSegment(repo)) return null;
+  const base = path.resolve(nodesDir);
+  const target = path.resolve(base, org, repo, "node.json");
+  const prefix = base.endsWith(path.sep) ? base : base + path.sep;
+  return target.startsWith(prefix) ? target : null;
+}
+
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
 const LEDGER_PATH = process.env.REPOMESH_LEDGER_PATH || path.join(ROOT, "ledger", "events", "events.jsonl");
 const NODES_DIR = process.env.REPOMESH_NODES_PATH || path.join(ROOT, "ledger", "nodes");
@@ -46,9 +66,8 @@ function readEvents() {
 }
 
 function findNodeManifest(repoId) {
-  const [org, repo] = repoId.split("/");
-  const p = path.join(NODES_DIR, org, repo, "node.json");
-  if (!fs.existsSync(p)) return null;
+  const p = resolveSafeNodeJson(NODES_DIR, repoId);
+  if (!p || !fs.existsSync(p)) return null;
   try {
     return JSON.parse(fs.readFileSync(p, "utf8"));
   } catch (e) {

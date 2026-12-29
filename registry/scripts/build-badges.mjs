@@ -6,11 +6,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-// SCORING-A-003: the score-color bands are a SINGLE shared source of truth, owned by the authoritative
-// producer (build-trust.mjs). build-badges is a CONSUMER: before this it used green ≥80 / yellow ≥50 —
-// a THIRD threshold set that disagreed with build-trust's VERIFIED ≥70 / PARTIAL ≥40, so a 70-79
-// VERIFIED release got a RED badge and a 40-49 PARTIAL release a RED badge. Importing the shared bands
-// (and the shared bandColor mapping) makes the badge color track the producer's verdict exactly.
+import { parseRepoId, resolveContainedPath } from "../../verifiers/lib/path-safety.mjs";
 import { bandColor } from "./build-trust.mjs";
 
 const ROOT = process.env.REPOMESH_ROOT ? path.resolve(process.env.REPOMESH_ROOT) : path.resolve(import.meta.dirname, "..", "..");
@@ -102,9 +98,14 @@ function main() {
   }
 
   let count = 0;
+  const badgesRoot = path.join(REGISTRY_DIR, "badges");
   for (const [repo, entry] of Object.entries(byRepo)) {
-    const [org, name] = repo.split("/");
-    const dir = path.join(REGISTRY_DIR, "badges", org, name);
+    const parsed = parseRepoId(repo);
+    if (!parsed) {
+      console.warn(`Skipping unsafe repoId "${repo}" during badge generation`);
+      continue;
+    }
+    const dir = resolveContainedPath(badgesRoot, parsed.org, parsed.repo);
     fs.mkdirSync(dir, { recursive: true });
 
     // Integrity badge — assert the score is numeric (REG-003).

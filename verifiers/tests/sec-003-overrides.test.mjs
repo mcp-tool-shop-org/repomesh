@@ -4,7 +4,7 @@
 // The bare-string ignoreVulns branch is GONE — entries must be {id, justification(minLen 10)}.
 // List size is capped. A path-traversal repo id is rejected.
 
-import { describe, it } from "node:test";
+import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -16,9 +16,15 @@ import {
   MAX_IGNORE_VULNS,
 } from "../lib/load-overrides.mjs";
 
+const tmpDirs = [];
+after(() => {
+  for (const d of tmpDirs) fs.rmSync(d, { recursive: true, force: true });
+});
+
 // Build a temp nodes tree with an overrides file for org/repo.
 function withOverrides(repo, contents) {
   const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), "rm-sec003-"));
+  tmpDirs.push(baseDir);
   const [org, repoName] = repo.split("/");
   const dir = path.join(baseDir, org, repoName);
   fs.mkdirSync(dir, { recursive: true });
@@ -35,6 +41,7 @@ const REPO = "test-org/test-repo";
 describe("SEC-003 overrides schema validation at load", () => {
   it("returns null when no overrides file exists", () => {
     const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), "rm-sec003-none-"));
+    tmpDirs.push(baseDir);
     assert.equal(loadValidatedOverrides(REPO, { baseDir }), null);
   });
 

@@ -41,7 +41,7 @@
 // ROTATION-PREEMPT (§12.3) and FAIL-CLOSED (§12.2) are proven at the shared-predicate level (the
 // one place the decision lives) so the proof binds every layer that imports the module.
 
-import { describe, it, before } from "node:test";
+import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -121,7 +121,7 @@ function release({ timestamp = PRE_SELF } = {}) {
 function anchorFor(leafHash, ts) {
   const meta = {
     txHash: "DEADBEEF".repeat(8), network: "testnet", walletAddress: "rTest",
-    partitionId: "p1", merkleRoot: "f".repeat(64), eventCount: 1,
+    partitionId: "p1", merkleRoot: leafHash, eventCount: 1,
     range: [leafHash, leafHash],
   };
   return {
@@ -159,8 +159,14 @@ function maintainer(keyId, pubPem, window = {}) {
 // ---- shared fixture ON DISK (the canonical ledger/nodes layout) ------------------------------
 // One directory tree that EVERY disk-reading layer (build-trust, CLI local, tools subprocess)
 // resolves against. Returns the paths + a teardown.
+const createdDirs = [];
+after(() => {
+  for (const d of createdDirs) fs.rmSync(d, { recursive: true, force: true });
+});
+
 function stageFixture({ events, nodes }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rm-b2-composed-"));
+  createdDirs.push(dir);
   const nodesDir = path.join(dir, "ledger", "nodes");
   const eventsDir = path.join(dir, "ledger", "events");
   const profilesDir = path.join(dir, "profiles");
@@ -317,7 +323,8 @@ describe("Wave-B2 COMPOSED — node.json-strip rejected at EVERY non-validate-le
     const anchorMeta = {
       txHash: "TXB2", network: "testnet", partitionId: "p-b2",
       partitionStart: "2026-01-01T00:00:00.000Z", partitionEnd: "2026-12-31T00:00:00.000Z",
-      merkleRoot: "d".repeat(64),
+      range: [rel.signature.canonicalHash, rel.signature.canonicalHash],
+      merkleRoot: rel.signature.canonicalHash,
     };
     const anchor = sign({
       type: "AttestationPublished", repo: REAL_ANCHOR, timestamp: POST_C,

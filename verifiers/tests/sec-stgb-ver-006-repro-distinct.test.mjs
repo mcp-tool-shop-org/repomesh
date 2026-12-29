@@ -48,24 +48,31 @@ function withEmptyArtifactsLedger(fn) {
 
   const origCwd = process.cwd();
   process.chdir(baseDir);
-  return Promise.resolve(fn(baseDir)).finally(() => process.chdir(origCwd));
+  return Promise.resolve(fn(baseDir)).finally(() => {
+    process.chdir(origCwd);
+    fs.rmSync(baseDir, { recursive: true, force: true });
+  });
 }
 
 describe("STGB-VER-006 repro can't-run cases are 'unscored' with distinct reasons", () => {
   it("no artifact hashes -> result 'unscored' with reason 'no-artifact-hashes' + hint", async () => {
     const { runOne } = await import("../repro/scripts/verify-repro.mjs");
     const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "rm-ver006-out-"));
-    const outPath = path.join(outDir, "repro.jsonl");
-    await withEmptyArtifactsLedger(async () => {
-      const r = await runOne({ repo: REPO, version: VERSION, sign: false, out: outPath });
-      assert.equal(r.result, "unscored", "no artifacts is a can't-run case -> unscored, not warn");
-      assert.equal(r.reason, "no-artifact-hashes", "distinct reason code for the empty-artifacts case");
-      assert.ok(r.hint, "the can't-run case carries a human hint");
-    });
-    // The emitted attestation URI carries :unscored, not :warn.
-    const ev = JSON.parse(fs.readFileSync(outPath, "utf8").trim().split("\n")[0]);
-    assert.match(ev.attestations[0].uri, /:unscored$/, "no-artifacts writes a :unscored URI");
-    assert.match(ev.notes, /no-artifact-hashes/, "the distinct reason code appears in the notes");
+    try {
+      const outPath = path.join(outDir, "repro.jsonl");
+      await withEmptyArtifactsLedger(async () => {
+        const r = await runOne({ repo: REPO, version: VERSION, sign: false, out: outPath });
+        assert.equal(r.result, "unscored", "no artifacts is a can't-run case -> unscored, not warn");
+        assert.equal(r.reason, "no-artifact-hashes", "distinct reason code for the empty-artifacts case");
+        assert.ok(r.hint, "the can't-run case carries a human hint");
+      });
+      // The emitted attestation URI carries :unscored, not :warn.
+      const ev = JSON.parse(fs.readFileSync(outPath, "utf8").trim().split("\n")[0]);
+      assert.match(ev.attestations[0].uri, /:unscored$/, "no-artifacts writes a :unscored URI");
+      assert.match(ev.notes, /no-artifact-hashes/, "the distinct reason code appears in the notes");
+    } finally {
+      fs.rmSync(outDir, { recursive: true, force: true });
+    }
   });
 });
 

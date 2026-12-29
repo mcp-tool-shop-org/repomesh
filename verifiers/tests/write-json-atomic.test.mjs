@@ -8,14 +8,23 @@
 //   - no `.tmp` litter is left behind in the destination directory on success;
 //   - a serialization failure does not clobber the existing file (it stays the old content) and
 //     leaves no temp litter.
-import { describe, it } from "node:test";
+import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { writeJsonAtomic } from "../lib/common.mjs";
 
-function tmpDir() { return fs.mkdtempSync(path.join(os.tmpdir(), "rm-atomic-")); }
+const tmpDirs = [];
+after(() => {
+  for (const d of tmpDirs) fs.rmSync(d, { recursive: true, force: true });
+});
+
+function tmpDir() {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), "rm-atomic-"));
+  tmpDirs.push(d);
+  return d;
+}
 function tmpLitter(dir, base) {
   return fs.readdirSync(dir).filter((f) => f.startsWith(`.${base}.`) && f.endsWith(".tmp"));
 }

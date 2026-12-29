@@ -20,7 +20,7 @@
 // signature.canonicalHash supplies a provable upper-bound time. We anchor events here exactly the way
 // the live ledger does (notes carry a trailing JSON block with `range` + `txHash`).
 
-import { describe, it, before } from "node:test";
+import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -73,9 +73,8 @@ function anchorFor(leafHash, ts, over = {}) {
     network: "testnet",
     walletAddress: "rTestWallet",
     partitionId: "p1",
-    merkleRoot: "f".repeat(64),
+    merkleRoot: leafHash,
     eventCount: 1,
-    // The covered leaf sits inside [range[0], range[1]] (lexicographic, like the live anchors).
     range: [leafHash, leafHash],
   };
   return {
@@ -143,8 +142,14 @@ before(() => { RK = genKeyPair(); AK = genKeyPair(); NK = genKeyPair(); SK = gen
 // Build a sandbox: nodes tree (with per-node maintainer windows) + events.jsonl + policy.
 // policyOver lets a test override the verifier policy (e.g. drop RELEASE from trustedPolicy so a
 // same-node key is NOT a governance-floor signer). Default preserves the original policy exactly.
+const tmpDirs = [];
+after(() => {
+  for (const d of tmpDirs) fs.rmSync(d, { recursive: true, force: true });
+});
+
 function sandbox(events, nodes, policyOver = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rm-keywin-"));
+  tmpDirs.push(dir);
   const nodesDir = path.join(dir, "nodes");
   const profilesDir = path.join(dir, "profiles");
   const registryDir = path.join(dir, "registry");
