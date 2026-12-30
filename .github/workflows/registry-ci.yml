@@ -97,6 +97,8 @@ jobs:
             'ledger/nodes/**' \
             'ledger/events/**' \
             'registry/scripts/**' \
+            'verifiers/lib/**' \
+            'verifiers/package*.json' \
             'profiles/**' \
             'verifier.policy.json' \
             '.github/workflows/registry-ci.yml')"
@@ -113,6 +115,12 @@ jobs:
         if: steps.paths.outputs.changed == 'true'
         with:
           node-version: 22
+
+      # Registry scripts import the override validator from the standalone verifiers package.
+      - name: Install locked verifier dependencies
+        if: steps.paths.outputs.changed == 'true'
+        working-directory: verifiers
+        run: npm ci --ignore-scripts --omit=dev
 
       - name: Validate profile snapshots
         if: steps.paths.outputs.changed == 'true'
