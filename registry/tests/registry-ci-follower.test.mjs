@@ -154,6 +154,22 @@ describe("FIX 1 — registry-ci path gate diffs from last successful registry-ci
     }
   });
 
+  for (const file of ["verifiers/package-lock.json", "verifiers/package.json", "verifiers/lib/load-overrides.mjs"]) {
+    it(`rebuilds when only ${file} changes`, () => {
+      const { tmpDir, shas } = createTempRepoWithCommits([
+        { files: { "README.md": "base\n" } },
+        { files: { [file]: "{}\n" } },
+      ]);
+      try {
+        const res = runPathGateOffline({ repoDir: tmpDir, headSha: shas[1], stubGhSha: shas[0], stubGhExit: 0 });
+        assert.equal(res.status, 0, res.stderr);
+        assert.match(res.ghOutput, /^changed=true$/m);
+      } finally {
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+      }
+    });
+  }
+
   it("a push touching no registry path exits early (changed=false)", () => {
     const { tmpDir, shas } = createTempRepoWithCommits([
       { message: "c0: base", files: { "README.md": "base\n", "ledger/events/events.jsonl": "{}\n" } },
