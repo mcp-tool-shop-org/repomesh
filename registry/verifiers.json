@@ -213,6 +213,11 @@
         "completed": [],
         "expected": [],
         "missing": []
+      },
+      "2.6.0": {
+        "completed": [],
+        "expected": [],
+        "missing": []
       }
     }
   }
