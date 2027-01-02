@@ -573,16 +573,6 @@ export function mergeStricterWindow(maintainer, constraint) {
 // attestor/scripts/attest-release.mjs. Governance nodes and run-scoped attestors never anchor trust,
 // and the anchor's signature must verify against a non-governance trustedAttestors maintainer key
 // whose rotation or revocation does not precede the anchor in ledger order.
-function findAnchorEventIndex(events, anchorEvent) {
-  const idx = events.indexOf(anchorEvent);
-  if (idx !== -1) return idx;
-  const h = anchorEvent?.signature?.canonicalHash;
-  if (typeof h === "string" && h.length > 0) {
-    return events.findIndex((e) => e?.signature?.canonicalHash === h);
-  }
-  return -1;
-}
-
 function canonicalizeEventForHash(value) {
   if (Array.isArray(value)) return `[${value.map(canonicalizeEventForHash).join(",")}]`;
   if (value && typeof value === "object") {
@@ -607,8 +597,97 @@ function hasMatchingCanonicalHash(ev) {
   }
 }
 
-export function isBundledTrustedAnchorEvent(anchorEvent, opts = {}) {
-  if (!anchorEvent || typeof anchorEvent !== "object") return false;
+function hasConstraintRestriction(c) {
+  return (
+    c.revokedAt !== null ||
+    c.validUntil !== null ||
+    c.invalidAfter !== null ||
+    c.revocationReason !== null
+  );
+}
+
+// Single forward pass over pre-filtered `keyEvents` ({ ev, ledgerIndex }) for `repo`.
+// Computes BOTH `allConstraints` and `firstRestrictedIndex` (earliest ledgerIndex at which a keyId
+// received any revoking/windowing constraint). Because foldStricter is monotonic on non-null
+// restriction fields, `firstRestrictedIndex.get(keyId) < anchorIdx` is mathematically equivalent
+// to deriving over `events.slice(0, anchorIdx)` and checking for any non-null restriction field.
+function deriveKeyConstraintHistory(keyEvents, repo, opts) {
+  const allConstraints = new Map();
+  const firstRestrictedIndex = new Map();
+  if (!Array.isArray(keyEvents) || keyEvents.length === 0) {
+    return { allConstraints, firstRestrictedIndex };
+  }
+  const verifySignature =
+    opts && typeof opts.verifySignature === "function" ? opts.verifySignature : null;
+  if (!verifySignature) return { allConstraints, firstRestrictedIndex };
+
+  const getMaintainer =
+    opts && typeof opts.getMaintainer === "function" ? opts.getMaintainer : () => null;
+  const timeOf =
+    opts && typeof opts.timeOf === "function" ? opts.timeOf : () => ({ time: null, provable: false, source: "none" });
+  const trustedPolicy =
+    opts && opts.trustedPolicy && typeof opts.trustedPolicy.has === "function"
+      ? opts.trustedPolicy
+      : new Set();
+
+  const derivedByRepo = new Map();
+  const constraintsForRepo = (nodeRepo) => {
+    let m = derivedByRepo.get(nodeRepo);
+    if (!m) {
+      m = new Map();
+      derivedByRepo.set(nodeRepo, m);
+    }
+    return m;
+  };
+
+  for (const { ev, ledgerIndex } of keyEvents) {
+    const isTargetRepo = repoMatches(ev, repo);
+    const isPolicyRepo = typeof ev.repo === "string" && trustedPolicy.has(ev.repo);
+    if (!isTargetRepo && !isPolicyRepo) continue;
+
+    const vs = verifySignature(ev) || {};
+    if (vs.ok !== true) continue;
+    const signerKeyId = vs.signerKeyId ?? null;
+    const signerNodeRepo = vs.signerNodeRepo ?? null;
+    if (typeof signerKeyId !== "string" || signerKeyId === "") continue;
+
+    const affectedKeyId = affectedKeyIdOf(ev);
+    const selfOnAffected = signerKeyId === affectedKeyId;
+    const sameNodeRepo = signerNodeRepo !== null && signerNodeRepo === ev.repo;
+    const sameNodeAuthorized =
+      sameNodeRepo && (ev.type === "KeyRotation" ? true : !selfOnAffected);
+    const governance = signerNodeRepo !== null && trustedPolicy.has(signerNodeRepo);
+    if (!sameNodeAuthorized && !governance) continue;
+
+    const signerMaintainer = getMaintainer(signerKeyId, signerNodeRepo);
+    const priorSignerConstraint =
+      signerNodeRepo !== null
+        ? derivedByRepo.get(signerNodeRepo)?.get(signerKeyId)
+        : allConstraints.get(signerKeyId);
+    const signerEff = mergeStricterWindow(signerMaintainer, priorSignerConstraint);
+    const dec = isKeyValidForSignature(signerEff, timeOf(ev));
+    if (!dec.valid) continue;
+
+    if (typeof ev.repo === "string" && ev.repo !== "") {
+      applyEventConstraint(constraintsForRepo(ev.repo), ev);
+    }
+    if (isTargetRepo) {
+      applyEventConstraint(allConstraints, ev);
+      if (affectedKeyId && !firstRestrictedIndex.has(affectedKeyId)) {
+        const c = allConstraints.get(affectedKeyId);
+        if (c && hasConstraintRestriction(c)) {
+          firstRestrictedIndex.set(affectedKeyId, ledgerIndex);
+        }
+      }
+    }
+  }
+  return { allConstraints, firstRestrictedIndex };
+}
+
+// Precompute reusable O(1) lookup structures for repeated `isBundledTrustedAnchorEvent` checks
+// over the same `events` array (used by buildVerifiedAnchorIndex to avoid O(N * A) rescanning).
+export function createAnchorTrustContext(events, opts = {}) {
+  const evs = Array.isArray(events) ? events : null;
   const trusted =
     opts.trustedAttestors instanceof Set
       ? opts.trustedAttestors
@@ -621,7 +700,15 @@ export function isBundledTrustedAnchorEvent(anchorEvent, opts = {}) {
     opts.trustedPolicy instanceof Set
       ? opts.trustedPolicy
       : new Set(Array.isArray(opts.trustedPolicy) ? opts.trustedPolicy : trusted);
-  const loadNode = typeof opts.loadNode === "function" ? opts.loadNode : () => null;
+  const rawLoadNode = typeof opts.loadNode === "function" ? opts.loadNode : () => null;
+  const nodeCache = new Map();
+  const loadNode = (repoId) => {
+    if (typeof repoId !== "string" || !repoId) return null;
+    if (nodeCache.has(repoId)) return nodeCache.get(repoId);
+    const node = rawLoadNode(repoId);
+    nodeCache.set(repoId, node);
+    return node;
+  };
   const verifySignature =
     typeof opts.verifySignature === "function"
       ? opts.verifySignature
@@ -638,6 +725,94 @@ export function isBundledTrustedAnchorEvent(anchorEvent, opts = {}) {
           }
         };
 
+  const eventIndexByRef = new Map();
+  const eventIndexByHash = new Map();
+  const keyEvents = [];
+  if (evs) {
+    for (let i = 0; i < evs.length; i++) {
+      const ev = evs[i];
+      if (!eventIndexByRef.has(ev)) eventIndexByRef.set(ev, i);
+      const h = ev?.signature?.canonicalHash;
+      if (typeof h === "string" && h.length > 0 && !eventIndexByHash.has(h)) {
+        eventIndexByHash.set(h, i);
+      }
+      if (isKeyEvent(ev)) {
+        keyEvents.push({ ev, ledgerIndex: i });
+      }
+    }
+  }
+
+  const keySigCache = new Map();
+  const deriveOpts = evs
+    ? {
+        verifySignature(ev) {
+          if (keySigCache.has(ev)) return keySigCache.get(ev);
+          let res = { ok: false, signerKeyId: null, signerNodeRepo: null };
+          const sigKeyId = ev?.signature?.keyId;
+          if (typeof sigKeyId === "string" && sigKeyId !== "" && hasMatchingCanonicalHash(ev)) {
+            const candidateRepos = [ev?.repo, ...trustedPolicy];
+            for (const repoId of candidateRepos) {
+              if (!repoId) continue;
+              const n = loadNode(repoId);
+              const m = (n?.maintainers || []).find((x) => x.keyId === sigKeyId);
+              const pem = String(m?.publicKey || "").trim();
+              if (!pem.includes("BEGIN PUBLIC KEY")) continue;
+              if (verifySignature(pem, ev)) {
+                res = { ok: true, signerKeyId: sigKeyId, signerNodeRepo: repoId };
+                break;
+              }
+            }
+          }
+          keySigCache.set(ev, res);
+          return res;
+        },
+        getMaintainer(kId, nodeRepo) {
+          const n = loadNode(nodeRepo);
+          return (n?.maintainers || []).find((x) => x.keyId === kId) ?? null;
+        },
+        timeOf(ev) {
+          const t = selfTime(ev);
+          return t !== null ? { time: t, provable: false, source: "self" } : { time: null, provable: false, source: "none" };
+        },
+        trustedPolicy,
+      }
+    : null;
+
+  const historyByRepo = new Map();
+  const getRepoHistory = (repoId) => {
+    if (historyByRepo.has(repoId)) return historyByRepo.get(repoId);
+    const h = deriveKeyConstraintHistory(keyEvents, repoId, deriveOpts);
+    historyByRepo.set(repoId, h);
+    return h;
+  };
+
+  const findAnchorIndex = (anchorEvent) => {
+    if (!evs) return -1;
+    if (eventIndexByRef.has(anchorEvent)) return eventIndexByRef.get(anchorEvent);
+    const h = anchorEvent?.signature?.canonicalHash;
+    if (typeof h === "string" && h.length > 0 && eventIndexByHash.has(h)) {
+      return eventIndexByHash.get(h);
+    }
+    return -1;
+  };
+
+  return {
+    events: evs,
+    trusted,
+    runAttestors,
+    trustedPolicy,
+    loadNode,
+    verifySignature,
+    findAnchorIndex,
+    getRepoHistory,
+  };
+}
+
+export function isBundledTrustedAnchorEvent(anchorEvent, opts = {}) {
+  if (!anchorEvent || typeof anchorEvent !== "object") return false;
+  const ctx = opts._anchorContext || createAnchorTrustContext(opts.events, opts);
+  const { trusted, runAttestors, loadNode, verifySignature, events } = ctx;
+
   const repo = typeof anchorEvent.repo === "string" ? anchorEvent.repo : "";
   if (repo) {
     if (runAttestors.has(repo)) return false;
@@ -653,44 +828,7 @@ export function isBundledTrustedAnchorEvent(anchorEvent, opts = {}) {
     anchorSelfTime !== null
       ? { time: anchorSelfTime, provable: false, source: "self" }
       : { time: null, provable: false, source: "none" };
-  const events = Array.isArray(opts.events) ? opts.events : null;
-  const anchorIdx = events ? findAnchorEventIndex(events, anchorEvent) : -1;
-  const priorEvents = events && anchorIdx >= 0 ? events.slice(0, anchorIdx) : [];
-
-  const deriveOpts = events
-    ? {
-        verifySignature(ev) {
-          const sigKeyId = ev?.signature?.keyId;
-          if (typeof sigKeyId !== "string" || sigKeyId === "") {
-            return { ok: false, signerKeyId: null, signerNodeRepo: null };
-          }
-          if (!hasMatchingCanonicalHash(ev)) {
-            return { ok: false, signerKeyId: null, signerNodeRepo: null };
-          }
-          const candidateRepos = [ev?.repo, ...trustedPolicy];
-          for (const repoId of candidateRepos) {
-            if (!repoId) continue;
-            const n = loadNode(repoId);
-            const m = (n?.maintainers || []).find((x) => x.keyId === sigKeyId);
-            const pem = String(m?.publicKey || "").trim();
-            if (!pem.includes("BEGIN PUBLIC KEY")) continue;
-            if (verifySignature(pem, ev)) {
-              return { ok: true, signerKeyId: sigKeyId, signerNodeRepo: repoId };
-            }
-          }
-          return { ok: false, signerKeyId: null, signerNodeRepo: null };
-        },
-        getMaintainer(kId, nodeRepo) {
-          const n = loadNode(nodeRepo);
-          return (n?.maintainers || []).find((x) => x.keyId === kId) ?? null;
-        },
-        timeOf(ev) {
-          const t = selfTime(ev);
-          return t !== null ? { time: t, provable: false, source: "self" } : { time: null, provable: false, source: "none" };
-        },
-        trustedPolicy,
-      }
-    : null;
+  const anchorIdx = events ? ctx.findAnchorIndex(anchorEvent) : -1;
 
   for (const id of trusted) {
     if (runAttestors.has(id)) continue;
@@ -703,14 +841,11 @@ export function isBundledTrustedAnchorEvent(anchorEvent, opts = {}) {
     let eff = m;
     if (events) {
       if (anchorIdx === -1) continue;
-      const priorConstraints = deriveKeyWindowConstraints(priorEvents, id, deriveOpts);
-      if (priorConstraints.has(keyId)) {
-        const priorC = priorConstraints.get(keyId);
-        if (priorC.revokedAt !== null || priorC.validUntil !== null || priorC.invalidAfter !== null || priorC.revocationReason !== null) {
-          continue;
-        }
+      const { allConstraints, firstRestrictedIndex } = ctx.getRepoHistory(id);
+      const firstRestricted = firstRestrictedIndex.get(keyId);
+      if (firstRestricted !== undefined && firstRestricted < anchorIdx) {
+        continue;
       }
-      const allConstraints = deriveKeyWindowConstraints(events, id, deriveOpts);
       const w = keyWindow(m);
       const hasRotationInNode =
         (w.revocationReason === "rotation" || w.revocationReason === "retirement") ||

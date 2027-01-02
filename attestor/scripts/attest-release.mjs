@@ -180,7 +180,7 @@ function verifyEventSig(ev, pem) {
 //     The node.json read surface: findNodeManifest(nodeRepo) then match by keyId.
 //   timeOf(ev) -> trustedTime  — the OFFLINE sync resolver against THIS ctx (§5.2).
 //   trustedPolicy: Set<nodeRepo> — the governance floor (§4.3), from verifier.policy.json.
-function makeDeriveOpts(timeCtx, trustedPolicy) {
+function makeDeriveOpts(timeCtx, trustedPolicy, loadNode = findNodeManifest) {
   const maintainerIn = (manifest, keyId) =>
     manifest?.maintainers?.find((m) => m.keyId === keyId) || null;
 
@@ -188,13 +188,13 @@ function makeDeriveOpts(timeCtx, trustedPolicy) {
     const signerKeyId = ev?.signature?.keyId;
     if (typeof signerKeyId !== "string" || signerKeyId === "") return { ok: false };
     // Same-node signer (the event's own repo).
-    const sameNodeSigner = maintainerIn(findNodeManifest(ev?.repo), signerKeyId);
+    const sameNodeSigner = maintainerIn(loadNode(ev?.repo), signerKeyId);
     if (sameNodeSigner?.publicKey && verifyEventSig(ev, sameNodeSigner.publicKey)) {
       return { ok: true, signerKeyId, signerNodeRepo: ev.repo };
     }
     // trustedPolicy node signer (governance floor, §4.3).
     for (const policyRepo of trustedPolicy) {
-      const psigner = maintainerIn(findNodeManifest(policyRepo), signerKeyId);
+      const psigner = maintainerIn(loadNode(policyRepo), signerKeyId);
       if (psigner?.publicKey && verifyEventSig(ev, psigner.publicKey)) {
         return { ok: true, signerKeyId, signerNodeRepo: policyRepo };
       }
@@ -204,7 +204,7 @@ function makeDeriveOpts(timeCtx, trustedPolicy) {
 
   return {
     verifySignature,
-    getMaintainer: (keyId, nodeRepo) => maintainerIn(findNodeManifest(nodeRepo), keyId),
+    getMaintainer: (keyId, nodeRepo) => maintainerIn(loadNode(nodeRepo), keyId),
     timeOf: (ev) => resolveTrustedSignatureTimeSync(ev, timeCtx),
     trustedPolicy,
   };
@@ -216,6 +216,17 @@ export function buildAttestorTimeCtx(events) {
   const trustedRunAttestors = loadTrustedRunAttestors();
   const trustedPolicy = loadTrustedPolicy();
 
+  // Per-context node manifest cache so anchor indexing and key-window derivation never perform
+  // redundant synchronous disk reads inside inner loops (fresh per buildAttestorTimeCtx call).
+  const nodeCache = new Map();
+  const loadCachedNode = (repoId) => {
+    if (typeof repoId !== "string" || !repoId) return null;
+    if (nodeCache.has(repoId)) return nodeCache.get(repoId);
+    const manifest = findNodeManifestForAnchor(repoId);
+    nodeCache.set(repoId, manifest);
+    return manifest;
+  };
+
   // R03 + R28: build the verified anchor-membership index using parseAnchorPartitionMeta,
   // ledger-order leaf slicing, Merkle root verification (v1/v2), and signer key-window checks.
   // Replaces the flawed timestamp-only partitionStart/partitionEnd matching that allowed
@@ -224,17 +235,26 @@ export function buildAttestorTimeCtx(events) {
     trustedAttestors: trusted,
     trustedRunAttestors,
     trustedPolicy,
-    loadNode: findNodeManifestForAnchor,
+    loadNode: loadCachedNode,
     verifySignature: (pem, ev) => verifyEventSig(ev, pem),
   });
 
-  // Wave-B2 §12.1 + Wave-B3 §13.1: expose loaded events + NEW-shape derive opts.
+  // Wave-B2 §12.1 + Wave-B3 §13.1: expose loaded events + NEW-shape derive opts + memoized per-repo
+  // key-window derivation (matching build-trust.mjs).
   const ctx = {
     findEarliestAnchorForLeaf: anchorIndex.findEarliestAnchorForLeaf,
     isBundledTrustedAnchor: anchorIndex.isBundledTrustedAnchor,
     events: evs,
+    loadNode: loadCachedNode,
   };
-  ctx.deriveOpts = makeDeriveOpts(ctx, trustedPolicy);
+  ctx.deriveOpts = makeDeriveOpts(ctx, trustedPolicy, loadCachedNode);
+  const constraintCache = new Map();
+  ctx.deriveConstraintsForRepo = (repo) => {
+    if (constraintCache.has(repo)) return constraintCache.get(repo);
+    const m = deriveKeyWindowConstraints(evs, repo, ctx.deriveOpts);
+    constraintCache.set(repo, m);
+    return m;
+  };
   return ctx;
 }
 
@@ -297,7 +317,8 @@ function checkSignatureChain(releaseEvent, ctx) {
     );
   }
 
-  const node = findNodeManifest(releaseEvent.repo);
+  const c = ctx || {};
+  const node = typeof c.loadNode === "function" ? c.loadNode(releaseEvent.repo) : findNodeManifest(releaseEvent.repo);
   if (!node) {
     return sigChainFail(
       "node-not-registered",
@@ -336,12 +357,13 @@ function checkSignatureChain(releaseEvent, ctx) {
   // undefined) returns the maintainer UNCHANGED => grandfather stays byte-identical. The events + the
   // NEW-shape opts (verifySignature/getMaintainer/timeOf/trustedPolicy) come from the ctx
   // buildAttestorTimeCtx returns — this site carries NO local authorization logic.
-  const c = ctx || {};
-  const constraint = deriveKeyWindowConstraints(
-    c.events,
-    releaseEvent.repo,
-    c.deriveOpts || {}
-  ).get(signature.keyId);
+  const constraint = typeof c.deriveConstraintsForRepo === "function"
+    ? c.deriveConstraintsForRepo(releaseEvent.repo).get(signature.keyId)
+    : deriveKeyWindowConstraints(
+        c.events,
+        releaseEvent.repo,
+        c.deriveOpts || {}
+      ).get(signature.keyId);
   const eff = mergeStricterWindow(maintainer, constraint);
   const tt = resolveTrustedSignatureTimeSync(releaseEvent, c);
   const dec = isKeyValidForSignature(eff, tt);
