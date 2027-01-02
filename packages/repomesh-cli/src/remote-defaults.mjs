@@ -547,7 +547,7 @@ export function readVerifierPolicyStateSync(opts) {
   }
 }
 
-export async function preloadVerifierPolicy(opts, fetchOpts = { retries: 1, timeoutMs: 5000 }) {
+export async function preloadVerifierPolicy(opts, fetchOpts = { retries: 1, timeoutMs: 5000, manualRedirect: true }) {
   if (!opts || typeof opts !== "object") return { ok: true, policy: null, error: null };
   if (opts.policyState) return opts.policyState;
   if (opts.local) return readVerifierPolicyStateSync(opts);
@@ -568,7 +568,9 @@ export async function preloadVerifierPolicy(opts, fetchOpts = { retries: 1, time
   const loadPromise = (async () => {
     let raw;
     try {
-      raw = await fetchText(url, fetchOpts);
+      // CLI-006: verifier.policy.json is trust-critical — refuse 3xx redirects so a pinned URL
+      // cannot bounce to an arbitrary host or downgrade HTTPS to HTTP.
+      raw = await fetchText(url, { ...fetchOpts, manualRedirect: true });
     } catch (e) {
       debugLog(`remote verifier.policy.json fetch skipped (${url}): ${e.message}`);
       if (explicit) {

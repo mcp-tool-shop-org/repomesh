@@ -30,12 +30,12 @@ before(async () => {
         res.end();
       };
       pump();
-    } else if (req.url === "/redirect") {
+    } else if (req.url === "/redirect" || req.url === "/verifier.policy.json") {
       res.writeHead(302, { location: base + "/evil" });
       res.end();
     } else if (req.url === "/evil") {
       res.writeHead(200, { "content-type": "application/json" });
-      res.end('{"evil":true}');
+      res.end('{"v":2,"trustedAttestors":["mcp-tool-shop-org/repomesh"]}');
     } else if (req.url === "/ok") {
       res.writeHead(200, { "content-type": "application/json" });
       res.end('{"ok":true}');
@@ -82,5 +82,24 @@ describe("CLI-006: redirect:manual for trust-critical fetches", () => {
         return true;
       }
     );
+  });
+
+  it("c3c30ee7: preloadVerifierPolicy refuses HTTP 3xx redirects for explicit and derived policy URLs", async () => {
+    const { preloadVerifierPolicy } = await import(toURL(resolve(srcDir, "remote-defaults.mjs")));
+
+    // Explicit policyUrl redirecting to /evil must fail closed.
+    const explicitRes = await preloadVerifierPolicy({ local: false, policyUrl: `${base}/redirect` });
+    assert.equal(explicitRes.ok, false);
+    assert.equal(explicitRes.policy, null);
+    assert.equal(explicitRes.error?.code, "VERIFIER_POLICY_UNREADABLE");
+    assert.match(explicitRes.error?.reason || "", /refusing to follow redirect/i);
+
+    // Derived policy URL redirecting to /evil must never accept the redirected policy.
+    const derivedRes = await preloadVerifierPolicy({
+      local: false,
+      ledgerUrl: `${base}/ledger/events/events.jsonl`,
+    });
+    assert.equal(derivedRes.ok, true);
+    assert.equal(derivedRes.policy, null, "redirected policy must never be accepted");
   });
 });

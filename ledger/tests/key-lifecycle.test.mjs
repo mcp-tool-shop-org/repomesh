@@ -596,7 +596,62 @@ describe("§8 KeyRotation — authorization + binding", () => {
     const sb = sandbox({ nodes: [skewed], events: [ev] });
     const r = sb.runValidator();
     assert.equal(r.code, 1, "rotation with mismatched validUntil must FAIL\n" + r.out + r.err);
-    assert.match(r.err + r.out, /validUntil|effectiveAt|binding/i);
+    assert.match(r.err + r.out, /validUntil|effectiveAt|binding|not valid/i);
+  });
+
+  it("REJECTS a self-signed rotation when the retiring key is compromise-revoked in node.json (8df30929)", () => {
+    const compromised = nodeManifest("test-org/test-repo", "registry", [
+      maintainer("dev", "rel-key", REL.publicKey, {
+        validUntil: E,
+        revokedAt: "2026-05-10T00:00:00.000Z",
+        revocationReason: "compromise",
+        invalidAfter: "2026-05-09T00:00:00.000Z",
+      }),
+      maintainer("dev2", "rel-key-2", NEW_KEY.publicKey, { validFrom: E }),
+    ]);
+    const ev = sign(rotateEvent(), "rel-key", REL.privateKey);
+    const sb = sandbox({ nodes: [compromised], events: [ev] });
+    const r = sb.runValidator();
+    assert.equal(r.code, 1, "compromise-revoked key must NOT self-sign a rotation\n" + r.out + r.err);
+    assert.match(r.err + r.out, /not valid|compromise|cannot self-sign/i);
+  });
+
+  it("REJECTS a self-signed rotation when the retiring key was compromise-revoked in an earlier ledger event even if node.json overwrote window fields (8df30929)", () => {
+    const priorRevoke = sign({
+      type: "KeyRevocation",
+      repo: "test-org/test-repo",
+      timestamp: "2026-05-10T00:00:00.000Z",
+      key: {
+        action: "revoke",
+        revokedKeyId: "rel-key",
+        reason: "compromise",
+        invalidAfter: "2026-05-09T00:00:00.000Z",
+      },
+    }, "survivor-key", SURVIVOR.privateKey);
+    const selfRotate = sign(rotateEvent(), "rel-key", REL.privateKey);
+    // Attacker replaces compromise fields in node.json with rotation binding fields.
+    const tamperedNode = nodeManifest("test-org/test-repo", "registry", [
+      maintainer("dev", "rel-key", REL.publicKey, {
+        validUntil: E, revokedAt: E, revocationReason: "rotation",
+      }),
+      maintainer("survivor", "survivor-key", SURVIVOR.publicKey),
+      maintainer("dev2", "rel-key-2", NEW_KEY.publicKey, { validFrom: E }),
+    ]);
+    const sb = sandbox({ nodes: [tamperedNode], events: [priorRevoke, selfRotate] });
+    // Validate only the new rotation line against a base containing the prior revocation.
+    const basePath = path.join(sb.dir, "base.jsonl");
+    fs.writeFileSync(basePath, JSON.stringify(priorRevoke) + "\n");
+    const r = sb.runValidator({ BASE_LEDGER: basePath });
+    assert.equal(r.code, 1, "earlier ledger compromise revocation must block later self-signed rotation\n" + r.out + r.err);
+    assert.match(r.err + r.out, /not valid|compromise|cannot self-sign/i);
+  });
+
+  it("REJECTS a self-signed rotation when the retiring key's timestamp is AFTER effectiveAt (expired key, 8df30929)", () => {
+    const lateRotate = sign(rotateEvent({ timestamp: "2026-05-15T00:00:00.000Z" }), "rel-key", REL.privateKey);
+    const sb = sandbox({ nodes: [boundRotatedNode()], events: [lateRotate] });
+    const r = sb.runValidator();
+    assert.equal(r.code, 1, "expired key (timestamp > effectiveAt) must NOT self-sign a rotation\n" + r.out + r.err);
+    assert.match(r.err + r.out, /not valid|validUntil|rotated out|cannot self-sign/i);
   });
 });
 

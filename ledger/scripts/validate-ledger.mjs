@@ -28,6 +28,8 @@ import {
   keyWindow,
   isKeyValidForSignature,
   resolveTrustedSignatureTimeSync,
+  deriveKeyWindowConstraints,
+  mergeStricterWindow,
   isBundledTrustedAnchorEvent,
 } from "../../verifiers/lib/key-window.mjs";
 // SEAM-PARSE-001: the ONE canonical anchor-note metadata parser (replaces this file's old
@@ -849,20 +851,89 @@ function validateKeyLifecycleEvent(ev, lineNo) {
   const sameNodeSigner = maints.find((m) => m.keyId === signerKeyId);
 
   if (sameNodeSigner) {
+    // Derive strictly-earlier ledger constraints for ev.repo so a prior revocation/rotation in
+    // the ledger still blocks a key even if node.json was edited for this PR.
+    const priorEvents = allHeadEvents.slice(0, Math.max(0, lineNo - 1));
+    const priorConstraints = deriveKeyWindowConstraints(priorEvents, ev.repo, {
+      verifySignature(priorEv) {
+        const sigKeyId = priorEv?.signature?.keyId;
+        if (typeof sigKeyId !== "string" || sigKeyId === "") {
+          return { ok: false, signerKeyId: null, signerNodeRepo: null };
+        }
+        if (computeCanonicalHash(priorEv) !== priorEv?.signature?.canonicalHash) {
+          return { ok: false, signerKeyId: null, signerNodeRepo: null };
+        }
+        const candidateRepos = [priorEv?.repo, ...trustedPolicy];
+        for (const repoId of candidateRepos) {
+          if (!repoId) continue;
+          const n = findNodeManifestSafe(repoId);
+          const m = (n?.maintainers || []).find((x) => x.keyId === sigKeyId);
+          const pem = String(m?.publicKey || "").trim();
+          if (!pem.includes("BEGIN PUBLIC KEY")) continue;
+          if (verifyEd25519(pem, priorEv.signature.canonicalHash, priorEv.signature.value)) {
+            return { ok: true, signerKeyId: sigKeyId, signerNodeRepo: repoId };
+          }
+        }
+        return { ok: false, signerKeyId: null, signerNodeRepo: null };
+      },
+      getMaintainer(kId, nodeRepo) {
+        const n = findNodeManifestSafe(nodeRepo);
+        return (n?.maintainers || []).find((x) => x.keyId === kId) ?? null;
+      },
+      timeOf(priorEv) {
+        return resolveTrustedSignatureTimeSync(priorEv, trustCtx);
+      },
+      trustedPolicy,
+    });
+    const evTime = resolveTrustedSignatureTimeSync(ev, trustCtx);
+
     // Path A: the signer is a maintainer of the target node itself.
     if (signerKeyId === targetKeyId) {
       // The retiring/revoked key cannot authorize its own removal for a REVOCATION (it may be
-      // compromised). A ROTATION is allowed to be self-signed (proves possession, §4.1).
+      // compromised). A ROTATION is allowed to be self-signed (proves possession, §4.1),
+      // provided the retiring key itself is still valid at the rotation's trusted time (not
+      // already compromise-revoked, retired, or expired before effectiveAt).
       if (action === "revoke") {
         fail(
           `KeyRevocation at line ${lineNo}: signed by the revoked key "${signerKeyId}" itself. ` +
           `A revocation must be signed by a SURVIVING same-node key or a trustedPolicy node (§4.2).`
         );
       }
-      // rotate self-signed by the retiring key — authorized; possession proven.
+      const effMs = new Date(key.effectiveAt).getTime();
+      const sw = keyWindow(sameNodeSigner);
+      // In a legitimate self-signed rotation PR, node.json already carries THIS rotation's
+      // prospective binding (validUntil=effectiveAt, optional revokedAt=effectiveAt,
+      // revocationReason="rotation"). Strip ONLY those self-binding fields when checking
+      // pre-rotation validity (preserving validFrom, compromise/retirement/invalidAfter,
+      // earlier expirations, and any prior ledger revocation).
+      const isOwnRotationBinding =
+        !sameNodeSigner.invalidAfter &&
+        (sw.revocationReason === null || sw.revocationReason === "rotation") &&
+        sw.validUntil !== null &&
+        sw.validUntil.getTime() === effMs &&
+        (sw.revokedAt === null || sw.revokedAt.getTime() === effMs) &&
+        evTime.time instanceof Date &&
+        !Number.isNaN(evTime.time.getTime()) &&
+        evTime.time.getTime() <= effMs;
+      let preRotationSigner = sameNodeSigner;
+      if (isOwnRotationBinding) {
+        preRotationSigner = { ...sameNodeSigner };
+        delete preRotationSigner.validUntil;
+        delete preRotationSigner.revokedAt;
+        delete preRotationSigner.revocationReason;
+      }
+      const effectiveSigner = mergeStricterWindow(preRotationSigner, priorConstraints.get(signerKeyId));
+      const dec = isKeyValidForSignature(effectiveSigner, evTime);
+      if (!dec.valid) {
+        fail(
+          `${ev.type} at line ${lineNo}: self-signing retiring key "${signerKeyId}" is not valid ` +
+          `(${dec.reason}). A compromised, revoked, or expired key cannot self-sign a rotation (§4.1).`
+        );
+      }
     } else {
       // A different same-node key: it must itself be currently valid (not revoked/rotated-out).
-      const dec = isKeyValidForSignature(sameNodeSigner, resolveTrustedSignatureTimeSync(ev, trustCtx));
+      const effectiveSigner = mergeStricterWindow(sameNodeSigner, priorConstraints.get(signerKeyId));
+      const dec = isKeyValidForSignature(effectiveSigner, evTime);
       if (!dec.valid) {
         fail(
           `${ev.type} at line ${lineNo}: signing key "${signerKeyId}" is itself not currently valid ` +

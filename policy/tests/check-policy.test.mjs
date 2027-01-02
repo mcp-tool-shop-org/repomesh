@@ -9,6 +9,7 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -34,20 +35,38 @@ function makeEvent(version, ts, opts = {}) {
 function runPolicy(events, opts = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rm-policy-"));
   try {
-    const ledgerPath = path.join(dir, "events.jsonl");
-    fs.writeFileSync(ledgerPath, events.map((e) => JSON.stringify(e)).join("\n") + "\n");
+    const ledgerPath = opts.missingLedger ? path.join(dir, "does-not-exist.jsonl") : path.join(dir, "events.jsonl");
+    if (!opts.missingLedger) {
+      const lines = events.map((e) => (typeof e === "string" ? e : JSON.stringify(e)));
+      fs.writeFileSync(ledgerPath, lines.join("\n") + (lines.length ? "\n" : ""));
+    }
+    const nodesDir = path.join(dir, "nodes");
+    if (opts.nodes) {
+      for (const [repoId, content] of Object.entries(opts.nodes)) {
+        const [org, repo] = repoId.split("/");
+        const nodeDir = path.join(nodesDir, org, repo);
+        fs.mkdirSync(nodeDir, { recursive: true });
+        fs.writeFileSync(
+          path.join(nodeDir, "node.json"),
+          typeof content === "string" ? content : JSON.stringify(content, null, 2),
+        );
+      }
+    }
     const args = [CHECKER];
+    if (opts.repo) args.push("--repo", opts.repo);
     let outPath = null;
     if (opts.output) {
       outPath = path.join(dir, "out.jsonl");
       args.push("--output", outPath);
     }
     if (opts.sign) args.push("--sign");
-    const env = { ...process.env, REPOMESH_LEDGER_PATH: ledgerPath, REPOMESH_NODES_PATH: path.join(dir, "nodes") };
-    if (opts.sign) {
+    const env = { ...process.env, REPOMESH_LEDGER_PATH: ledgerPath, REPOMESH_NODES_PATH: nodesDir };
+    if (opts.sign && !opts.signingKey) {
       delete env.REPOMESH_SIGNING_KEY;
       delete env.REPOMESH_KEY_ID;
     }
+    if (opts.signingKey) env.REPOMESH_SIGNING_KEY = opts.signingKey;
+    if (opts.signingKeyId) env.REPOMESH_KEY_ID = opts.signingKeyId;
     const res = spawnSync("node", args, { env, encoding: "utf8" });
     const outFile = outPath && fs.existsSync(outPath) ? fs.readFileSync(outPath) : null;
     return { code: res.status ?? 1, out: res.stdout || "", err: res.stderr || "", outFile };
@@ -118,5 +137,127 @@ describe("warnings-only output is an empty file, not a counted blank line", () =
     const lines = r.outFile.toString("utf8").split("\n").filter((l) => l.trim().length > 0);
     assert.equal(lines.length, 1);
     assert.equal(JSON.parse(lines[0]).type, "PolicyViolation");
+  });
+});
+
+describe("Wave Q 58acbb97 — core policy enforcement branches (registry, signing, traversal, CLI flags)", () => {
+  it("flags registry nodes missing discovery/registry/index capability and accepts compliant registry nodes", () => {
+    const rMissing = runPolicy(
+      [makeEvent("1.0.0", "2026-01-01T00:00:00.000Z", { repo: "test-org/bad-reg" })],
+      {
+        nodes: {
+          "test-org/bad-reg": { id: "test-org/bad-reg", kind: "registry", provides: ["compute.worker.v1"] },
+        },
+      },
+    );
+    assert.equal(rMissing.code, 0);
+    assert.match(rMissing.out, /registry\.capability\.missing/);
+    assert.match(rMissing.out, /--- Violations \(JSONL\) ---/);
+
+    const rOk = runPolicy(
+      [makeEvent("1.0.0", "2026-01-01T00:00:00.000Z", { repo: "test-org/good-reg" })],
+      {
+        nodes: {
+          "test-org/good-reg": { id: "test-org/good-reg", kind: "registry", provides: ["node.discovery.v1"] },
+        },
+      },
+    );
+    assert.equal(rOk.code, 0);
+    assert.match(rOk.out, /No policy violations found/);
+
+    const rCompute = runPolicy(
+      [makeEvent("1.0.0", "2026-01-01T00:00:00.000Z", { repo: "test-org/compute-node" })],
+      {
+        nodes: {
+          "test-org/compute-node": { id: "test-org/compute-node", kind: "compute", provides: ["tool.v1"] },
+        },
+      },
+    );
+    assert.equal(rCompute.code, 0);
+    assert.match(rCompute.out, /No policy violations found/);
+  });
+
+  it("handles corrupt node.json, bad JSONL lines, missing ledger, and path-traversal repoIds safely", () => {
+    const rCorruptNode = runPolicy(
+      [
+        makeEvent("1.0.0", "2026-01-01T00:00:00.000Z", { repo: "test-org/corrupt" }),
+        makeEvent("1.0.0", "2026-01-02T00:00:00.000Z", { repo: "../escape" }),
+        makeEvent("1.0.0", "2026-01-03T00:00:00.000Z", { repo: "single-segment" }),
+        makeEvent("1.0.0", "2026-01-04T00:00:00.000Z", { repo: "test-org/.." }),
+        makeEvent("1.0.0", "2026-01-05T00:00:00.000Z", { repo: "test-org/bad name" }),
+        "{not-json",
+      ],
+      {
+        nodes: {
+          "test-org/corrupt": "{invalid-json",
+        },
+      },
+    );
+    assert.equal(rCorruptNode.code, 0);
+    assert.match(rCorruptNode.err, /Invalid JSON in/);
+    assert.match(rCorruptNode.err, /skipping bad JSONL/);
+
+    const rMissing = runPolicy([], { missingLedger: true, output: true });
+    assert.equal(rMissing.code, 0);
+    assert.equal(rMissing.outFile.length, 0);
+  });
+
+  it("supports --repo filtering and skips all-zero placeholder hashes and same-release duplicates", () => {
+    const r = runPolicy(
+      [
+        makeEvent("2.0.0", "2026-01-01T00:00:00.000Z", { repo: "test-org/other", sha256: "0".repeat(64) }),
+        makeEvent("1.0.0", "2026-01-02T00:00:00.000Z", { repo: "test-org/other", sha256: "0".repeat(64) }),
+        {
+          ...makeEvent("1.0.0", "2026-01-01T00:00:00.000Z", { repo: "test-org/clean" }),
+          artifacts: [
+            { name: "a.js", sha256: "d".repeat(64), uri: "https://example.com/a.js" },
+            { name: "a-copy.js", sha256: "d".repeat(64), uri: "https://example.com/a-copy.js" },
+            { name: "zero.js", sha256: "0".repeat(64), uri: "https://example.com/zero.js" },
+          ],
+        },
+      ],
+      { repo: "test-org/clean", output: true },
+    );
+    assert.equal(r.code, 0);
+    assert.match(r.out, /for test-org\/clean/);
+    assert.equal(r.outFile.length, 0);
+  });
+
+  it("exits 1 when --sign is requested on an error violation without signing env vars", () => {
+    const r = runPolicy(
+      [
+        makeEvent("2.0.0", "2026-01-01T00:00:00.000Z"),
+        makeEvent("1.0.0", "2026-01-02T00:00:00.000Z"),
+      ],
+      { sign: true, output: true },
+    );
+    assert.equal(r.code, 1);
+    assert.match(r.err, /--sign requires REPOMESH_SIGNING_KEY and REPOMESH_KEY_ID/);
+  });
+
+  it("signs error PolicyViolation events with Ed25519 when --sign and signing env vars are provided", () => {
+    const { publicKey, privateKey } = crypto.generateKeyPairSync("ed25519");
+    const privatePem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
+    const r = runPolicy(
+      [
+        makeEvent("2.0.0", "2026-01-01T00:00:00.000Z"),
+        makeEvent("1.0.0", "2026-01-02T00:00:00.000Z"),
+      ],
+      { sign: true, output: true, signingKey: privatePem, signingKeyId: "ci-policy-2026" },
+    );
+    assert.equal(r.code, 2);
+    const lines = r.outFile.toString("utf8").split("\n").filter((l) => l.trim().length > 0);
+    assert.equal(lines.length, 1);
+    const ev = JSON.parse(lines[0]);
+    assert.equal(ev.type, "PolicyViolation");
+    assert.equal(ev.signature.keyId, "ci-policy-2026");
+    assert.match(ev.signature.canonicalHash, /^[0-9a-f]{64}$/);
+    const ok = crypto.verify(
+      null,
+      Buffer.from(ev.signature.canonicalHash, "hex"),
+      publicKey,
+      Buffer.from(ev.signature.value, "base64"),
+    );
+    assert.equal(ok, true, "signed PolicyViolation signature must verify");
   });
 });

@@ -11,7 +11,14 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-import { init, deriveKeygenAdvisory } from "../src/init.mjs";
+import {
+  init,
+  deriveKeygenAdvisory,
+  normalizeCapability,
+  normalizeDefaultKeyId,
+  validateNodeJson,
+} from "../src/init.mjs";
+import { runDoctorChecks } from "../src/doctor.mjs";
 import { verifyAnchorTx } from "../src/verify/verify-anchor.mjs";
 import { BUNDLED_TRUSTED_ANCHOR_ACCOUNTS } from "../src/remote-defaults.mjs";
 import { watchDiff } from "../../../anchor/xrpl/scripts/watch.mjs";
@@ -103,6 +110,53 @@ describe("CLI init.mjs single-key, --second-key, profiles, and error branches", 
       }).activeKeyCount,
       1,
     );
+  });
+
+  it("07739cd1: generates schema-valid node.json passing doctor for mixed-case and digit-leading repo names", async () => {
+    assert.equal(normalizeCapability("MyCoolApp", 1), "mycoolapp.v1");
+    assert.equal(normalizeCapability("123Service", 1), "node-123service.v1");
+    assert.equal(normalizeCapability("___", 2), "node.v2");
+    assert.equal(normalizeDefaultKeyId("MyCoolApp", 2027), "ci-mycoolapp-2027");
+    assert.equal(normalizeDefaultKeyId("123Service", 2027), "ci-123service-2027");
+
+    assert.notEqual(validateNodeJson({ id: "acme/app", description: "" }), null);
+
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "rm-cli-init-schema-"));
+    const origLog = console.log;
+    const origErr = console.error;
+    console.log = () => {};
+    console.error = () => {};
+    try {
+      for (const repo of ["Acme/MyCoolApp", "Acme/123Service"]) {
+        const dir = path.join(tmpDir, repo.replace("/", "_"));
+        fs.mkdirSync(dir, { recursive: true });
+        await init({ repo, profile: "open-source", dir, noPr: true, json: true });
+        const node = JSON.parse(fs.readFileSync(path.join(dir, "node.json"), "utf8"));
+        assert.ok(node.description.length > 0, `${repo}: description must be non-empty`);
+        assert.equal(validateNodeJson(node), null, `${repo}: generated node.json must pass schema validation`);
+        const report = runDoctorChecks({ dir, repo });
+        assert.equal(report.ok, true, `${repo}: repomesh doctor must pass on initialized repo: ${JSON.stringify(report.checks)}`);
+      }
+    } finally {
+      console.log = origLog;
+      console.error = origErr;
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("07739cd1: rejects invalid --key-id via CLI without writing node.json", () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "rm-cli-bad-keyid-"));
+    try {
+      const res = spawnSync(
+        process.execPath,
+        [CLI_ENTRY, "init", "--repo", "acme/app", "--dir", tmpDir, "--key-id", "INVALID_UPPER", "--no-pr"],
+        { cwd: REPO_ROOT, encoding: "utf8" },
+      );
+      assert.notEqual(res.status, 0);
+      assert.equal(fs.existsSync(path.join(tmpDir, "node.json")), false);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
   });
 });
 

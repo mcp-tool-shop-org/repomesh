@@ -215,21 +215,71 @@ function pemFor(manifest, keyId) {
   return pk.includes("BEGIN PUBLIC KEY") ? { pem: pk, maintainer: m } : null;
 }
 
-// Resolve the public key for a repo-bound (e.g. ReleasePublished) event: the signer MUST be a
-// maintainer of the event's OWN repo, and may NOT be a `governance` node (governance nodes may
-// only sign run attestation types, not releases). Returns { pem } or { error }.
-function resolveRepoBoundKey(nodesDir, repoId, keyId) {
-  if (!isValidRepoId(repoId)) return { error: `invalid repoId ${repoId}` };
+// Build O(1) lookup indexes from the startup-loaded node manifests so key verification never
+// re-reads node.json files from disk or scans all manifests/maintainers linearly per event.
+function indexNodeManifests(nodeManifests) {
+  const manifestById = new Map();
+  const nodesByKeyId = new Map();
+  for (const { id, manifest } of nodeManifests) {
+    manifestById.set(id, manifest);
+    for (const m of manifest.maintainers || []) {
+      if (!m || !m.keyId || !m.publicKey) continue;
+      const pk = String(m.publicKey).trim();
+      if (!pk.includes("BEGIN PUBLIC KEY")) continue;
+      let bucket = nodesByKeyId.get(m.keyId);
+      if (!bucket) {
+        bucket = [];
+        nodesByKeyId.set(m.keyId, bucket);
+      }
+      bucket.push({ id, manifest, pem: pk, maintainer: m });
+    }
+  }
+  return { manifestById, nodesByKeyId };
+}
+
+// Look up a node manifest from the startup index first, falling back to a single cached disk
+// read only for repos not present in the startup directory enumeration (e.g. malformed JSON or
+// fixture dir names). Returns { manifest } or { error }.
+function loadCachedNodeManifest(nodesDir, repoId, ctx) {
+  if (ctx?.manifestById?.has(repoId)) {
+    return { manifest: ctx.manifestById.get(repoId) };
+  }
+  if (ctx?.nodeDiskCache?.has(repoId)) {
+    return ctx.nodeDiskCache.get(repoId);
+  }
   let nodePath;
   try {
     nodePath = resolveNodeFile(nodesDir, repoId, "node.json");
   } catch (e) {
-    return { error: e.message };
+    const res = { error: e.message };
+    ctx?.nodeDiskCache?.set(repoId, res);
+    return res;
   }
-  if (!fs.existsSync(nodePath)) return { error: `no node manifest for ${repoId}` };
-  let manifest;
-  try { manifest = JSON.parse(fs.readFileSync(nodePath, "utf8")); }
-  catch (e) { return { error: `invalid node.json for ${repoId}: ${e.message}` }; }
+  if (!fs.existsSync(nodePath)) {
+    const res = { error: `no node manifest for ${repoId}` };
+    ctx?.nodeDiskCache?.set(repoId, res);
+    return res;
+  }
+  try {
+    const manifest = JSON.parse(fs.readFileSync(nodePath, "utf8"));
+    const res = { manifest };
+    ctx?.nodeDiskCache?.set(repoId, res);
+    return res;
+  } catch (e) {
+    const res = { error: `invalid node.json for ${repoId}: ${e.message}` };
+    ctx?.nodeDiskCache?.set(repoId, res);
+    return res;
+  }
+}
+
+// Resolve the public key for a repo-bound (e.g. ReleasePublished) event: the signer MUST be a
+// maintainer of the event's OWN repo, and may NOT be a `governance` node (governance nodes may
+// only sign run attestation types, not releases). Returns { pem } or { error }.
+function resolveRepoBoundKey(nodesDir, repoId, keyId, ctx = null) {
+  if (!isValidRepoId(repoId)) return { error: `invalid repoId ${repoId}` };
+  const loaded = loadCachedNodeManifest(nodesDir, repoId, ctx);
+  if (loaded.error) return loaded;
+  const manifest = loaded.manifest;
   if (manifest?.kind === "governance") {
     return { error: `governance node ${repoId} may only sign run attestation types, not releases` };
   }
@@ -240,13 +290,17 @@ function resolveRepoBoundKey(nodesDir, repoId, keyId) {
 
 // Resolve the public key for a third-party event from a TRUSTED, correctly-kinded node whose
 // maintainer advertises this keyId. FATAL on keyId collision across trusted nodes (ambiguous).
-function resolveTrustedKey(nodeManifests, keyId, allowlist, allowedKinds, eventType, event = null, verifierPolicy = null) {
+// Uses the precomputed O(1) `nodesByKeyId` index when supplied instead of scanning all manifests.
+function resolveTrustedKey(nodeManifests, keyId, allowlist, allowedKinds, eventType, event = null, verifierPolicy = null, nodesByKeyId = null) {
   const matches = [];
-  for (const { id, manifest } of nodeManifests) {
-    if (!allowlist.has(id)) continue;
-    if (!allowedKinds.has(manifest.kind)) continue;
-    const hit = pemFor(manifest, keyId);
-    if (hit) {
+  const candidates = nodesByKeyId instanceof Map
+    ? (nodesByKeyId.get(keyId) || [])
+    : null;
+
+  if (candidates) {
+    for (const { id, manifest, pem, maintainer } of candidates) {
+      if (!allowlist.has(id)) continue;
+      if (!allowedKinds.has(manifest.kind)) continue;
       if (eventType === "AttestationPublished" && event) {
         const attTypes = Array.isArray(event.attestations)
           ? event.attestations.map((a) => a?.type).filter(Boolean)
@@ -256,7 +310,25 @@ function resolveTrustedKey(nodeManifests, keyId, allowlist, allowedKinds, eventT
           return { error: scopeCheck.reason };
         }
       }
-      matches.push({ id, pem: hit.pem, maintainer: hit.maintainer });
+      matches.push({ id, pem, maintainer });
+    }
+  } else {
+    for (const { id, manifest } of nodeManifests) {
+      if (!allowlist.has(id)) continue;
+      if (!allowedKinds.has(manifest.kind)) continue;
+      const hit = pemFor(manifest, keyId);
+      if (hit) {
+        if (eventType === "AttestationPublished" && event) {
+          const attTypes = Array.isArray(event.attestations)
+            ? event.attestations.map((a) => a?.type).filter(Boolean)
+            : [];
+          const scopeCheck = canNodeSignAttestations(verifierPolicy, id, manifest.kind, attTypes);
+          if (!scopeCheck.ok) {
+            return { error: scopeCheck.reason };
+          }
+        }
+        matches.push({ id, pem: hit.pem, maintainer: hit.maintainer });
+      }
     }
   }
   if (matches.length === 0) {
@@ -297,9 +369,11 @@ function verifyEventSignature(event, ctx) {
     // #7: which node KINDS may sign this event type comes from verifier.policy.json (nodeKinds map),
     // resolved once into ctx.nodeKindsForEvent. v1 fallback reproduces the old ATTESTOR/POLICY_KINDS.
     const kinds = ctx.nodeKindsForEvent(event.type);
-    resolved = resolveTrustedKey(ctx.nodeManifests, sig.keyId, allowlist, kinds, event.type, event, ctx.verifierPolicy);
+    resolved = resolveTrustedKey(
+      ctx.nodeManifests, sig.keyId, allowlist, kinds, event.type, event, ctx.verifierPolicy, ctx.nodesByKeyId
+    );
   } else {
-    resolved = resolveRepoBoundKey(ctx.nodesDir, event.repo, sig.keyId);
+    resolved = resolveRepoBoundKey(ctx.nodesDir, event.repo, sig.keyId, ctx);
   }
   if (resolved.error) return { ok: false, reason: resolved.error };
 
@@ -359,7 +433,7 @@ function verifyKeyEventSignature(ev, ctx) {
     return { ok: false, signerKeyId: sig.keyId, signerNodeRepo: null };
   }
   // Same-node first: the signer is a maintainer of the event's OWN repo.
-  const sameNode = resolveRepoBoundKey(ctx.nodesDir, ev.repo, sig.keyId);
+  const sameNode = resolveRepoBoundKey(ctx.nodesDir, ev.repo, sig.keyId, ctx);
   if (!sameNode.error && verifyEd25519(sameNode.pem, sig.canonicalHash, sig.value)) {
     return { ok: true, signerKeyId: sig.keyId, signerNodeRepo: ev.repo };
   }
@@ -370,7 +444,9 @@ function verifyKeyEventSignature(ev, ctx) {
     // #7: the governance-floor signer kinds for a key event come from the policy's PolicyViolation
     // node-kinds (the governance event class), resolved via ctx. v1 fallback = old POLICY_KINDS.
     const policyKinds = ctx.nodeKindsForEvent("PolicyViolation");
-    policyNode = resolveTrustedKey(ctx.nodeManifests, sig.keyId, ctx.trustedPolicy, policyKinds, ev.type);
+    policyNode = resolveTrustedKey(
+      ctx.nodeManifests, sig.keyId, ctx.trustedPolicy, policyKinds, ev.type, null, null, ctx.nodesByKeyId
+    );
   } catch { policyNode = { error: "keyId collision among trusted policy nodes" }; }
   if (!policyNode.error && verifyEd25519(policyNode.pem, sig.canonicalHash, sig.value)) {
     return { ok: true, signerKeyId: sig.keyId, signerNodeRepo: policyNode.signerNode };
@@ -380,20 +456,12 @@ function verifyKeyEventSignature(ev, ctx) {
 
 // getMaintainer(keyId, nodeRepo) -> maintainer|null — load the maintainer carrying `keyId` from the
 // relevant node.json (the signer node the resolver attributed: same-node = ev.repo, or a trustedPolicy
-// node's repo). The shared module merges this with the derived-so-far window to decide whether the
-// signer is itself VALID at the event's trusted time. Returns the raw maintainer object (with whatever
-// window fields node.json carries) or null when the node/keyId is absent.
+// node's repo). Uses the startup manifest cache instead of re-reading disk on every key event.
 function getMaintainerFor(keyId, nodeRepo, ctx) {
   if (typeof nodeRepo !== "string" || !isValidRepoId(nodeRepo)) return null;
-  let nodePath;
-  try {
-    nodePath = resolveNodeFile(ctx.nodesDir, nodeRepo, "node.json");
-  } catch { return null; }
-  if (!fs.existsSync(nodePath)) return null;
-  let manifest;
-  try { manifest = JSON.parse(fs.readFileSync(nodePath, "utf8")); }
-  catch { return null; }
-  return (manifest.maintainers || []).find((m) => m.keyId === keyId) || null;
+  const loaded = loadCachedNodeManifest(ctx.nodesDir, nodeRepo, ctx);
+  if (loaded.error || !loaded.manifest) return null;
+  return (loaded.manifest.maintainers || []).find((m) => m.keyId === keyId) || null;
 }
 
 // --- OFFLINE trusted-time ctx (contract §5.2, R03) --------------------------------------------
@@ -402,7 +470,7 @@ function getMaintainerFor(keyId, nodeRepo, ctx) {
 // meta.merkleRoot, and the anchor signer's trust + key window are verified via
 // isBundledTrustedAnchorEvent. Replaces the flawed lexicographic range comparison (R03).
 function buildTimeCtx(events, ctx) {
-  const manifestById = new Map(ctx.nodeManifests.map(({ id, manifest }) => [id, manifest]));
+  const manifestById = ctx.manifestById || new Map(ctx.nodeManifests.map(({ id, manifest }) => [id, manifest]));
   return buildVerifiedAnchorIndex(events, {
     trustedAttestors: ctx.trustedAttestors,
     trustedRunAttestors: new Set(ctx.verifierPolicy?.trustedRunAttestors || []),
@@ -556,6 +624,7 @@ export function buildTrust(opts = {}) {
   const events = readEvents(ledgerPath);
   const verifierPolicy = loadVerifierPolicy(policyPath);
   const nodeManifests = listNodeManifests(nodesDir);
+  const { manifestById, nodesByKeyId } = indexNodeManifests(nodeManifests);
 
   // #7 verifier-plugin contract — resolve the check-kinds registry + node-kinds permission map ONCE from
   // verifier.policy.json (v2), each field falling back to the historical hardcoded default (v1). These
@@ -576,6 +645,9 @@ export function buildTrust(opts = {}) {
   const ctx = {
     nodesDir,
     nodeManifests,
+    manifestById,
+    nodesByKeyId,
+    nodeDiskCache: new Map(),
     verifierPolicy,
     trustedAttestors: new Set(verifierPolicy?.trustedAttestors || []),
     trustedPolicy: new Set(verifierPolicy?.trustedPolicy || verifierPolicy?.trustedAttestors || []),
@@ -664,7 +736,7 @@ export function buildTrust(opts = {}) {
 
   // Collect ALL attestation sources per (release, check kind) — from verified AttestationPublished.
   // Per (kind, signerNode), the event with the greater ledger index wins (timestamp is data only).
-  const manifestByNode = new Map(nodeManifests.map(({ id, manifest }) => [id, manifest]));
+  const manifestByNode = manifestById;
   const rawSources = {};
   for (const ev of okEvents) {
     if (ev.type !== "AttestationPublished") continue;
