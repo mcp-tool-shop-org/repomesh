@@ -50,8 +50,9 @@ function main() {
   const keyId = process.env.REPOMESH_KEY_ID || "ci-repomesh-2026";
   const skIdx = args.indexOf("--signing-key");
   const signingKeyPath = skIdx !== -1 ? args[skIdx + 1] : null;
+  const adIdx = args.indexOf("--anchor-dir");
+  const anchorDir = adIdx !== -1 && args[adIdx + 1] ? path.resolve(args[adIdx + 1]) : path.join(import.meta.dirname, "..");
 
-  const anchorDir = path.join(import.meta.dirname, "..");
   let result, rootData;
   try { result = JSON.parse(fs.readFileSync(path.join(anchorDir, "anchor-result.json"), "utf8")); } catch (e) { console.error("Failed to read anchor-result.json: " + e.message + "\n  Run post-anchor.mjs first to land the anchor on-chain."); process.exit(1); }
   try { rootData = JSON.parse(fs.readFileSync(path.join(anchorDir, "partition-root.json"), "utf8")); } catch (e) { console.error("Failed to read partition-root.json: " + e.message + "\n  Run compute-root.mjs first to compute the partition root."); process.exit(1); }
