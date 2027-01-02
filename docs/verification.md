@@ -210,7 +210,7 @@ thin gate wrapper — it does not re-implement any verification logic.
 | `anchored` | no | `false` | `true` to also require XRPL anchor inclusion (strict on-chain proof). |
 | `fail-on` | no | `unverified` | `unverified` (strict) or `fail` (warn-mode: UNVERIFIED passes). |
 | `format` | no | `text` | Run-log output format: `text`, `json`, `sarif`, or `markdown` (the job summary always receives the markdown table). |
-| `cli-version` | no | `2.5.4` | The `@mcptoolshop/repomesh` version to shell. Defaults to a pinned `X.Y.Z` for replayability. |
+| `cli-version` | no | `2.6.0` | The `@mcptoolshop/repomesh` version to shell. Defaults to a pinned `X.Y.Z` for replayability. |
 | `sarif` | no | `false` | `true` to write SARIF and upload it to the Security tab. |
 | `sarif-file` | no | `repomesh.sarif` | Path for the SARIF report when `sarif=true`. |
 

@@ -19,13 +19,24 @@ npx @mcptoolshop/repomesh verify-release \
 ```
 
 This performs:
-1. **Signature check** -- confirms the `ReleasePublished` event was signed by the node's registered key (Ed25519 over canonical JSON hash).
-2. **Attestation check** -- finds all `AttestationPublished` events for this release and verifies each attestation signature.
-3. **Anchor check** (with `--anchored`) -- confirms the event is included in an XRPL-anchored Merkle partition and verifies the manifest hash.
+1. **Signature check** -- confirms the `ReleasePublished` event was signed by a key registered to that repo's own `node.json` (Ed25519 over the 32 raw bytes of `canonicalHash`).
+2. **Attestation check** -- verifies required profile attestations and confirms at least one independent trusted attestor signed a passing result (latest verdict by ledger position per `(check, signer)`).
+3. **Anchor check** (with `--anchored`) -- confirms the event is included in an XRPL-anchored Merkle partition, verifies the manifest hash and recomputed Merkle root, and verifies the on-chain XRPL `AccountSet` transaction. Missing anchors or unreachable XRPL fail closed with `UNVERIFIED` (exit `3`); use `--anchored-or-local` to accept a locally-recomputed manifest when offline.
 
-The command exits `0` if all checks pass, non-zero if any fail. Use `--json` for machine-readable output.
+### Tri-state exit codes and `--fail-on`
 
-Inside a RepoMesh checkout, the CLI automatically uses local files instead of fetching remotely.
+`verify-release` (and `verify-all`) exit with a tri-state trust verdict so CI can gate directly on `$?`:
+
+| Exit | Verdict | Meaning |
+|---|---|---|
+| `0` | **PASS** | Signature valid, required attestations satisfied, independent witness present (or `UNVERIFIED` when relaxed by `--fail-on fail`). |
+| `1` | **FAIL** | Hard failure -- forged/invalid/wrong-repo signature, non-allowlisted attestor, failed required attestation, or tampered anchor. |
+| `3` | **UNVERIFIED** | Soft failure -- not yet anchored (under `--anchored`), no independent witness, missing required check, or offline XRPL verification. |
+| `2` | **Error** | Usage error, release not found, unreachable ledger, or internal error. |
+
+Use `--fail-on unverified` (default, strict) or `--fail-on fail` (warn-mode: `UNVERIFIED` exits `0` while keeping status `UNVERIFIED`). Choose output format with `--format text|json|sarif|markdown` (`--json` is an alias for `--format json`).
+
+Pass `--local [dir]` to verify offline against a local ledger checkout (wins over auto-detection). To batch-verify many releases against one ledger load, use `npx @mcptoolshop/repomesh verify-all --manifest releases.json` or `--from-registry`.
 
 ### JSON output
 
@@ -51,9 +62,19 @@ The `--json` flag produces structured output:
   "anchor": {
     "anchored": true,
     "manifestValid": true,
+    "rootMatch": true,
     "partition": "all",
     "root": "abc123...",
-    "txHash": "DEF456..."
+    "txHash": "DEF456...",
+    "xrplVerified": true
+  },
+  "gate": {
+    "profile": "open-source",
+    "requiredTypes": ["sbom.present", "provenance.present", "license.audit", "security.scan"],
+    "satisfied": ["sbom.present", "provenance.present", "license.audit", "security.scan"],
+    "failures": [],
+    "independentAttestors": ["mcp-tool-shop-org/repomesh"],
+    "status": "PASS"
   }
 }
 ```

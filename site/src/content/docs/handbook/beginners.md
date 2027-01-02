@@ -31,7 +31,7 @@ RepoMesh makes those checks automatic and public. It creates a shared record of 
 
 ## Installation
 
-RepoMesh is published as an npm package. You need Node.js 20 or later.
+RepoMesh is published as an npm package. You need Node.js 22 or later.
 
 ```bash
 # Use directly with npx (no install needed)
@@ -42,16 +42,20 @@ npm install -g @mcptoolshop/repomesh
 repomesh --help
 ```
 
-The CLI has four commands:
+The CLI provides these subcommands:
 
 | Command | What it does |
 |---|---|
 | `init` | Generate onboarding files for a repo joining the network |
+| `keygen` | Mint a distinct Ed25519 maintainer keypair and `node.json` block |
+| `key rotate` / `key revoke` | Emit signed `KeyRotation` / `KeyRevocation` events and update `node.json` in a local ledger checkout (`--local`) |
 | `doctor` | Validate a local repo's RepoMesh configuration |
-| `verify-release` | Verify a release's trust chain (signature + attestations + anchor) |
+| `verify-release` | Verify a release's trust chain (signature + attestations + optional anchor) |
+| `verify-all` | Batch-verify many releases against one ledger load (`--manifest` or `--from-registry`) |
 | `verify-anchor` | Verify an XRPL anchor transaction |
+| `completion` | Generate shell completion scripts (`bash` or `zsh`) |
 
-All commands work standalone. You do not need to clone the RepoMesh repository to verify releases.
+Most commands work standalone without cloning RepoMesh (`key rotate` / `key revoke` operate on a local ledger checkout).
 
 ## First steps
 
@@ -136,7 +140,7 @@ No. The CLI handles key generation, signing, and verification automatically. You
 RepoMesh adds a few files to your repo root (`node.json`, `repomesh.profile.json`, `repomesh.overrides.json`) and a GitHub Actions workflow. It does not modify your source code, access private keys outside CI, or collect any telemetry.
 
 **What if I do not use XRPL anchoring?**
-Anchoring is optional. Without it, you still get signed release events, attestations, and trust scores. The `--anchored` flag on `verify-release` simply skips the anchor check if no anchor exists.
+Anchoring is optional when you omit `--anchored`: you still get signed release events, attestations, and trust scores. However, passing `--anchored` on `verify-release` **fails closed** (`UNVERIFIED`, exit `3`) if no anchor partition contains the release or if on-chain XRPL verification fails — it does not skip missing anchors. Omit `--anchored` for unanchored releases, or pass `--anchored-or-local` to accept a locally-verified manifest when offline.
 
 **Can I use this with a private repository?**
 Yes. The broadcast workflow posts events to the public RepoMesh ledger, but the event only contains metadata (repo name, version, commit hash, artifact hashes). No source code is exposed.

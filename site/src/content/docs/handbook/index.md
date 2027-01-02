@@ -47,5 +47,6 @@ RepoMesh is designed for organizations that manage multiple repositories and nee
 | [Ledger](/repomesh/handbook/ledger/) | Append-only event log, event types, node kinds |
 | [Verification](/repomesh/handbook/verification/) | Release verification, attestations, trust badges, CI gates |
 | [Architecture](/repomesh/handbook/architecture/) | Repo structure, XRPL anchoring, overrides system |
-| [What's new](/repomesh/handbook/whats-new/) | 2.4 and 2.5: Cognate run attestations, the signing check, the testnet guard, the CI gate |
+| [Key Lifecycle](/repomesh/handbook/key-lifecycle/) | Rotate and revoke maintainer keys; time-aware signature verification |
+| [What's new](/repomesh/handbook/whats-new/) | 2.4–2.6: programmatic batch API, bundled TypeScript types, verifier hardening, testnet guard, Cognate run attestations |
 | [Beginners](/repomesh/handbook/beginners/) | Plain-language introduction for newcomers to trust infrastructure |

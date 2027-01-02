@@ -56,7 +56,7 @@ repomesh/
 
 **`registry/`** -- Flat-file data store. No database. Contains `nodes.json`, `trust.json`, `anchors.json`, `capabilities.json`, `dependencies.json`, `metrics.json`, `verifiers.json`, `timeline.json`, plus `badges/` (SVG per org/repo) and `snippets/` (markdown per repo). Regenerated from ledger data by `registry/scripts/build-registry.mjs` and related scripts.
 
-**`packages/repomesh-cli/`** -- The published npm package (`@mcptoolshop/repomesh`). Contains the `verify-release`, `verify-anchor`, `init`, and `doctor` commands that work standalone (no clone required).
+**`packages/repomesh-cli/`** -- The published npm package (`@mcptoolshop/repomesh`). Provides standalone `verify-release`, `verify-all`, `verify-anchor`, `init`, `keygen`, `doctor`, and `completion` commands (no clone required), plus local-checkout `key rotate` / `key revoke` and a programmatic library API with bundled TypeScript types (`dist/index.d.ts`).
 
 ## XRPL anchoring
 
@@ -67,7 +67,7 @@ RepoMesh posts Merkle roots of ledger event partitions to the XRP Ledger testnet
 1. **Partition defined** -- the settlement node defines a partition scope (e.g., all events, or events since the last anchor).
 2. **Merkle root** -- a SHA-256 Merkle tree is computed over all `canonicalHash` values in the partition.
 3. **Manifest created** -- a partition manifest records the root, count, range, partition ID, and a `manifestHash` (SHA-256 of the canonical manifest minus the hash itself).
-4. **XRPL memo transaction** -- the root and manifest hash are posted as a `repomesh-anchor-v1` memo in a self-payment transaction on XRPL testnet.
+4. **XRPL memo transaction** -- the root and manifest hash are posted as a `repomesh-anchor-v1` memo in an `AccountSet` transaction on XRPL testnet.
 5. **Anchor record** -- the transaction hash, Merkle root, and manifest path are recorded in the ledger as an `AttestationPublished` event with a `ledger.anchor` attestation type.
 
 ### Verification path

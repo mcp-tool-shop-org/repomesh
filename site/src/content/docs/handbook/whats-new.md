@@ -1,6 +1,6 @@
 ---
 title: What's new
-description: What changed in RepoMesh 2.4 and 2.5.
+description: What changed in RepoMesh 2.4–2.6.
 sidebar:
   order: 5
 ---
