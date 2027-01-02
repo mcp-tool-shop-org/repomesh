@@ -69,6 +69,35 @@
           }
         }
       }
+    },
+    "repro": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Per-repo reproducibility build overrides for workspace and monorepo layouts (validated against the repro command allowlist and workspace containment guards).",
+      "properties": {
+        "buildCommand": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "description": "Allowlisted build command to run inside the hardened container (supports npm/pnpm/yarn workspace flags)"
+        },
+        "workdir": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "description": "Relative subdirectory inside the cloned repository to run the build command in (e.g. 'packages/repomesh-cli')"
+        },
+        "artifactDirs": {
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "description": "Relative subdirectories inside the cloned repository to scan for packed release tarballs"
+        }
+      }
     }
   }
 }

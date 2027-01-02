@@ -1,23 +1,19 @@
 # repomesh: how it works
 
-Mapped at 2027-01-02 from commit 4272d2a by Atlas 1.28.0.
+Mapped at 2027-01-02 from commit 63072cb by Atlas 1.28.0.
 
 ## What this is
 
-18 parts, mostly JavaScript (219 files), Astro (3), CSS (3), TypeScript (3) and shell (1). Work enters through 12 doors; the busiest is ledger-ci, which reaches 11 parts. It publishes @mcptoolshop/repomesh to npm and a container image. It deploys a site to GitHub Pages. People run repomesh. People import @mcptoolshop/repomesh. Other repositories use the RepoMesh verify-release action.
+18 parts, mostly JavaScript (220 files), Astro (3), CSS (3), TypeScript (3) and shell (1). Work enters through 12 doors; the busiest is ledger-ci, which reaches 11 parts. It publishes @mcptoolshop/repomesh to npm and a container image. It deploys a site to GitHub Pages. People run repomesh. People import @mcptoolshop/repomesh. Other repositories use the RepoMesh verify-release action.
 
-## What changed since 2027-01-02 (7fa9072)
+## What changed since 2027-01-02 (4272d2a)
 
-- verifiers now imports attestor, which closes the cycle verifiers → attestor → verifiers.
-- ledger/scripts/validate-ledger.mjs is now also read by attestor/tests/emit-key-event.test.mjs.
-- packages/repomesh-cli/src/init.mjs is now also read by packages/repomesh-cli/tests/init-and-anchor-branches.test.mjs.
-- profiles/baseline.json is now also read by verifiers/tests/wave-as-security-and-anchor-perf.test.mjs.
-- And 8 more new writers and readers of places.
-- 3 files added and 28 changed content, across 6 parts.
+- packages/repomesh-cli/ is now also read by schemas/repomesh.overrides.schema.json and verifiers/tests/wave-au-repro-monorepo.test.mjs.
+- 1 file added and 3 changed content, across 3 parts.
 
 ## What comes in
 
-1. **ledger-ci.** On a pull request; on a push to main touching 18 paths; or by hand. Runs ledger/scripts/validate-ledger.mjs, packages/repomesh-cli/scripts/build.mjs, scripts/check-spdx.mjs and 145 more; checks anchor/, attestor/, eslint.config.mjs and 189 more.
+1. **ledger-ci.** On a pull request; on a push to main touching 18 paths; or by hand. Runs ledger/scripts/validate-ledger.mjs, packages/repomesh-cli/scripts/build.mjs, scripts/check-spdx.mjs and 146 more; checks anchor/, attestor/, eslint.config.mjs and 190 more.
 2. **Release.** When a release is published; or by hand. Runs packages/repomesh-cli/scripts/build.mjs; packs anchor/xrpl/config.json, anchor/xrpl/package-lock.json, anchor/xrpl/package.json and 78 more into an image. On a release event, it also runs packages/repomesh-cli/tests/.
 3. **anchor-xrpl.** On a schedule (`0 0 * * 1`), Monday at 00:00 UTC; or by hand. Runs anchor/xrpl/scripts/compute-root.mjs, anchor/xrpl/scripts/emit-anchor-event.mjs, packages/repomesh-cli/scripts/build.mjs and 3 more; packs anchor/xrpl/config.json, anchor/xrpl/package-lock.json, anchor/xrpl/package.json and 78 more into an image.
 4. **attestor-ci.** On a schedule (`0 6 * * 1`), Monday at 06:00 UTC; or by hand. Runs anchor/xrpl/scripts/compute-root.mjs, attestor/scripts/attest-release.mjs, policy/scripts/check-policy.mjs and 5 more; checks LICENSE.
@@ -32,7 +28,7 @@ Mapped at 2027-01-02 from commit 4272d2a by Atlas 1.28.0.
 
 ## What happens through ledger-ci
 
-1. The workflow runs ledger/scripts/validate-ledger.mjs and ledger/tests/ in ledger, packages/repomesh-cli/scripts/build.mjs and packages/repomesh-cli/tests/ in repomesh-cli, scripts/check-spdx.mjs and scripts/tests/ in scripts, anchor/xrpl/tests/ in anchor, attestor/tests/ in attestor, and 69 files in 5 more parts; it checks anchor/ in anchor, attestor/ in attestor, ledger/ in ledger, pages/ in pages, policy/ in policy, and 161 files in 6 more parts.
+1. The workflow runs ledger/scripts/validate-ledger.mjs and ledger/tests/ in ledger, packages/repomesh-cli/scripts/build.mjs and packages/repomesh-cli/tests/ in repomesh-cli, scripts/check-spdx.mjs and scripts/tests/ in scripts, anchor/xrpl/tests/ in anchor, attestor/tests/ in attestor, and 70 files in 5 more parts; it checks anchor/ in anchor, attestor/ in attestor, ledger/ in ledger, pages/ in pages, policy/ in policy, and 162 files in 6 more parts.
    1. Inside ledger/scripts/validate-ledger.mjs, `resolveTrustedKey` does, in order: `path-safety.mjs` (verifiers, 4 steps) and `canNodeSignAttestations`.
 2. It writes to ledger/events/events.jsonl, packages/repomesh-cli/profiles/, packages/repomesh-cli/schemas/, packages/repomesh-cli/templates/, registry/anchors.json, registry/capabilities.json, registry/nodes.json and registry/trust.json.
 3. It also writes to packages/repomesh-cli/dist/ and pages/out/, which are not tracked.
@@ -81,7 +77,11 @@ Mapped at 2027-01-02 from commit 4272d2a by Atlas 1.28.0.
 
 ## What tends to change together
 
-- **packages/repomesh-cli/src/remote-defaults.mjs** and **packages/repomesh-cli/src/verify/verify-release.mjs** changed together in 5 of 6 commits, inside the repomesh-cli part.
+- **packages/repomesh-cli/src/verify/key-window.mjs** and **verifiers/lib/key-window.mjs** changed together in 5 of 5 commits, and the repomesh-cli part and the verifiers part import each other.
+- **registry/scripts/build-trust.mjs** and **tools/verify-release.mjs** changed together in 5 of 5 commits, and the tools part imports the registry part.
+- **packages/repomesh-cli/src/remote-defaults.mjs** and **packages/repomesh-cli/src/verify/verify-release.mjs** changed together in 5 of 7 commits, inside the repomesh-cli part.
+- **packages/repomesh-cli/src/verify/key-window.mjs** and **packages/repomesh-cli/src/verify/verify-release.mjs** changed together in 5 of 7 commits, inside the repomesh-cli part.
+- **packages/repomesh-cli/src/verify/verify-release.mjs** and **registry/scripts/build-trust.mjs** changed together in 5 of 7 commits, though neither part imports the other.
 
 Confidence is low: fewer than 25 source files reach 10 revisions in the window.
 
@@ -136,12 +136,12 @@ Read those in order to follow one pull request end to end.
 ## What this map cannot see
 
 - 109 imports could not be resolved: `attestor/tests/emit-key-event.test.mjs` imports a path built at run time, twice; `packages/repomesh-cli/tests/anchor-leaf-window.test.mjs` imports a path built at run time; `packages/repomesh-cli/tests/anchor-prev-chain.test.mjs` imports a path built at run time, twice; and 104 more.
-- 8 writes and 39 reads use paths built at run time and are not named here.
+- 8 writes and 40 reads use paths built at run time and are not named here.
 - 23 writes go to places this repository does not track, so they are not listed as generated.
 - 57 writes and 178 reads go to a path their caller passes, not to this repository.
 - 2 writes and 11 reads go to the directory the command is run in (.repomesh-tmp, anchor/ and ledger/) or a path their caller passes, not to this repository.
 - 10 reads go to the directory the command is run in, not to this repository.
-- 1 read goes to a temporary directory, not to this repository.
+- 8 reads go to a temporary directory, not to this repository.
 - 23 commands are built at run time and not followed, 22 of them in tests.
 - Readers marked (found by text) come from scanning unparsed files.
 - Statistics confidence is low: fewer than 25 source files reach 10 revisions in the window.
