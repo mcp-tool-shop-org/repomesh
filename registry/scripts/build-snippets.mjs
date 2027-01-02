@@ -110,7 +110,7 @@ function buildSnippets() {
 
     const anchorKey = `${repo}@${entry.version}`;
     const anchorInfo = anchors.releaseAnchors?.[anchorKey] || null;
-    const isAnchored = !!anchorInfo;
+    const isAnchored = Boolean(anchorInfo?.txHash);
 
     const md = renderSnippet(repo, entry, { anchored: isAnchored, anchorInfo });
     fs.writeFileSync(outFile, md, "utf8");

@@ -202,8 +202,8 @@ describe("key revoke — compromise (contract §4.2, §8)", () => {
         revokedKeyId: "k1", reason: "compromise", timestamp: "2026-06-20T09:00:00Z",
         signingKeyId: "k2", signingKey: surviving.privatePem,
       });
-      // event omits invalidAfter (not supplied) but node.json defaults it to revokedAt.
-      assert.ok(!("invalidAfter" in res.event.key));
+      // Both event.key.invalidAfter and node.json default to revokedAt so validate-ledger §8.2 passes.
+      assert.equal(res.event.key.invalidAfter, "2026-06-20T09:00:00Z");
       const k1 = readNode(nodePath).maintainers.find((m) => m.keyId === "k1");
       assert.equal(k1.invalidAfter, "2026-06-20T09:00:00Z");
     } finally {

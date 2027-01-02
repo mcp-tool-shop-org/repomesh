@@ -19,7 +19,9 @@ import {
   buildDockerRunArgs,
   findPackedArtifacts,
   hashDirectory,
+  hashFileSafe,
   runOne,
+  scanNew,
 } from "../repro/scripts/verify-repro.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -411,6 +413,124 @@ describe("R13/R37 verify-repro runOne — offline DI coverage of pass, fail, war
       });
       assert.equal(r.result, "fail", "container-created symlink matching host file hash must FAIL CLOSED");
       assert.equal(r.details.reasonCode, "symlink-artifact-rejected");
+    } finally {
+      process.chdir(origCwd);
+    }
+  });
+
+  it("[03023a76] covers hashFileSafe rejection guards, exact-filename hash mismatch, git rev-parse failure, no-artifact-hashes, signing, scanNew, and CLI entrypoint", async () => {
+    const { spawnSync } = await import("node:child_process");
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "rm-r13-extra-"));
+    createdDirs.push(tmpDir);
+
+    // 1. hashFileSafe rejects non-regular files (directories) and files outside workDir
+    const subDir = path.join(tmpDir, "nested");
+    const outsideDir = path.join(tmpDir, "outside");
+    fs.mkdirSync(subDir, { recursive: true });
+    fs.mkdirSync(outsideDir, { recursive: true });
+    const outsideFile = path.join(outsideDir, "a.tgz");
+    fs.writeFileSync(outsideFile, "outside");
+    assert.throws(() => hashFileSafe(subDir, "sha256", tmpDir), /non-regular or symlinked/);
+    assert.throws(() => hashFileSafe(outsideFile, "sha256", subDir), /escaping build directory/);
+
+    // 2. Exact-filename hash mismatch branch + rev-parse failure branch + no-artifact-hashes + already-attested skip + signing
+    const { privateKey } = crypto.generateKeyPairSync("ed25519");
+    const privPem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
+    const keyFile = path.join(tmpDir, "repro.priv.pem");
+    fs.writeFileSync(keyFile, privPem, "utf8");
+
+    const fxExact = stageReproWorkspace({
+      artifacts: [{ name: "pkg-1.0.0.tgz", sha256: "e".repeat(64), uri: "https://example.com/pkg.tgz" }],
+    });
+    const outSigned = path.join(fxExact.dir, "signed.jsonl");
+    const origCwd = process.cwd();
+    process.chdir(fxExact.dir);
+    try {
+      // Exact-filename hash mismatch + sign: true
+      const rExactMismatch = await runOne({
+        repo: fxExact.repo,
+        version: fxExact.version,
+        sign: true,
+        keyId: "ci-repro-2026",
+        signingKeyPath: keyFile,
+        out: outSigned,
+        deps: {
+          isDockerAvailable: () => true,
+          execFileSync: (cmd, args) => {
+            if (cmd === "git" && args[0] === "clone") { fs.mkdirSync(args[args.length - 1], { recursive: true }); return ""; }
+            if (cmd === "git" && args.includes("rev-parse")) return `${COMMIT_40}\n`;
+            if (cmd === "docker") {
+              const cloneDir = args[args.indexOf("-v") + 1].replace(/:\/w$/, "");
+              fs.writeFileSync(path.join(cloneDir, "pkg-1.0.0.tgz"), Buffer.from("mismatched-bytes"));
+              return "";
+            }
+            return "";
+          },
+        },
+      });
+      assert.equal(rExactMismatch.result, "fail");
+      assert.equal(rExactMismatch.details.reasonCode, "hash-mismatch");
+      const signedEv = JSON.parse(fs.readFileSync(outSigned, "utf8").trim());
+      assert.equal(signedEv.signature.keyId, "ci-repro-2026");
+
+      // git rev-parse failure -> unscored build-or-clone-failed
+      const rRevErr = await runOne({
+        repo: fxExact.repo,
+        version: fxExact.version,
+        sign: false,
+        deps: {
+          isDockerAvailable: () => true,
+          execFileSync: (cmd, args) => {
+            if (cmd === "git" && args[0] === "clone") { fs.mkdirSync(args[args.length - 1], { recursive: true }); return ""; }
+            if (cmd === "git" && args.includes("rev-parse")) throw new Error("rev-parse failed");
+            return "";
+          },
+        },
+      });
+      assert.equal(rRevErr.result, "unscored");
+      assert.equal(rRevErr.details.reasonCode, "build-or-clone-failed");
+
+      // Missing release throws
+      await assert.rejects(() => runOne({ repo: "test-org/missing", version: "9.9.9", sign: false }), /No ReleasePublished/);
+
+      // Append repro attestation -> runOne skips, scanNew reports 0 targets
+      fs.appendFileSync(path.join(fxExact.dir, "ledger", "events", "events.jsonl"), JSON.stringify(signedEv) + "\n", "utf8");
+      const rSkip = await runOne({ repo: fxExact.repo, version: fxExact.version, sign: false });
+      assert.equal(rSkip.skipped, true);
+      const rScan0 = await scanNew({ sign: false });
+      assert.equal(rScan0.scanned, 0);
+    } finally {
+      process.chdir(origCwd);
+    }
+
+    // 3. Empty artifacts -> no-artifact-hashes unscored + scanNew picks it up + CLI entrypoint tests
+    const fxEmpty = stageReproWorkspace({ artifacts: [] });
+    process.chdir(fxEmpty.dir);
+    try {
+      const rEmpty = await runOne({ repo: fxEmpty.repo, version: fxEmpty.version, sign: false });
+      assert.equal(rEmpty.result, "unscored");
+      assert.equal(rEmpty.reason, "no-artifact-hashes");
+
+      const rScan1 = await scanNew({ sign: false });
+      assert.equal(rScan1.scanned, 1);
+      assert.equal(rScan1.results[0].reason, "no-artifact-hashes");
+
+      const scriptPath = path.join(REPO_ROOT, "verifiers", "repro", "scripts", "verify-repro.mjs");
+      const missingArgs = spawnSync(process.execPath, [scriptPath], { cwd: fxEmpty.dir, encoding: "utf8" });
+      assert.equal(missingArgs.status, 2);
+      assert.match(missingArgs.stderr, /Usage:/);
+
+      const cliSingle = spawnSync(
+        process.execPath,
+        [scriptPath, "--repo", fxEmpty.repo, "--version", fxEmpty.version],
+        { cwd: fxEmpty.dir, encoding: "utf8" },
+      );
+      assert.equal(cliSingle.status, 0, cliSingle.stderr);
+      assert.match(cliSingle.stdout, /no-artifact-hashes/);
+
+      const cliScan = spawnSync(process.execPath, [scriptPath, "--scan-new"], { cwd: fxEmpty.dir, encoding: "utf8" });
+      assert.equal(cliScan.status, 0, cliScan.stderr);
+      assert.match(cliScan.stdout, /1 release\(s\) verified/);
     } finally {
       process.chdir(origCwd);
     }

@@ -123,7 +123,8 @@ export async function init({ repo, profile, dir, keyId, secondKey, secondKeyId, 
 
   // 1. Generate keypair
   const keysDir = path.join(target, "repomesh-keys", `${org}-${repoName}`);
-  fs.mkdirSync(keysDir, { recursive: true });
+  fs.mkdirSync(keysDir, { recursive: true, mode: 0o700 });
+  try { fs.chmodSync(keysDir, 0o700); } catch { /* non-POSIX */ }
   const privatePath = path.join(keysDir, "private.pem");
   const publicPath = path.join(keysDir, "public.pem");
 
@@ -132,7 +133,8 @@ export async function init({ repo, profile, dir, keyId, secondKey, secondKeyId, 
     const { publicKey, privateKey } = crypto.generateKeyPairSync("ed25519");
     const privatePem = privateKey.export({ type: "pkcs8", format: "pem" });
     const publicPem = publicKey.export({ type: "spki", format: "pem" });
-    fs.writeFileSync(privatePath, privatePem, "utf8");
+    fs.writeFileSync(privatePath, privatePem, { encoding: "utf8", mode: 0o600 });
+    try { fs.chmodSync(privatePath, 0o600); } catch { /* non-POSIX */ }
     fs.writeFileSync(publicPath, publicPem, "utf8");
     if (!json) out(`\u2705 Generated Ed25519 keypair in ${keysDir}`);
   } catch (e) {

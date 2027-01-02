@@ -122,9 +122,9 @@ function main() {
       "utf8"
     );
 
-    // Anchored badge
+    // Anchored badge — require a real on-chain XRPL txHash (agrees with build-stats & build-pages).
     const anchorKey = `${repo}@${entry.version}`;
-    const isAnchored = !!anchors.releaseAnchors?.[anchorKey];
+    const isAnchored = Boolean(anchors.releaseAnchors?.[anchorKey]?.txHash);
     fs.writeFileSync(
       path.join(dir, "anchored.svg"),
       badge("anchored", isAnchored ? "YES" : "NO", isAnchored ? "#4c1" : "#9f9f9f"),

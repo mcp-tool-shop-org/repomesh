@@ -124,6 +124,67 @@ describe("emitKeyEvent revoke compromise (contract §4.2, §8)", () => {
     fs.rmSync(root, { recursive: true, force: true });
   });
 
+  it("[9bb87f62] defaults event.key.invalidAfter to timestamp when omitted and passes validate-ledger", async () => {
+    const { spawnSync } = await import("node:child_process");
+    const compromised = makeKeypair();
+    const surviving = makeKeypair();
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "rm-emit-val-"));
+    const nodeDir = path.join(root, "ledger", "nodes", "org", "app");
+    fs.mkdirSync(nodeDir, { recursive: true });
+    fs.mkdirSync(path.join(root, "ledger", "events"), { recursive: true });
+    fs.mkdirSync(path.join(root, "schemas"), { recursive: true });
+    for (const s of ["event.schema.json", "node.schema.json", "verifier.policy.schema.json"]) {
+      fs.copyFileSync(path.join(ROOT, "schemas", s), path.join(root, "schemas", s));
+    }
+    fs.copyFileSync(path.join(ROOT, "verifier.policy.json"), path.join(root, "verifier.policy.json"));
+    const nodePath = path.join(nodeDir, "node.json");
+    fs.writeFileSync(nodePath, JSON.stringify({
+      id: "org/app",
+      kind: "compute",
+      description: "Test app node",
+      provides: ["app.v1"],
+      consumes: [],
+      interfaces: [{ name: "app-cli", version: "v1", schemaPath: "./schemas/app.v1.json" }],
+      invariants: { deterministicBuild: true, signedReleases: true, semver: true, changelog: true },
+      maintainers: [
+        { name: "org", keyId: "k1", publicKey: compromised.publicPem, contact: "a@x.com" },
+        { name: "org", keyId: "k2", publicKey: surviving.publicPem, contact: "b@x.com" },
+      ],
+    }, null, 2) + "\n");
+
+    try {
+      const ts = new Date().toISOString();
+      const res = emit.emitKeyEvent({
+        action: "revoke",
+        repo: "org/app",
+        root,
+        revokedKeyId: "k1",
+        reason: "compromise",
+        timestamp: ts,
+        signingKeyId: "k2",
+        signingKey: surviving.privatePem,
+      });
+      assert.equal(res.event.key.invalidAfter, ts);
+      const k1 = readNode(nodePath).maintainers.find((m) => m.keyId === "k1");
+      assert.equal(k1.invalidAfter, ts);
+
+      const val = spawnSync(process.execPath, [path.join(ROOT, "ledger", "scripts", "validate-ledger.mjs")], {
+        env: {
+          ...process.env,
+          HEAD_LEDGER: res.eventsPath,
+          BASE_LEDGER: "",
+          REPOMESH_NODES_PATH: path.join(root, "ledger", "nodes"),
+          REPOMESH_MANIFESTS_PATH: path.join(root, "anchor", "xrpl", "manifests"),
+          REPOMESH_VERIFIER_POLICY_PATH: path.join(root, "verifier.policy.json"),
+        },
+        encoding: "utf8",
+      });
+      assert.equal(val.status, 0, `validate-ledger must accept default-invalidAfter compromise revocation:\n${val.stdout}\n${val.stderr}`);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it("--dry-run writes nothing", () => {
     const retiring = makeKeypair();
     const minted = makeKeypair();

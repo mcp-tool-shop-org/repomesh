@@ -40,9 +40,10 @@ export function buildKeyRotationEvent({ repo, retiringKeyId, newKeyId, newPublic
 }
 
 export function buildKeyRevocationEvent({ repo, revokedKeyId, reason, invalidAfter, timestamp }) {
+  const ts = timestamp || new Date().toISOString();
   const key = { action: "revoke", revokedKeyId, reason };
-  if (reason === "compromise" && invalidAfter) key.invalidAfter = invalidAfter;
-  return { type: "KeyRevocation", repo, timestamp: timestamp || new Date().toISOString(), key };
+  if (reason === "compromise") key.invalidAfter = invalidAfter || ts;
+  return { type: "KeyRevocation", repo, timestamp: ts, key };
 }
 
 export function applyRotationToNode(node, { retiringKeyId, newKeyId, newPublicKey, effectiveAt }) {
@@ -114,8 +115,9 @@ export function emitKeyEvent(opts) {
     if (!opts.revokedKeyId) throw new Error("revoke requires --revoked-key-id.");
     if (!opts.reason) throw new Error("revoke requires --reason <rotation|compromise|retirement>.");
     if (!["rotation", "compromise", "retirement"].includes(opts.reason)) throw new Error(`Invalid --reason "${opts.reason}".`);
-    unsigned = buildKeyRevocationEvent({ repo: opts.repo, revokedKeyId: opts.revokedKeyId, reason: opts.reason, invalidAfter: opts.invalidAfter, timestamp: now });
-    editedNode = applyRevocationToNode(node, { revokedKeyId: opts.revokedKeyId, reason: opts.reason, invalidAfter: opts.invalidAfter, revokedAt: now });
+    const effectiveInvalidAfter = opts.reason === "compromise" ? (opts.invalidAfter || now) : undefined;
+    unsigned = buildKeyRevocationEvent({ repo: opts.repo, revokedKeyId: opts.revokedKeyId, reason: opts.reason, invalidAfter: effectiveInvalidAfter, timestamp: now });
+    editedNode = applyRevocationToNode(node, { revokedKeyId: opts.revokedKeyId, reason: opts.reason, invalidAfter: effectiveInvalidAfter, revokedAt: now });
   }
 
   const privatePem = opts.signingKey

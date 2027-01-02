@@ -6,6 +6,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { checksForNode, lastRunForVerifier, buildVerifiers } from "../scripts/build-verifiers.mjs";
+import { buildTrust } from "../scripts/build-trust.mjs";
+import { buildAnchors, selectReleaseAnchors } from "../scripts/build-anchors.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, "..", "..");
@@ -89,5 +91,63 @@ describe("build-verifiers checks and lastRun attribution", () => {
     for (const v of out.verifiers) {
       assert.ok(v.checks.length > 0, `verifier ${v.id} must declare at least one check`);
     }
+  });
+
+  it("[e8895e7b] verifier coverage excludes non-release anchor entries and unscored checks, matching trust.json", () => {
+    const out = buildVerifiers({ root: REPO_ROOT, write: false });
+    const trust = buildTrust({ root: REPO_ROOT, write: false });
+
+    // Every (repo, version) in coverage must correspond to a real ReleasePublished in trust.json
+    const trustMap = new Map(trust.map((e) => [`${e.repo}@${e.version}`, e]));
+    let covCount = 0;
+    for (const [repo, versions] of Object.entries(out.coverage)) {
+      for (const [version, data] of Object.entries(versions)) {
+        covCount++;
+        assert.ok(!version.startsWith("0.0.0-"), `non-release anchor version leaked into coverage: ${repo}@${version}`);
+        const entry = trustMap.get(`${repo}@${version}`);
+        assert.ok(entry, `coverage entry ${repo}@${version} must exist in trust.json`);
+        for (const check of data.completed) {
+          assert.ok(
+            (entry.completedChecks || []).includes(check),
+            `${repo}@${version}: verifier index marked ${check} completed but trust.json did not`,
+          );
+        }
+      }
+    }
+    assert.equal(covCount, trust.length, "coverage entry count must match trust.json releases");
+  });
+
+  it("[30b49259] selectReleaseAnchors prioritizes on-chain XRPL txHash over alphabetically earlier unanchored manifests", () => {
+    const leaf = "a".repeat(64);
+    const events = [
+      {
+        type: "ReleasePublished",
+        repo: "acme/tool",
+        version: "1.0.0",
+        signature: { canonicalHash: leaf },
+      },
+    ];
+    const partitionLeaves = [
+      {
+        p: { partitionId: "2026-02-28", root: "1".repeat(64), manifestHash: "2".repeat(64), txHash: null, network: "testnet" },
+        leaves: new Set([leaf]),
+      },
+      {
+        p: { partitionId: "all", root: "3".repeat(64), manifestHash: "4".repeat(64), txHash: null, network: "testnet" },
+        leaves: new Set([leaf]),
+      },
+      {
+        p: { partitionId: "genesis", root: "1".repeat(64), manifestHash: "5".repeat(64), txHash: "ONCHAIN_TX_HASH", network: "testnet" },
+        leaves: new Set([leaf]),
+      },
+    ];
+    const selected = selectReleaseAnchors(events, partitionLeaves);
+    assert.equal(selected["acme/tool@1.0.0"].partitionId, "genesis");
+    assert.equal(selected["acme/tool@1.0.0"].txHash, "ONCHAIN_TX_HASH");
+
+    // Live repo check: anchored partitions (genesis/since:*) must not be shadowed by unanchored 2026-02-28/all
+    const live = buildAnchors({ root: REPO_ROOT, write: false });
+    const onChainMapped = Object.values(live.releaseAnchors).filter((r) => Boolean(r?.txHash));
+    assert.ok(onChainMapped.length > 0, "live repo releases covered by XRPL partitions must bind to their on-chain txHash");
   });
 });

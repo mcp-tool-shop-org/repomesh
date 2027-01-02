@@ -529,7 +529,7 @@ async function scanNew({ sign, keyId, signingKeyPath, out }) {
   return { scanned: targets.length, results };
 }
 
-export { runOne };
+export { runOne, hashFileSafe, scanNew };
 
 // --- main (only when invoked directly, not when imported by tests) ---
 function main() {
