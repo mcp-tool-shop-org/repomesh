@@ -16,7 +16,7 @@
 
 import crypto from "node:crypto";
 import { parseAnchorPartitionMeta } from "./anchor-notes.mjs";
-import { isBundledTrustedAnchorEvent } from "./key-window.mjs";
+import { createAnchorTrustContext, isBundledTrustedAnchorEvent } from "./key-window.mjs";
 
 const HEX64_RE = /^[0-9a-fA-F]{64}$/;
 const V2_LEAF_PREFIX = Buffer.from([0x00]);
@@ -78,7 +78,7 @@ function isLedgerAnchorEvent(ev) {
 
 // Resolve and cryptographically verify the exact ledger-order leaf slice committed by `meta`.
 // Returns { leaves, start, end, merkleRoot, algo } or null on any structural or Merkle mismatch.
-export function resolveVerifiedAnchorSlice(events, meta, leafHashes = null) {
+export function resolveVerifiedAnchorSlice(events, meta, leafHashes = null, firstIndexByLeaf = null) {
   if (!meta || typeof meta !== "object") return null;
   const range = meta.range;
   if (!Array.isArray(range) || range.length !== 2) return null;
@@ -90,7 +90,9 @@ export function resolveVerifiedAnchorSlice(events, meta, leafHashes = null) {
   if (typeof claimedRoot !== "string" || !HEX64_RE.test(claimedRoot)) return null;
 
   const hashes = leafHashes || (Array.isArray(events) ? events.map((e) => e?.signature?.canonicalHash) : []);
-  const start = hashes.indexOf(firstLeaf);
+  const start = firstIndexByLeaf instanceof Map
+    ? (firstIndexByLeaf.get(firstLeaf) ?? -1)
+    : hashes.indexOf(firstLeaf);
   if (start === -1) return null;
 
   const explicitCount = Number.isInteger(meta.count)
@@ -106,7 +108,8 @@ export function resolveVerifiedAnchorSlice(events, meta, leafHashes = null) {
     if (end >= hashes.length) return null;
     if (hashes[end] !== lastLeaf) return null;
   } else {
-    end = hashes.indexOf(lastLeaf, start);
+    const firstLast = firstIndexByLeaf instanceof Map ? firstIndexByLeaf.get(lastLeaf) : undefined;
+    end = firstLast !== undefined && firstLast >= start ? firstLast : hashes.indexOf(lastLeaf, start);
     if (end === -1 || end < start) return null;
   }
 
@@ -139,14 +142,37 @@ export function resolveVerifiedAnchorSlice(events, meta, leafHashes = null) {
 //   verifySignature(pem, ev) : boolean (optional; defaults to Ed25519 verify in key-window.mjs)
 export function buildVerifiedAnchorIndex(events, opts = {}) {
   const evs = Array.isArray(events) ? events : [];
-  const leafHashes = evs.map((e) => e?.signature?.canonicalHash);
+  const leafHashes = new Array(evs.length);
+  const firstIndexByLeaf = new Map();
+  for (let i = 0; i < evs.length; i++) {
+    const h = evs[i]?.signature?.canonicalHash;
+    leafHashes[i] = h;
+    if (typeof h === "string" && !firstIndexByLeaf.has(h)) {
+      firstIndexByLeaf.set(h, i);
+    }
+  }
   const trusted =
     opts.trustedAttestors instanceof Set
       ? opts.trustedAttestors
       : new Set(Array.isArray(opts.trustedAttestors) ? opts.trustedAttestors : []);
   const allowedKinds =
     opts.allowedAnchorKinds instanceof Set ? opts.allowedAnchorKinds : null;
-  const loadNode = typeof opts.loadNode === "function" ? opts.loadNode : () => null;
+  const rawLoadNode = typeof opts.loadNode === "function" ? opts.loadNode : () => null;
+  const nodeCache = new Map();
+  const loadNode = (repoId) => {
+    if (typeof repoId !== "string" || !repoId) return null;
+    if (nodeCache.has(repoId)) return nodeCache.get(repoId);
+    const node = rawLoadNode(repoId);
+    nodeCache.set(repoId, node);
+    return node;
+  };
+  const anchorTrustCtx = createAnchorTrustContext(evs, {
+    trustedAttestors: opts.trustedAttestors,
+    trustedRunAttestors: opts.trustedRunAttestors,
+    trustedPolicy: opts.trustedPolicy,
+    loadNode,
+    verifySignature: opts.verifySignature,
+  });
   const trustCache = new Map();
 
   function isTrustedAnchor(anchorEvent) {
@@ -154,12 +180,7 @@ export function buildVerifiedAnchorIndex(events, opts = {}) {
     if (trustCache.has(anchorEvent)) return trustCache.get(anchorEvent);
 
     const baseOk = isBundledTrustedAnchorEvent(anchorEvent, {
-      trustedAttestors: opts.trustedAttestors,
-      trustedRunAttestors: opts.trustedRunAttestors,
-      trustedPolicy: opts.trustedPolicy,
-      events: evs,
-      loadNode,
-      verifySignature: opts.verifySignature,
+      _anchorContext: anchorTrustCtx,
     });
     if (!baseOk) {
       trustCache.set(anchorEvent, false);
@@ -204,7 +225,7 @@ export function buildVerifiedAnchorIndex(events, opts = {}) {
 
     if (!isTrustedAnchor(ev)) continue;
 
-    const slice = resolveVerifiedAnchorSlice(evs, meta, leafHashes);
+    const slice = resolveVerifiedAnchorSlice(evs, meta, leafHashes, firstIndexByLeaf);
     if (!slice) continue;
 
     const record = { anchor: ev, meta, slice, anchorTime, ledgerIndex: i };

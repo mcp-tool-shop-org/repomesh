@@ -836,10 +836,16 @@ export async function verifyRelease({ repo, version, anchored, anchoredOrLocal, 
       if (a.type === "ledger.anchor") continue; // anchor handled separately
       let attResult = "unknown";
       for (const line of noteLines) {
-        const noteMatch = line.match(/^([^:]+):\s*(pass|warn|fail)/);
+        const noteMatch = line.match(/^([^:]+):\s*(pass|warn|fail|unscored)\b/);
         if (noteMatch && noteMatch[1].trim() === a.type) {
           attResult = noteMatch[2];
           break;
+        }
+      }
+      if (attResult === "unknown" && typeof a.uri === "string") {
+        const uriMatch = a.uri.match(/^repomesh:attestor:([^:]+):(pass|warn|fail|unscored)$/);
+        if (uriMatch && uriMatch[1] === a.type) {
+          attResult = uriMatch[2];
         }
       }
       attestTypes.add(a.type);
@@ -924,14 +930,35 @@ export async function verifyRelease({ repo, version, anchored, anchoredOrLocal, 
       gate.missing.push(type);
       continue;
     }
-    // Any selected result === fail → hard fail. Otherwise require at least one pass.
-    if (candidates.some(c => c.result === "fail")) {
-      gate.failed.push(type);
-    } else if (candidates.some(c => c.result === "pass")) {
-      gate.satisfied.push(type);
+    const quorum = Number.isInteger(checkPolicy?.quorum) && checkPolicy.quorum >= 1 ? checkPolicy.quorum : 1;
+    const conflictPolicy = checkPolicy?.conflictPolicy || "fail-wins";
+    let passCount = 0;
+    let warnCount = 0;
+    let failCount = 0;
+    let unscoredCount = 0;
+    let otherCount = 0;
+    for (const c of candidates) {
+      if (c.result === "fail") failCount++;
+      else if (c.result === "pass") passCount++;
+      else if (c.result === "warn") warnCount++;
+      else if (c.result === "unscored") unscoredCount++;
+      else otherCount++;
+    }
+    if (conflictPolicy === "quorum-pass") {
+      if (passCount >= quorum) gate.satisfied.push(type);
+      else if (failCount > 0) gate.failed.push(type);
+      else gate.missing.push(type);
+    } else if (conflictPolicy === "majority") {
+      const nonPassMax = Math.max(failCount, warnCount, unscoredCount, otherCount);
+      if (passCount > nonPassMax && passCount >= quorum) gate.satisfied.push(type);
+      else if (failCount > 0 && failCount >= passCount) gate.failed.push(type);
+      else gate.missing.push(type);
     } else {
-      // Only warn/unknown present — not satisfied.
-      gate.missing.push(type);
+      // Default: fail-wins (matches build-trust.mjs & published CLI: fail > unscored > warn > pass)
+      if (failCount > 0) gate.failed.push(type);
+      else if (unscoredCount > 0 || warnCount > 0) gate.missing.push(type);
+      else if (passCount >= quorum) gate.satisfied.push(type);
+      else gate.missing.push(type);
     }
   }
 

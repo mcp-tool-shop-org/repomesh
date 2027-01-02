@@ -800,10 +800,10 @@
             {
               "in": "checkSignatureChain",
               "kind": "catch",
-              "line": 388
+              "line": 410
             }
           ],
-          "hash": "19b1e8d20bb6f6e43fe9cf210c0c70ec0348bad1a940099426b8311ddd8fe54e",
+          "hash": "f06689050fb2bbd98a9b609774ace18bdb4d9cd50323a8e07d7486212d256c12",
           "importsFiles": [
             "verifiers/lib/anchor-index.mjs",
             "verifiers/lib/key-window.mjs",
@@ -858,7 +858,7 @@
             {
               "calls": [
                 {
-                  "line": 223,
+                  "line": 234,
                   "name": "buildVerifiedAnchorIndex",
                   "target": {
                     "file": "verifiers/lib/anchor-index.mjs"
@@ -873,6 +873,11 @@
             {
               "calls": [
                 {
+                  "line": 321,
+                  "name": "loadNode",
+                  "target": null
+                },
+                {
                   "line": 66,
                   "name": "parseRepoId",
                   "target": {
@@ -889,28 +894,33 @@
                   "via": "findNodeManifest"
                 },
                 {
-                  "line": 340,
+                  "line": 361,
+                  "name": "deriveConstraintsForRepo",
+                  "target": null
+                },
+                {
+                  "line": 362,
                   "name": "deriveKeyWindowConstraints",
                   "target": {
                     "file": "verifiers/lib/key-window.mjs"
                   }
                 },
                 {
-                  "line": 345,
+                  "line": 367,
                   "name": "mergeStricterWindow",
                   "target": {
                     "file": "verifiers/lib/key-window.mjs"
                   }
                 },
                 {
-                  "line": 346,
+                  "line": 368,
                   "name": "resolveTrustedSignatureTimeSync",
                   "target": {
                     "file": "verifiers/lib/key-window.mjs"
                   }
                 },
                 {
-                  "line": 347,
+                  "line": 369,
                   "name": "isKeyValidForSignature",
                   "target": {
                     "file": "verifiers/lib/key-window.mjs"
@@ -925,6 +935,12 @@
             {
               "calls": [
                 {
+                  "line": 321,
+                  "name": "loadNode",
+                  "target": null,
+                  "via": "checkSignatureChain"
+                },
+                {
                   "line": 66,
                   "name": "parseRepoId",
                   "target": {
@@ -941,7 +957,13 @@
                   "via": "findNodeManifest"
                 },
                 {
-                  "line": 340,
+                  "line": 361,
+                  "name": "deriveConstraintsForRepo",
+                  "target": null,
+                  "via": "checkSignatureChain"
+                },
+                {
+                  "line": 362,
                   "name": "deriveKeyWindowConstraints",
                   "target": {
                     "file": "verifiers/lib/key-window.mjs"
@@ -949,7 +971,7 @@
                   "via": "checkSignatureChain"
                 },
                 {
-                  "line": 345,
+                  "line": 367,
                   "name": "mergeStricterWindow",
                   "target": {
                     "file": "verifiers/lib/key-window.mjs"
@@ -957,7 +979,7 @@
                   "via": "checkSignatureChain"
                 },
                 {
-                  "line": 346,
+                  "line": 368,
                   "name": "resolveTrustedSignatureTimeSync",
                   "target": {
                     "file": "verifiers/lib/key-window.mjs"
@@ -965,7 +987,7 @@
                   "via": "checkSignatureChain"
                 },
                 {
-                  "line": 347,
+                  "line": 369,
                   "name": "isKeyValidForSignature",
                   "target": {
                     "file": "verifiers/lib/key-window.mjs"
@@ -983,14 +1005,21 @@
                 {
                   "inner": [
                     {
-                      "line": 202,
+                      "line": 169,
+                      "name": "createAnchorTrustContext",
+                      "target": {
+                        "file": "verifiers/lib/key-window.mjs"
+                      }
+                    },
+                    {
+                      "line": 223,
                       "name": "parseAnchorPartitionMeta",
                       "target": {
                         "file": "verifiers/lib/anchor-notes.mjs"
                       }
                     },
                     {
-                      "line": 156,
+                      "line": 182,
                       "name": "isBundledTrustedAnchorEvent",
                       "target": {
                         "file": "verifiers/lib/key-window.mjs"
@@ -998,12 +1027,18 @@
                       "via": "isTrustedAnchor"
                     }
                   ],
-                  "line": 223,
+                  "line": 234,
                   "name": "buildVerifiedAnchorIndex",
                   "target": {
                     "file": "verifiers/lib/anchor-index.mjs"
                   },
                   "via": "buildAttestorTimeCtx"
+                },
+                {
+                  "line": 321,
+                  "name": "loadNode",
+                  "target": null,
+                  "via": "checkSignatureChain"
                 },
                 {
                   "line": 66,
@@ -1022,7 +1057,13 @@
                   "via": "findNodeManifest"
                 },
                 {
-                  "line": 340,
+                  "line": 361,
+                  "name": "deriveConstraintsForRepo",
+                  "target": null,
+                  "via": "checkSignatureChain"
+                },
+                {
+                  "line": 362,
                   "name": "deriveKeyWindowConstraints",
                   "target": {
                     "file": "verifiers/lib/key-window.mjs"
@@ -1030,7 +1071,7 @@
                   "via": "checkSignatureChain"
                 },
                 {
-                  "line": 345,
+                  "line": 367,
                   "name": "mergeStricterWindow",
                   "target": {
                     "file": "verifiers/lib/key-window.mjs"
@@ -1052,7 +1093,7 @@
                       "via": "trustedAnchorForEv"
                     }
                   ],
-                  "line": 346,
+                  "line": 368,
                   "name": "resolveTrustedSignatureTimeSync",
                   "target": {
                     "file": "verifiers/lib/key-window.mjs"
@@ -1060,7 +1101,7 @@
                   "via": "checkSignatureChain"
                 },
                 {
-                  "line": 347,
+                  "line": 369,
                   "name": "isKeyValidForSignature",
                   "target": {
                     "file": "verifiers/lib/key-window.mjs"
@@ -1087,27 +1128,22 @@
             {
               "in": "applyRotationToNode",
               "kind": "throw",
-              "line": 52
+              "line": 53
             },
             {
               "in": "applyRotationToNode",
               "kind": "throw",
-              "line": 53
+              "line": 54
             },
             {
               "in": "applyRevocationToNode",
               "kind": "throw",
-              "line": 71
+              "line": 72
             },
             {
               "in": "nodeJsonPath",
               "kind": "throw",
-              "line": 80
-            },
-            {
-              "in": "emitKeyEvent",
-              "kind": "throw",
-              "line": 93
+              "line": 81
             },
             {
               "in": "emitKeyEvent",
@@ -1122,17 +1158,17 @@
             {
               "in": "emitKeyEvent",
               "kind": "throw",
-              "line": 98
+              "line": 96
             },
             {
               "in": "emitKeyEvent",
               "kind": "throw",
-              "line": 109
+              "line": 99
             },
             {
               "in": "emitKeyEvent",
               "kind": "throw",
-              "line": 114
+              "line": 110
             },
             {
               "in": "emitKeyEvent",
@@ -1147,15 +1183,20 @@
             {
               "in": "emitKeyEvent",
               "kind": "throw",
-              "line": 124
+              "line": 117
+            },
+            {
+              "in": "emitKeyEvent",
+              "kind": "throw",
+              "line": 126
             },
             {
               "in": "main",
               "kind": "catch",
-              "line": 204
+              "line": 206
             }
           ],
-          "hash": "d85fc786cc97ba37105a4f94d532e2b790c243ece076b56eef2baa4d7bfd7a2b",
+          "hash": "11326e8509d582fde7602f85cc71f4a24f986cd3a4f766e7b91d610cdd461d2c",
           "importsFiles": [
             "verifiers/lib/common.mjs",
             "verifiers/lib/path-safety.mjs"
@@ -1163,13 +1204,14 @@
           "path": "attestor/scripts/emit-key-event.mjs"
         },
         {
-          "hash": "d476b3f3594a13704658d41e4bb633b64f1fb057c14d73e2c3707f194ff0008a",
+          "hash": "7006105f2dfc421534c53b6c6faa999a36f9f1048e3bb3f6f2783c8191cccf02",
           "names": [
             "verifiers/lib/common.mjs"
           ],
           "path": "attestor/tests/emit-key-event.test.mjs",
           "spawns": [
-            "attestor/scripts/emit-key-event.mjs"
+            "attestor/scripts/emit-key-event.mjs",
+            "ledger/scripts/validate-ledger.mjs"
           ],
           "testFramework": "node --test"
         },
@@ -1245,7 +1287,7 @@
       "origin": "authored",
       "outsidePlaces": [
         {
-          "reads": 7,
+          "reads": 9,
           "where": [
             "caller"
           ],
@@ -1260,13 +1302,13 @@
           "writes": 1
         }
       ],
-      "outsideReads": 10,
+      "outsideReads": 12,
       "outsideWrites": 3,
       "role": "code",
       "testRunners": [
         "node --test"
       ],
-      "testedBy": 9,
+      "testedBy": 10,
       "unresolvedNamed": [
         {
           "path": "attestor/tests/emit-key-event.test.mjs",
@@ -2081,7 +2123,7 @@
       "testRunners": [
         "node --test"
       ],
-      "testedBy": 28,
+      "testedBy": 31,
       "unresolvedSites": 0
     },
     {
@@ -2117,7 +2159,7 @@
               "line": 87
             }
           ],
-          "hash": "43778dce6e3df41e612ed0ffe07bf6de58dd771b7988ee957c4718cc5673f9c7",
+          "hash": "c6fa7d5c9e69be6210d6ca4dafe65bfd97b21fa61d6a9d29e469c116a3f2cde9",
           "path": "pages/build-metrics.mjs",
           "sequences": []
         },
@@ -2498,7 +2540,7 @@
       "unresolvedSites": 0
     },
     {
-      "dynamicReads": 11,
+      "dynamicReads": 7,
       "dynamicSpawns": 5,
       "dynamicSpawnsInTests": 5,
       "dynamicWrites": 3,
@@ -2506,11 +2548,11 @@
       "externals": 0,
       "files": [
         {
-          "hash": "c9b7efdebd3f7446c6f1e7a4b6a85e22c7882e7cb85b816ceefc12f27f1fbca8",
+          "hash": "5737bcf9561eaf4462e5f46aac555357aa54643b163c94fc36abba9dfd012da6",
           "path": "registry/anchors.json"
         },
         {
-          "hash": "15457b925d68b20b97447444f571704e2eaf2aea8f7dd2f8bdd842b1b08bc376",
+          "hash": "bbf3f07d71eb4eb6f845f31982bd67a6249ab1941f41de3c534403983ed65757",
           "path": "registry/badges/mcp-tool-shop-org/repomesh/anchored.svg"
         },
         {
@@ -2546,15 +2588,42 @@
           "path": "registry/nodes.json"
         },
         {
-          "entry": "readEvents",
+          "entry": "buildAnchors",
           "entryRule": 1,
-          "hash": "a7e2f83556853cd620956da1c91f93ff61e3087a18a14fc1034a47f48cdfb416",
+          "exports": [
+            "buildAnchors",
+            "selectReleaseAnchors"
+          ],
+          "hash": "f776a451b7d09b9325e44fb3fe9b4977e52508457134186848a5b35e1705ac99",
           "importsFiles": [
             "verifiers/lib/anchor-notes.mjs",
             "verifiers/lib/common.mjs"
           ],
           "path": "registry/scripts/build-anchors.mjs",
-          "sequences": []
+          "sequences": [
+            {
+              "calls": [
+                {
+                  "line": 97,
+                  "name": "parseAnchorPartitionMeta",
+                  "target": {
+                    "file": "verifiers/lib/anchor-notes.mjs"
+                  }
+                },
+                {
+                  "line": 153,
+                  "name": "writeJsonAtomic",
+                  "target": {
+                    "file": "verifiers/lib/common.mjs"
+                  }
+                }
+              ],
+              "exported": true,
+              "invokedAtTopLevel": true,
+              "isDefaultExport": false,
+              "name": "buildAnchors"
+            }
+          ]
         },
         {
           "entry": "main",
@@ -2580,7 +2649,7 @@
               "line": 86
             }
           ],
-          "hash": "46af2de57400afae13e4224561ffd7d49a8d9d21afbd028aa9878fbf0486ba10",
+          "hash": "cb5fc129c8fa59ec0d4de1dd2717273725d073d36df2ea466e012761c778df39",
           "importsFiles": [
             "registry/scripts/build-trust.mjs",
             "verifiers/lib/path-safety.mjs"
@@ -2803,7 +2872,7 @@
               "line": 86
             }
           ],
-          "hash": "adcce9704a7aa65942afb7db96318c9543bdc656d7da3a53ee82274ccd3e6ad8",
+          "hash": "e36f979fce903b93b96ab3e0183f9b8ec1783b708c5a37cb6bb65dcd1e965185",
           "importsFiles": [
             "verifiers/lib/path-safety.mjs"
           ],
@@ -2841,6 +2910,7 @@
             "buildTrust",
             "integrityVerdict",
             "isAuthorizedUriVerdict",
+            "resolveConsensus",
             "validateOverrides"
           ],
           "failurePaths": [
@@ -2896,15 +2966,15 @@
             {
               "in": "buildTrust",
               "kind": "catch",
-              "line": 788
+              "line": 810
             },
             {
               "in": "buildTrust",
               "kind": "catch",
-              "line": 822
+              "line": 844
             }
           ],
-          "hash": "1c67683c433e2835362b67966803086e098a8d4d325ca55bc3076dd0024092ae",
+          "hash": "0df2f1267e56d8a31935a06eab64d5b4dd4b0219ef19e261bb2b33a46131472e",
           "importsFiles": [
             "ledger/scripts/canonicalize.mjs",
             "verifiers/lib/anchor-index.mjs",
@@ -3220,7 +3290,7 @@
                   }
                 }
               ],
-              "exported": false,
+              "exported": true,
               "invokedAtTopLevel": false,
               "isDefaultExport": false,
               "name": "resolveConsensus"
@@ -3228,7 +3298,7 @@
             {
               "calls": [
                 {
-                  "line": 563,
+                  "line": 585,
                   "name": "enforceProfileOverrideStrictness",
                   "target": {
                     "file": "verifiers/lib/profile-resolver.mjs"
@@ -3243,28 +3313,28 @@
             {
               "calls": [
                 {
-                  "line": 639,
+                  "line": 661,
                   "name": "integrityCheckWeights",
                   "target": {
                     "file": "verifiers/lib/policy.mjs"
                   }
                 },
                 {
-                  "line": 641,
+                  "line": 663,
                   "name": "assuranceWeights",
                   "target": {
                     "file": "verifiers/lib/policy.mjs"
                   }
                 },
                 {
-                  "line": 642,
+                  "line": 664,
                   "name": "attestorGatedIntegrity",
                   "target": {
                     "file": "verifiers/lib/policy.mjs"
                   }
                 },
                 {
-                  "line": 643,
+                  "line": 665,
                   "name": "scoreableResults",
                   "target": {
                     "file": "verifiers/lib/policy.mjs"
@@ -3279,14 +3349,21 @@
                 {
                   "inner": [
                     {
-                      "line": 202,
+                      "line": 169,
+                      "name": "createAnchorTrustContext",
+                      "target": {
+                        "file": "verifiers/lib/key-window.mjs"
+                      }
+                    },
+                    {
+                      "line": 223,
                       "name": "parseAnchorPartitionMeta",
                       "target": {
                         "file": "verifiers/lib/anchor-notes.mjs"
                       }
                     },
                     {
-                      "line": 156,
+                      "line": 182,
                       "name": "isBundledTrustedAnchorEvent",
                       "target": {
                         "file": "verifiers/lib/key-window.mjs"
@@ -3384,14 +3461,14 @@
                   "via": "verifyEventSignature"
                 },
                 {
-                  "line": 758,
+                  "line": 780,
                   "name": "canNodeSignAttestations",
                   "target": {
                     "file": "verifiers/lib/policy.mjs"
                   }
                 },
                 {
-                  "line": 771,
+                  "line": 793,
                   "name": "selectLatestVerdictPerSigner",
                   "target": {
                     "file": "verifiers/lib/key-window.mjs"
@@ -3406,7 +3483,7 @@
                   "via": "isAuthorizedUriVerdict"
                 },
                 {
-                  "line": 812,
+                  "line": 834,
                   "name": "selectLatestVerdictPerSigner",
                   "target": {
                     "file": "verifiers/lib/key-window.mjs"
@@ -3516,7 +3593,7 @@
                   "via": "loadRepoOverrides"
                 },
                 {
-                  "line": 563,
+                  "line": 585,
                   "name": "enforceProfileOverrideStrictness",
                   "target": {
                     "file": "verifiers/lib/profile-resolver.mjs"
@@ -3542,65 +3619,140 @@
           ],
           "failurePaths": [
             {
-              "in": "loadRepoProfile",
+              "in": "resolveAssuranceCheckList",
               "kind": "catch",
-              "line": 94
-            },
-            {
-              "in": "loadRepoProfile",
-              "kind": "catch",
-              "line": 98
-            },
-            {
-              "in": "loadProfileDef",
-              "kind": "catch",
-              "line": 106
-            },
-            {
-              "in": "loadProfileDef",
-              "kind": "catch",
-              "line": 110
+              "line": 29
             }
           ],
-          "hash": "59abac887d1cd530fe94dd8446e0edd679ba8f7429a8b54c08942eb9dd1ea0bc",
+          "hash": "9695865995d16cd4ba52b1e10abbf0e6be7f1c55e4d85dda2ae879e60ecc87ae",
           "importsFiles": [
-            "verifiers/lib/path-safety.mjs"
+            "registry/scripts/build-trust.mjs",
+            "verifiers/lib/policy.mjs"
           ],
           "path": "registry/scripts/build-verifiers.mjs",
           "sequences": [
             {
               "calls": [
                 {
-                  "line": 90,
-                  "name": "isValidRepoId",
+                  "line": 27,
+                  "name": "assuranceWeights",
                   "target": {
-                    "file": "verifiers/lib/path-safety.mjs"
+                    "file": "verifiers/lib/policy.mjs"
+                  }
+                }
+              ],
+              "exported": false,
+              "invokedAtTopLevel": false,
+              "isDefaultExport": false,
+              "name": "resolveAssuranceCheckList"
+            },
+            {
+              "calls": [
+                {
+                  "line": 27,
+                  "name": "assuranceWeights",
+                  "target": {
+                    "file": "verifiers/lib/policy.mjs"
                   },
-                  "via": "loadRepoProfile"
+                  "via": "resolveAssuranceCheckList"
                 },
                 {
-                  "line": 93,
-                  "name": "resolveNodeFile",
+                  "inner": [
+                    {
+                      "line": 661,
+                      "name": "integrityCheckWeights",
+                      "target": {
+                        "file": "verifiers/lib/policy.mjs"
+                      }
+                    },
+                    {
+                      "line": 663,
+                      "name": "assuranceWeights",
+                      "target": {
+                        "file": "verifiers/lib/policy.mjs"
+                      }
+                    },
+                    {
+                      "line": 664,
+                      "name": "attestorGatedIntegrity",
+                      "target": {
+                        "file": "verifiers/lib/policy.mjs"
+                      }
+                    },
+                    {
+                      "line": 665,
+                      "name": "scoreableResults",
+                      "target": {
+                        "file": "verifiers/lib/policy.mjs"
+                      }
+                    },
+                    {
+                      "line": 478,
+                      "name": "nodeKindsForEvent",
+                      "target": null,
+                      "via": "buildTimeCtx"
+                    },
+                    {
+                      "line": 474,
+                      "name": "buildVerifiedAnchorIndex",
+                      "target": {
+                        "file": "verifiers/lib/anchor-index.mjs"
+                      },
+                      "via": "buildTimeCtx"
+                    },
+                    {
+                      "line": 185,
+                      "name": "canonicalizeForHash",
+                      "target": {
+                        "file": "ledger/scripts/canonicalize.mjs"
+                      },
+                      "via": "computeCanonicalHash"
+                    },
+                    {
+                      "line": 371,
+                      "name": "nodeKindsForEvent",
+                      "target": null,
+                      "via": "verifyEventSignature"
+                    },
+                    {
+                      "line": 308,
+                      "name": "canNodeSignAttestations",
+                      "target": {
+                        "file": "verifiers/lib/policy.mjs"
+                      },
+                      "via": "resolveTrustedKey"
+                    },
+                    {
+                      "line": 279,
+                      "name": "isValidRepoId",
+                      "target": {
+                        "file": "verifiers/lib/path-safety.mjs"
+                      },
+                      "via": "resolveRepoBoundKey"
+                    },
+                    {
+                      "line": 252,
+                      "name": "resolveNodeFile",
+                      "target": {
+                        "file": "verifiers/lib/path-safety.mjs"
+                      },
+                      "via": "loadCachedNodeManifest"
+                    },
+                    {
+                      "line": 397,
+                      "name": "resolveTrustedSignatureTimeSync",
+                      "target": {
+                        "file": "verifiers/lib/key-window.mjs"
+                      },
+                      "via": "verifyEventSignature"
+                    }
+                  ],
+                  "innerTruncated": true,
+                  "line": 107,
+                  "name": "buildTrust",
                   "target": {
-                    "file": "verifiers/lib/path-safety.mjs"
-                  },
-                  "via": "loadRepoProfile"
-                },
-                {
-                  "line": 102,
-                  "name": "isValidProfileId",
-                  "target": {
-                    "file": "verifiers/lib/path-safety.mjs"
-                  },
-                  "via": "loadProfileDef"
-                },
-                {
-                  "line": 105,
-                  "name": "resolveProfileFile",
-                  "target": {
-                    "file": "verifiers/lib/path-safety.mjs"
-                  },
-                  "via": "loadProfileDef"
+                    "file": "registry/scripts/build-trust.mjs"
+                  }
                 }
               ],
               "exported": true,
@@ -3631,11 +3783,11 @@
           "path": "registry/scripts/verify-trust.mjs"
         },
         {
-          "hash": "07f7c27a669dbbe2e0e29ab1842e8e4e28136e9bcb8e3b861ac99df5194bf37c",
+          "hash": "1ec749fe87eb17c3f38a5942a12be8bff0927cdbdcc655797b8ef7afddf16648",
           "path": "registry/snippets/mcp-tool-shop-org/repomesh.md"
         },
         {
-          "hash": "7431a22e99b667873a00a1e7e26f28bf069bedd9842e8b6214e8c0800e260f07",
+          "hash": "de40c2e4ac04a83d2bce3eb79674f9c85b41a7ad188c7a36101b0f2c419200c5",
           "path": "registry/snippets/mcp-tool-shop-org/shipcheck.md"
         },
         {
@@ -3648,8 +3800,15 @@
           "testFramework": "node --test"
         },
         {
-          "hash": "2f405291f6610081ed675aaebca69094ff2a7a5688a887a57fde3c122abc8a99",
+          "hash": "66f19ed95159dbf0488aae88a13161d83c245256bc9b7563372465df28819702",
+          "importOrder": [
+            "registry/scripts/build-verifiers.mjs",
+            "registry/scripts/build-trust.mjs",
+            "registry/scripts/build-anchors.mjs"
+          ],
           "importsFiles": [
+            "registry/scripts/build-anchors.mjs",
+            "registry/scripts/build-trust.mjs",
             "registry/scripts/build-verifiers.mjs"
           ],
           "path": "registry/tests/build-verifiers.test.mjs",
@@ -3819,11 +3978,19 @@
           "testFramework": "node --test"
         },
         {
+          "hash": "66a2d7f6d496ad7f4b5fb5c817f90df229c26d037ecf366e2aa331b69ae285ef",
+          "importsFiles": [
+            "registry/scripts/build-trust.mjs"
+          ],
+          "path": "registry/tests/wave-as-policy-parity.test.mjs",
+          "testFramework": "node --test"
+        },
+        {
           "hash": "90156d962a545c411bdbdb28ec46b459dc3fdcbe6d0629470094a6a02ff10d14",
           "path": "registry/trust.json"
         },
         {
-          "hash": "f2a7b12c3d158b577b2a0da0f7f57b879ec447d3412bdbce91e1328ace86556a",
+          "hash": "28855045be002419baefc0965be5aa435df2546a9e273f86f9ea178ceacfa6b2",
           "path": "registry/verifiers.json"
         }
       ],
@@ -3847,7 +4014,7 @@
       "testRunners": [
         "node --test"
       ],
-      "testedBy": 33,
+      "testedBy": 34,
       "unresolvedNamed": [
         {
           "path": "registry/scripts/verify-trust.mjs",
@@ -4186,20 +4353,30 @@
             {
               "in": "init",
               "kind": "catch",
-              "line": 138
+              "line": 127
             },
             {
               "in": "init",
               "kind": "catch",
-              "line": 153
+              "line": 137
             },
             {
               "in": "init",
               "kind": "catch",
-              "line": 210
+              "line": 140
+            },
+            {
+              "in": "init",
+              "kind": "catch",
+              "line": 155
+            },
+            {
+              "in": "init",
+              "kind": "catch",
+              "line": 212
             }
           ],
-          "hash": "ea9203e7ae332c538da9d3bf879413d8e49c66678d2e06e4963e42fd015ec0c5",
+          "hash": "89a24ecadd481a0d630c0b8c80057b1bdf31e79481afc2353c11acb3e3c57adf",
           "importNames": [
             {
               "form": "import",
@@ -4297,90 +4474,90 @@
             {
               "in": "applyRotationToNode",
               "kind": "throw",
-              "line": 96
+              "line": 98
             },
             {
               "in": "applyRotationToNode",
               "kind": "throw",
-              "line": 102
+              "line": 104
             },
             {
               "in": "applyRevocationToNode",
               "kind": "throw",
-              "line": 127
+              "line": 129
             },
             {
               "in": "nodeJsonPath",
               "kind": "throw",
-              "line": 149
+              "line": 151
             },
             {
               "in": "readNode",
               "kind": "throw",
-              "line": 164
+              "line": 166
             },
             {
               "in": "readNode",
               "kind": "catch",
-              "line": 171
+              "line": 173
             },
             {
               "in": "readNode",
               "kind": "throw",
-              "line": 172
+              "line": 174
             },
             {
               "in": "loadSigningKey",
               "kind": "throw",
-              "line": 181
+              "line": 183
             },
             {
               "in": "loadSigningKey",
               "kind": "throw",
-              "line": 186
+              "line": 188
             },
             {
               "in": "keyCommand",
               "kind": "throw",
-              "line": 210
+              "line": 212
             },
             {
               "in": "keyCommand",
               "kind": "throw",
-              "line": 213
+              "line": 215
             },
             {
               "in": "keyCommand",
               "kind": "throw",
-              "line": 217
+              "line": 219
             },
             {
               "in": "keyCommand",
               "kind": "throw",
-              "line": 233
+              "line": 235
             },
             {
               "in": "keyCommand",
               "kind": "throw",
-              "line": 238
+              "line": 240
             },
             {
               "in": "keyCommand",
               "kind": "throw",
-              "line": 244
-            },
-            {
-              "in": "keyCommand",
-              "kind": "throw",
-              "line": 245
+              "line": 246
             },
             {
               "in": "keyCommand",
               "kind": "throw",
               "line": 247
+            },
+            {
+              "in": "keyCommand",
+              "kind": "throw",
+              "line": 249
             }
           ],
-          "hash": "0e1107bf57fbce1bb867021bfa2ae756a0e049626f7ae95e83ac8d132f51f63f",
+          "hash": "b7aec51c235b95f565c1393f5703f664582456a2abf6f50bd4028d6dbd526a5f",
           "importsFiles": [
             "packages/repomesh-cli/src/verify/canonicalize.mjs"
           ],
@@ -4513,6 +4690,7 @@
         {
           "exports": [
             "__deriveLegacyForTests",
+            "createAnchorTrustContext",
             "deriveKeyWindowConstraints",
             "isBundledTrustedAnchorEvent",
             "isKeyValidForSignature",
@@ -4532,15 +4710,15 @@
             {
               "in": "hasMatchingCanonicalHash",
               "kind": "catch",
-              "line": 605
+              "line": 595
             },
             {
-              "in": "isBundledTrustedAnchorEvent",
+              "in": "createAnchorTrustContext",
               "kind": "catch",
-              "line": 636
+              "line": 723
             }
           ],
-          "hash": "af02791964324afea927a14fd540c68acf4d97b74bbd70c549271be2ad5e008d",
+          "hash": "f9daf167429d37f6fdfb92889bebda807c1ef1f5e76c22d28fef45f79b7dc2de",
           "path": "packages/repomesh-cli/src/verify/key-window.mjs"
         },
         {
@@ -4946,15 +5124,15 @@
             {
               "in": "computeVerifyResult",
               "kind": "catch",
-              "line": 1488
+              "line": 1514
             },
             {
               "in": "computeVerifyResult",
               "kind": "catch",
-              "line": 1518
+              "line": 1544
             }
           ],
-          "hash": "8dfb886cadc4096e8cb4fcce14813f5af026c31cdf584b1fdebc2f22ce678a7d",
+          "hash": "8f75b790e494bf9b18f87a39f26088a1affc36b6853115d78c8101d3e308eae8",
           "importOrder": [
             "packages/repomesh-cli/src/log.mjs",
             "packages/repomesh-cli/src/mode.mjs",
@@ -4986,7 +5164,7 @@
           "path": "packages/repomesh-cli/src/verify/verify-release.mjs"
         },
         {
-          "hash": "d8f7bf3904961e1057f3fe846343655eb2fe743d00f4ca70c9f9147f9b184a98",
+          "hash": "07cb43a4263c4aaae2468f2e8f1942de9327e82b0eaa8cd2dc3210346b3d4cb2",
           "path": "packages/repomesh-cli/templates/repomesh-broadcast.yml"
         },
         {
@@ -5148,7 +5326,7 @@
           "testFramework": "node --test"
         },
         {
-          "hash": "078a2214cb4cb0c9858f3aee7611c4a77063c18d07e13fd9106f2293bcb336b4",
+          "hash": "768b44c082511a6bb33c8249bd5966a949b8d9c967feda3e6bcb11d60d17aa81",
           "importOrder": [
             "packages/repomesh-cli/src/init.mjs",
             "packages/repomesh-cli/src/doctor.mjs",
@@ -5186,7 +5364,7 @@
           "testFramework": "node --test"
         },
         {
-          "hash": "62222a2fb7148bd17cbe1e643c267253cede9539b870961ca7bee3ca92fe4a47",
+          "hash": "800baafec0d4fb50d0433b48f18d3942ad3d5759f7dc3b64ffd0f76c3d150df3",
           "names": [
             "packages/repomesh-cli/src/key/rotate-revoke.mjs"
           ],
@@ -5423,6 +5601,19 @@
           "testFramework": "node --test"
         },
         {
+          "hash": "bf36596af7cd7c3a1a7f5d13f2cb135e72f1103e912a6f3c86d1490616a4a8f7",
+          "importOrder": [
+            "packages/repomesh-cli/src/verify/verify-release.mjs",
+            "packages/repomesh-cli/src/verify/canonicalize.mjs"
+          ],
+          "importsFiles": [
+            "packages/repomesh-cli/src/verify/canonicalize.mjs",
+            "packages/repomesh-cli/src/verify/verify-release.mjs"
+          ],
+          "path": "packages/repomesh-cli/tests/wave-as-policy-parity.test.mjs",
+          "testFramework": "node --test"
+        },
+        {
           "hash": "d40e70bf3d8e269f10798dfebd8b30cdc25be8b9ffe32347ef1d2ad5fa81f7c6",
           "importOrder": [
             "packages/repomesh-cli/src/verify/canonicalize.mjs",
@@ -5451,7 +5642,7 @@
       "origin": "mixed",
       "outsidePlaces": [
         {
-          "reads": 56,
+          "reads": 60,
           "where": [
             "caller"
           ],
@@ -5481,13 +5672,13 @@
           "writes": 0
         }
       ],
-      "outsideReads": 63,
+      "outsideReads": 67,
       "outsideWrites": 17,
       "role": "code",
       "testRunners": [
         "node --test"
       ],
-      "testedBy": 40,
+      "testedBy": 41,
       "unresolvedNamed": [
         {
           "path": "packages/repomesh-cli/tests/anchor-leaf-window.test.mjs",
@@ -6831,24 +7022,24 @@
             {
               "in": "verifyRelease",
               "kind": "catch",
-              "line": 1049
+              "line": 1076
             },
             {
               "in": "verifyRelease",
               "kind": "catch",
-              "line": 1091
+              "line": 1118
             },
             {
               "in": "verifyRelease",
               "kind": "catch",
-              "line": 1106
+              "line": 1133
             }
           ],
-          "hash": "e8ce5a56977b20f7794095da15586dd78e2962390179f3f86c414838366892b7",
+          "hash": "627aac8cec3155dae42c3b1fffb4279fcbaee1eccc956b396bb7e920be385ce3",
           "importNames": [
             {
               "form": "dynamic",
-              "line": 1205,
+              "line": 1232,
               "names": [
                 {
                   "name": "*"
@@ -6972,10 +7163,10 @@
             {
               "in": "resolveVerifiedAnchorSlice",
               "kind": "catch",
-              "line": 123
+              "line": 126
             }
           ],
-          "hash": "4a24e5e3f99c1cce02067f7e053634e0089fe5c141735ddfcdefb31136c2f08c",
+          "hash": "fe01c6006cf8ee21bd4dde019f0ec007f55f06e3ff1f2a6c675e0ff90f55c0a0",
           "importsFiles": [
             "verifiers/lib/anchor-notes.mjs",
             "verifiers/lib/key-window.mjs"
@@ -6985,14 +7176,21 @@
             {
               "calls": [
                 {
-                  "line": 202,
+                  "line": 169,
+                  "name": "createAnchorTrustContext",
+                  "target": {
+                    "file": "verifiers/lib/key-window.mjs"
+                  }
+                },
+                {
+                  "line": 223,
                   "name": "parseAnchorPartitionMeta",
                   "target": {
                     "file": "verifiers/lib/anchor-notes.mjs"
                   }
                 },
                 {
-                  "line": 156,
+                  "line": 182,
                   "name": "isBundledTrustedAnchorEvent",
                   "target": {
                     "file": "verifiers/lib/key-window.mjs"
@@ -7448,6 +7646,7 @@
           "entryRule": 4,
           "exports": [
             "__deriveLegacyForTests",
+            "createAnchorTrustContext",
             "deriveKeyWindowConstraints",
             "isBundledTrustedAnchorEvent",
             "isKeyValidForSignature",
@@ -7467,15 +7666,15 @@
             {
               "in": "hasMatchingCanonicalHash",
               "kind": "catch",
-              "line": 605
+              "line": 595
             },
             {
-              "in": "isBundledTrustedAnchorEvent",
+              "in": "createAnchorTrustContext",
               "kind": "catch",
-              "line": 636
+              "line": 723
             }
           ],
-          "hash": "af02791964324afea927a14fd540c68acf4d97b74bbd70c549271be2ad5e008d",
+          "hash": "f9daf167429d37f6fdfb92889bebda807c1ef1f5e76c22d28fef45f79b7dc2de",
           "path": "verifiers/lib/key-window.mjs",
           "sequences": [
             {
@@ -7550,6 +7749,24 @@
               "invokedAtTopLevel": false,
               "isDefaultExport": false,
               "name": "resolveTrustedSignatureTime"
+            },
+            {
+              "calls": [
+                {
+                  "line": 831,
+                  "name": "findAnchorIndex",
+                  "target": null
+                },
+                {
+                  "line": 844,
+                  "name": "getRepoHistory",
+                  "target": null
+                }
+              ],
+              "exported": true,
+              "invokedAtTopLevel": false,
+              "isDefaultExport": false,
+              "name": "isBundledTrustedAnchorEvent"
             }
           ]
         },
@@ -7966,7 +8183,7 @@
               "line": 69
             }
           ],
-          "hash": "9b1ebad4d29c0db753d5d59d7c248a9e45546d81144bfade41a77afdae532152",
+          "hash": "f676fc521b6d2366d2ff3a67272f5cf44216f85c632d74a41fa9d4f73defe469",
           "importsFiles": [
             "verifiers/lib/path-safety.mjs"
           ],
@@ -8892,10 +9109,12 @@
             "buildDockerRunArgs",
             "findPackedArtifacts",
             "hashDirectory",
+            "hashFileSafe",
             "isBuildCommandAllowed",
             "isCommitMatching",
             "isPinnedDockerImage",
-            "runOne"
+            "runOne",
+            "scanNew"
           ],
           "failurePaths": [
             {
@@ -8989,7 +9208,7 @@
               "line": 486
             }
           ],
-          "hash": "fcacd288c195f91b4157a7b31dcb1960ce2425aafec24ccad2cd13a422523512",
+          "hash": "1232d6e25f8d25cfd6a9b5a914268de1f40c45566b0d7d40415dcce6f645a919",
           "importsFiles": [
             "verifiers/lib/common.mjs",
             "verifiers/lib/path-safety.mjs"
@@ -9404,7 +9623,7 @@
                   "via": "runOne"
                 }
               ],
-              "exported": false,
+              "exported": true,
               "invokedAtTopLevel": false,
               "isDefaultExport": false,
               "name": "scanNew",
@@ -10562,11 +10781,14 @@
           "testFramework": "node --test"
         },
         {
-          "hash": "1a7f21ef30c9327984e417ad3d982f659a6c1cf0a41193692a8fc655f13d63fb",
+          "hash": "27bfab3920ad55fa3e3b7224974d08c60b3d400b954f9b1e88b7640ef0db74d1",
           "importsFiles": [
             "verifiers/repro/scripts/verify-repro.mjs"
           ],
           "path": "verifiers/tests/sec-r13-repro-hardening.test.mjs",
+          "spawns": [
+            "verifiers/repro/scripts/verify-repro.mjs"
+          ],
           "testFramework": "node --test"
         },
         {
@@ -10652,6 +10874,25 @@
           "testFramework": "node --test"
         },
         {
+          "hash": "e04fcc5780cfecfd64771c376c25e94aed1f69c8d7348410e8ecccb0f70782d6",
+          "importOrder": [
+            "verifiers/lib/profile-resolver.mjs",
+            "verifiers/security/scripts/verify-security.mjs",
+            "verifiers/lib/osv-cache.mjs",
+            "verifiers/lib/anchor-index.mjs",
+            "attestor/scripts/attest-release.mjs"
+          ],
+          "importsFiles": [
+            "attestor/scripts/attest-release.mjs",
+            "verifiers/lib/anchor-index.mjs",
+            "verifiers/lib/osv-cache.mjs",
+            "verifiers/lib/profile-resolver.mjs",
+            "verifiers/security/scripts/verify-security.mjs"
+          ],
+          "path": "verifiers/tests/wave-as-security-and-anchor-perf.test.mjs",
+          "testFramework": "node --test"
+        },
+        {
           "hash": "16715620b74b2be35b3fdc844ba464b5dd3df3a31ae422671178284ae842e2a2",
           "importOrder": [
             "verifiers/lib/key-window.mjs",
@@ -10681,7 +10922,7 @@
       "origin": "authored",
       "outsidePlaces": [
         {
-          "reads": 12,
+          "reads": 18,
           "where": [
             "caller"
           ],
@@ -10716,13 +10957,13 @@
           "writes": 0
         }
       ],
-      "outsideReads": 22,
+      "outsideReads": 28,
       "outsideWrites": 5,
       "role": "code",
       "testRunners": [
         "node --test"
       ],
-      "testedBy": 87,
+      "testedBy": 89,
       "unresolvedSites": 0
     }
   ],
@@ -10942,7 +11183,7 @@
         {
           "boundary": "repomesh-cli",
           "depth": 0,
-          "files": 68
+          "files": 69
         },
         {
           "boundary": "root",
@@ -11579,12 +11820,6 @@
           "call": "existsSync",
           "confidence": "ast",
           "fromTests": true,
-          "target": "registry/anchors.json"
-        },
-        {
-          "by": "registry/scripts/build-anchors.mjs",
-          "call": "literal",
-          "confidence": "ast",
           "target": "registry/anchors.json"
         },
         {
@@ -12850,12 +13085,6 @@
           "target": "registry/anchors.json"
         },
         {
-          "by": "registry/scripts/build-anchors.mjs",
-          "call": "literal",
-          "confidence": "ast",
-          "target": "registry/anchors.json"
-        },
-        {
           "by": "registry/scripts/build-badges.mjs",
           "call": "existsSync",
           "confidence": "ast",
@@ -13449,12 +13678,12 @@
         {
           "boundary": "registry",
           "depth": 0,
-          "files": 24
+          "files": 25
         },
         {
           "boundary": "repomesh-cli",
           "depth": 0,
-          "files": 67
+          "files": 68
         },
         {
           "boundary": "root",
@@ -13474,7 +13703,7 @@
         {
           "boundary": "verifiers",
           "depth": 0,
-          "files": 43
+          "files": 44
         }
       ],
       "readers": [
@@ -13905,12 +14134,6 @@
           "call": "existsSync",
           "confidence": "ast",
           "fromTests": true,
-          "target": "registry/anchors.json"
-        },
-        {
-          "by": "registry/scripts/build-anchors.mjs",
-          "call": "literal",
-          "confidence": "ast",
           "target": "registry/anchors.json"
         },
         {
@@ -14346,7 +14569,7 @@
       "tests": [
         {
           "coverage": true,
-          "files": 142,
+          "files": 145,
           "job": "test",
           "runner": "node --test",
           "step": "Run tests with coverage floor",
@@ -14687,12 +14910,6 @@
           "call": "existsSync",
           "confidence": "ast",
           "fromTests": true,
-          "target": "registry/anchors.json"
-        },
-        {
-          "by": "registry/scripts/build-anchors.mjs",
-          "call": "literal",
-          "confidence": "ast",
           "target": "registry/anchors.json"
         },
         {
@@ -15271,12 +15488,6 @@
           "call": "existsSync",
           "confidence": "ast",
           "fromTests": true,
-          "target": "registry/anchors.json"
-        },
-        {
-          "by": "registry/scripts/build-anchors.mjs",
-          "call": "literal",
-          "confidence": "ast",
           "target": "registry/anchors.json"
         },
         {
@@ -15881,7 +16092,7 @@
         {
           "boundary": "repomesh-cli",
           "depth": 0,
-          "files": 68
+          "files": 69
         },
         {
           "boundary": "root",
@@ -16399,7 +16610,7 @@
       "tests": [
         {
           "dir": "packages/repomesh-cli",
-          "files": 44,
+          "files": 45,
           "job": "publish",
           "runner": "node --test",
           "step": "Test"
@@ -17153,13 +17364,19 @@
       "from": "verifiers",
       "fromTests": true,
       "kind": "file",
+      "to": "attestor"
+    },
+    {
+      "from": "verifiers",
+      "fromTests": true,
+      "kind": "file",
       "to": "repomesh-cli"
     }
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "7fa9072a4d72d6251762cfaa952350e629cb3706",
-    "tracked": 357
+    "commit": "4272d2ae0d59d83967feaf8937b145234af341a8",
+    "tracked": 360
   },
   "landings": [
     {
@@ -18402,6 +18619,12 @@
     {
       "readers": [
         {
+          "by": "attestor/tests/emit-key-event.test.mjs",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
+        },
+        {
           "by": "attestor/tests/sec-anchor-ledger-order.test.mjs",
           "call": "literal",
           "confidence": "ast",
@@ -19117,6 +19340,12 @@
     },
     {
       "readers": [
+        {
+          "by": "packages/repomesh-cli/tests/init-and-anchor-branches.test.mjs",
+          "call": "readFileSync",
+          "confidence": "ast",
+          "fromTests": true
+        },
         {
           "by": "packages/repomesh-cli/tests/key-keygen.test.mjs",
           "call": "literal",
@@ -19960,6 +20189,18 @@
           "call": "literal",
           "confidence": "ast",
           "fromTests": true
+        },
+        {
+          "by": "verifiers/tests/wave-as-security-and-anchor-perf.test.mjs",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
+        },
+        {
+          "by": "verifiers/tests/wave-as-security-and-anchor-perf.test.mjs",
+          "call": "readFileSync",
+          "confidence": "ast",
+          "fromTests": true
         }
       ],
       "target": "profiles/baseline.json",
@@ -19968,7 +20209,25 @@
     {
       "readers": [
         {
+          "by": "verifiers/tests/wave-as-security-and-anchor-perf.test.mjs",
+          "call": "readFileSync",
+          "confidence": "ast",
+          "fromTests": true
+        }
+      ],
+      "target": "profiles/open-source.json",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
           "by": "registry/tests/sec-r03-r12-trust-hardening.test.mjs",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
+        },
+        {
+          "by": "registry/tests/wave-as-policy-parity.test.mjs",
           "call": "literal",
           "confidence": "ast",
           "fromTests": true
@@ -19987,6 +20246,12 @@
         },
         {
           "by": "verifiers/tests/sec-r12-profile-overrides.test.mjs",
+          "call": "readFileSync",
+          "confidence": "ast",
+          "fromTests": true
+        },
+        {
+          "by": "verifiers/tests/wave-as-security-and-anchor-perf.test.mjs",
           "call": "readFileSync",
           "confidence": "ast",
           "fromTests": true
@@ -20057,11 +20322,6 @@
         },
         {
           "by": "pages/build-timeline.mjs",
-          "call": "literal",
-          "confidence": "ast"
-        },
-        {
-          "by": "registry/scripts/build-anchors.mjs",
           "call": "literal",
           "confidence": "ast"
         },
@@ -20605,6 +20865,12 @@
     {
       "readers": [
         {
+          "by": "attestor/tests/emit-key-event.test.mjs",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
+        },
+        {
           "by": "attestor/tests/sec-anchor-ledger-order.test.mjs",
           "call": "literal",
           "confidence": "ast",
@@ -20771,6 +21037,12 @@
           "fromTests": true
         },
         {
+          "by": "registry/tests/wave-as-policy-parity.test.mjs",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
+        },
+        {
           "by": "tools/tests/event-schema-conditional.test.mjs",
           "call": "literal",
           "confidence": "ast",
@@ -20799,6 +21071,12 @@
           "call": "literal",
           "confidence": "ast",
           "fromTests": true
+        },
+        {
+          "by": "verifiers/tests/wave-as-security-and-anchor-perf.test.mjs",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
         }
       ],
       "target": "schemas/event.schema.json",
@@ -20806,6 +21084,12 @@
     },
     {
       "readers": [
+        {
+          "by": "attestor/tests/emit-key-event.test.mjs",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
+        },
         {
           "by": "ledger/nodes/mcp-tool-shop-org/repomesh/node.json",
           "call": "literal",
@@ -20893,6 +21177,12 @@
     },
     {
       "readers": [
+        {
+          "by": "attestor/tests/emit-key-event.test.mjs",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
+        },
         {
           "by": "ledger/scripts/validate-ledger.mjs",
           "call": "literal",
@@ -21157,6 +21447,12 @@
           "confidence": "ast"
         },
         {
+          "by": "attestor/tests/emit-key-event.test.mjs",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
+        },
+        {
           "by": "attestor/tests/sec-anchor-ledger-order.test.mjs",
           "call": "literal",
           "confidence": "ast",
@@ -21255,6 +21551,12 @@
           "fromTests": true
         },
         {
+          "by": "packages/repomesh-cli/tests/wave-as-policy-parity.test.mjs",
+          "call": "readFileSync",
+          "confidence": "ast",
+          "fromTests": true
+        },
+        {
           "by": "pages/tests/a11y-pages.test.mjs",
           "call": "literal",
           "confidence": "ast",
@@ -21278,6 +21580,16 @@
         },
         {
           "by": "registry/scripts/build-trust.mjs",
+          "call": "readFileSync",
+          "confidence": "ast"
+        },
+        {
+          "by": "registry/scripts/build-verifiers.mjs",
+          "call": "existsSync",
+          "confidence": "ast"
+        },
+        {
+          "by": "registry/scripts/build-verifiers.mjs",
           "call": "readFileSync",
           "confidence": "ast"
         },
@@ -21496,6 +21808,18 @@
     {
       "readers": [
         {
+          "by": "verifiers/tests/sec-r13-repro-hardening.test.mjs",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
+        }
+      ],
+      "target": "verifiers/repro/scripts/verify-repro.mjs",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
           "by": "verifiers/tests/license-security-branches.test.mjs",
           "call": "literal",
           "confidence": "ast",
@@ -21521,6 +21845,12 @@
         },
         {
           "by": "verifiers/tests/sec-stgb-ver-004-sbom-timeout.test.mjs",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
+        },
+        {
+          "by": "verifiers/tests/wave-as-security-and-anchor-perf.test.mjs",
           "call": "literal",
           "confidence": "ast",
           "fromTests": true
@@ -21791,7 +22121,7 @@
   ],
   "submodules": [],
   "symlinks": [],
-  "testFiles": 142,
+  "testFiles": 145,
   "unassigned": [],
   "workspaces": [
     "packages/repomesh-cli"

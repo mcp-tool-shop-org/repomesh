@@ -186,15 +186,27 @@ export function resolveEffectiveLicenseTreatUnknown(baseTreatUnknownAs, profileD
 }
 
 // Compute effective failing severities for verify-security:
-//   union of threshold-derived floor + profile.thresholds.securityFailOn + overrides.failOnSeverities + "unknown".
+//   When the repo's governance profile declares `thresholds.securityFailOn`, that profile sets
+//   the base floor (mirroring resolveEffectiveLicenseTreatUnknown) instead of unioning the
+//   verifier config's default `severityThreshold` onto baseline/open-source profiles.
+//   Always retains ["critical", "high", "unknown"] (D15 / SEC-001) and unions any repo overrides.
 export function resolveEffectiveSecurityFailSeverities(severityThreshold, securityOverrides, profileDef) {
-  const idx = SECURITY_SEVERITY_ORDER.indexOf(severityThreshold || "moderate");
-  const base = idx < 0 ? ["critical", "high"] : SECURITY_SEVERITY_ORDER.slice(0, idx + 1);
-  const profileReq = Array.isArray(profileDef?.thresholds?.securityFailOn)
-    ? profileDef.thresholds.securityFailOn
-    : [];
+  const thresholdFloor = (threshold) => {
+    const idx = SECURITY_SEVERITY_ORDER.indexOf(threshold);
+    return idx < 0 ? ["critical", "high"] : SECURITY_SEVERITY_ORDER.slice(0, idx + 1);
+  };
+  const hasProfileFloor =
+    Array.isArray(profileDef?.thresholds?.securityFailOn) &&
+    profileDef.thresholds.securityFailOn.length > 0;
+  const base = hasProfileFloor
+    ? [...profileDef.thresholds.securityFailOn, "critical", "high"]
+    : thresholdFloor(severityThreshold || "moderate");
+  const overrideThresholdReq =
+    hasProfileFloor && typeof securityOverrides?.severityThreshold === "string"
+      ? thresholdFloor(securityOverrides.severityThreshold)
+      : [];
   const overrideReq = Array.isArray(securityOverrides?.failOnSeverities)
     ? securityOverrides.failOnSeverities
     : [];
-  return new Set([...base, ...profileReq, ...overrideReq, "unknown"]);
+  return new Set([...base, ...overrideThresholdReq, ...overrideReq, "unknown"]);
 }

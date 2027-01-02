@@ -133,86 +133,89 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 28,
+      "added": 3,
       "assigned": 0,
-      "changed": 139,
+      "changed": 28,
       "moved": 0,
-      "parts": 16,
+      "parts": 6,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
         "kind": "cycle",
-        "sentence": "verifiers now imports repomesh-cli, which closes the cycle verifiers → repomesh-cli → verifiers.",
+        "sentence": "verifiers now imports attestor, which closes the cycle verifiers → attestor → verifiers.",
         "subjects": [
           "verifiers",
-          "repomesh-cli"
+          "attestor"
         ]
       },
       {
         "kind": "landing",
-        "sentence": "packages/repomesh-cli/profiles/ is now written by packages/repomesh-cli/scripts/build.mjs.",
+        "sentence": "ledger/scripts/validate-ledger.mjs is now also read by attestor/tests/emit-key-event.test.mjs.",
         "subjects": [
-          "packages/repomesh-cli/profiles/",
-          "packages/repomesh-cli/scripts/build.mjs"
+          "ledger/scripts/validate-ledger.mjs",
+          "attestor/tests/emit-key-event.test.mjs"
         ]
       },
       {
         "kind": "landing",
-        "sentence": "packages/repomesh-cli/schemas/ is now written by packages/repomesh-cli/scripts/build.mjs.",
+        "sentence": "packages/repomesh-cli/src/init.mjs is now also read by packages/repomesh-cli/tests/init-and-anchor-branches.test.mjs.",
         "subjects": [
-          "packages/repomesh-cli/schemas/",
-          "packages/repomesh-cli/scripts/build.mjs"
+          "packages/repomesh-cli/src/init.mjs",
+          "packages/repomesh-cli/tests/init-and-anchor-branches.test.mjs"
         ]
       },
       {
         "kind": "landing",
-        "sentence": "packages/repomesh-cli/templates/ is now written by packages/repomesh-cli/scripts/build.mjs.",
+        "sentence": "profiles/baseline.json is now also read by verifiers/tests/wave-as-security-and-anchor-perf.test.mjs.",
         "subjects": [
-          "packages/repomesh-cli/templates/",
-          "packages/repomesh-cli/scripts/build.mjs"
+          "profiles/baseline.json",
+          "verifiers/tests/wave-as-security-and-anchor-perf.test.mjs"
         ]
       },
       {
         "kind": "landing",
-        "sentence": "And 49 more new writers and readers of places.",
+        "sentence": "And 8 more new writers and readers of places.",
         "subjects": []
       },
       {
-        "kind": "origin",
-        "sentence": "repomesh-cli was authored and is now mixed.",
-        "subjects": [
-          "repomesh-cli"
-        ]
-      },
-      {
-        "kind": "sequence",
-        "sentence": "ledger/scripts/validate-ledger.mjs now starts at `resolveTrustedKey`; it started at `computeCanonicalHash`.",
-        "subjects": [
-          "ledger/scripts/validate-ledger.mjs"
-        ]
-      },
-      {
         "kind": "counts",
-        "sentence": "28 files added and 139 changed content, across 16 parts.",
+        "sentence": "3 files added and 28 changed content, across 6 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "eb164a3e1e2a7b27455af302770120b55b8f581f",
-      "generatedAt": "2026-12-10T18:59:32.985Z"
+      "commit": "7fa9072a4d72d6251762cfaa952350e629cb3706",
+      "generatedAt": "2027-01-02T06:55:56.909Z"
     },
     "unchanged": false
   },
-  "changesTogether": [],
+  "changesTogether": [
+    {
+      "a": "packages/repomesh-cli/src/remote-defaults.mjs",
+      "b": "packages/repomesh-cli/src/verify/verify-release.mjs",
+      "either": 6,
+      "partLabels": [
+        "repomesh-cli",
+        "repomesh-cli"
+      ],
+      "parts": [
+        "repomesh-cli",
+        "repomesh-cli"
+      ],
+      "relation": "inside",
+      "shared": 5
+    }
+  ],
   "changesTogetherNote": [
+    "Confidence is low: fewer than 25 source files reach 10 revisions in the window.",
     "Window: 180 days; a pair counts from 3 shared commits, since 0 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "7fa9072a4d72d6251762cfaa952350e629cb3706",
+  "commit": "4272d2ae0d59d83967feaf8937b145234af341a8",
   "defaultBranch": "main",
-  "derived": "18 parts, mostly JavaScript (216 files), Astro (3), CSS (3), TypeScript (3) and shell (1). Work enters through 12 doors; the busiest is ledger-ci, which reaches 11 parts. It publishes @mcptoolshop/repomesh to npm and a container image. It deploys a site to GitHub Pages. People run repomesh. People import @mcptoolshop/repomesh. Other repositories use the RepoMesh verify-release action.",
+  "derived": "18 parts, mostly JavaScript (219 files), Astro (3), CSS (3), TypeScript (3) and shell (1). Work enters through 12 doors; the busiest is ledger-ci, which reaches 11 parts. It publishes @mcptoolshop/repomesh to npm and a container image. It deploys a site to GitHub Pages. People run repomesh. People import @mcptoolshop/repomesh. Other repositories use the RepoMesh verify-release action.",
   "doors": [
     {
       "checks": [
@@ -229,7 +232,7 @@
         "verifiers/"
       ],
       "checksCount": 11,
-      "checksMore": 186,
+      "checksMore": 189,
       "file": ".github/workflows/ledger-ci.yml",
       "id": ".github/workflows/ledger-ci.yml",
       "landings": [
@@ -276,12 +279,12 @@
         {
           "boundary": "registry",
           "depth": 0,
-          "files": 24
+          "files": 25
         },
         {
           "boundary": "repomesh-cli",
           "depth": 0,
-          "files": 67
+          "files": 68
         },
         {
           "boundary": "root",
@@ -301,7 +304,7 @@
         {
           "boundary": "verifiers",
           "depth": 0,
-          "files": 43
+          "files": 44
         }
       ],
       "runs": [
@@ -320,7 +323,7 @@
         "verifiers/tests/"
       ],
       "runsCount": 13,
-      "runsMore": 142,
+      "runsMore": 145,
       "sends": [],
       "stages": [],
       "triggers": [
@@ -383,7 +386,7 @@
         {
           "boundary": "repomesh-cli",
           "depth": 0,
-          "files": 68
+          "files": 69
         },
         {
           "boundary": "root",
@@ -477,7 +480,7 @@
         {
           "boundary": "repomesh-cli",
           "depth": 0,
-          "files": 68
+          "files": 69
         },
         {
           "boundary": "root",
@@ -932,6 +935,21 @@
         "packages/repomesh-cli/src/verify/key-window.mjs",
         "verifiers/lib/key-window.mjs"
       ],
+      "name": "createAnchorTrustContext",
+      "partLabels": [
+        "repomesh-cli",
+        "verifiers"
+      ],
+      "parts": [
+        "repomesh-cli",
+        "verifiers"
+      ]
+    },
+    {
+      "files": [
+        "packages/repomesh-cli/src/verify/key-window.mjs",
+        "verifiers/lib/key-window.mjs"
+      ],
       "name": "deriveKeyWindowConstraints",
       "partLabels": [
         "repomesh-cli",
@@ -971,26 +989,11 @@
         "repomesh-cli",
         "verifiers"
       ]
-    },
-    {
-      "files": [
-        "packages/repomesh-cli/src/verify/key-window.mjs",
-        "verifiers/lib/key-window.mjs"
-      ],
-      "name": "isSignerTrustedForCheck",
-      "partLabels": [
-        "repomesh-cli",
-        "verifiers"
-      ],
-      "parts": [
-        "repomesh-cli",
-        "verifiers"
-      ]
     }
   ],
   "duplicatesLead": "These are candidates from names and call order, not a judgement.",
   "duplicatesNote": [
-    "And 13 more pairs."
+    "And 14 more pairs."
   ],
   "edges": [
     {
@@ -1127,12 +1130,12 @@
       ]
     }
   ],
-  "generatedAt": "2027-01-02T06:55:56.909Z",
+  "generatedAt": "2027-01-02T13:39:52.434Z",
   "limits": [
     "109 imports could not be resolved: `attestor/tests/emit-key-event.test.mjs` imports a path built at run time, twice; `packages/repomesh-cli/tests/anchor-leaf-window.test.mjs` imports a path built at run time; `packages/repomesh-cli/tests/anchor-prev-chain.test.mjs` imports a path built at run time, twice; and 104 more.",
-    "8 writes and 43 reads use paths built at run time and are not named here.",
+    "8 writes and 39 reads use paths built at run time and are not named here.",
     "23 writes go to places this repository does not track, so they are not listed as generated.",
-    "57 writes and 166 reads go to a path their caller passes, not to this repository.",
+    "57 writes and 178 reads go to a path their caller passes, not to this repository.",
     "2 writes and 11 reads go to the directory the command is run in (.repomesh-tmp, anchor/ and ledger/) or a path their caller passes, not to this repository.",
     "10 reads go to the directory the command is run in, not to this repository.",
     "1 read goes to a temporary directory, not to this repository.",
@@ -1231,17 +1234,17 @@
   ],
   "summary": null,
   "summaryFrom": null,
-  "testFiles": 142,
+  "testFiles": 145,
   "testedBy": {
     "anchor": 26,
-    "attestor": 9,
-    "ledger": 28,
+    "attestor": 10,
+    "ledger": 31,
     "pages": 8,
     "policy": 3,
-    "registry": 33,
-    "repomesh-cli": 40,
+    "registry": 34,
+    "repomesh-cli": 41,
     "tools": 20,
-    "verifiers": 87
+    "verifiers": 89
   },
   "testedCodeParts": 9,
   "unnamedWrites": 8,

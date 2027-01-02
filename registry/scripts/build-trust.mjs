@@ -520,21 +520,19 @@ export function isAuthorizedUriVerdict({ att, kind, evAttTypes, verifierPolicy, 
 }
 
 // Resolve consensus from multiple attestations for a single check kind.
-function resolveConsensus(sources, checkPolicy) {
+export function resolveConsensus(sources, checkPolicy) {
   if (sources.length === 0) return { consensus: "missing", sources };
   const filtered = sources.filter((s) => isSignerTrustedForCheck(s.node, checkPolicy));
   if (filtered.length === 0) return { consensus: "untrusted", sources };
 
   const results = filtered.map((s) => s.result);
   const policy = checkPolicy?.conflictPolicy || "fail-wins";
+  const quorum = Number.isInteger(checkPolicy?.quorum) && checkPolicy.quorum >= 1 ? checkPolicy.quorum : 1;
 
   if (policy === "quorum-pass") {
-    const quorum = checkPolicy?.quorum || 1;
     const passCount = results.filter((r) => r === "pass").length;
     return { consensus: passCount >= quorum ? "pass" : "fail", sources };
   }
-
-  if (results.every((r) => r === results[0])) return { consensus: results[0], sources };
 
   if (policy === "fail-wins") {
     if (results.includes("fail")) return { consensus: "fail", sources };
@@ -545,16 +543,40 @@ function resolveConsensus(sources, checkPolicy) {
     // 'unscored' scores 0 (weights[result] ?? 0) and is excluded from completedChecks.
     if (results.includes("unscored")) return { consensus: "unscored", sources };
     if (results.includes("warn")) return { consensus: "warn", sources };
+    if (results.every((r) => r === results[0])) {
+      if (results[0] === "pass" && results.length < quorum) {
+        return { consensus: "fail", sources };
+      }
+      return { consensus: results[0], sources };
+    }
     return { consensus: "mixed", sources };
   }
   if (policy === "majority") {
     const counts = {};
     for (const r of results) counts[r] = (counts[r] || 0) + 1;
     const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+    let winner;
     if (sorted.length > 1 && sorted[0][1] === sorted[1][1]) {
-      for (const r of ["fail", "warn", "pass"]) { if (counts[r]) return { consensus: r, sources }; }
+      for (const r of ["fail", "unscored", "warn", "pass"]) {
+        if (counts[r]) {
+          winner = r;
+          break;
+        }
+      }
+      if (!winner) winner = sorted[0][0];
+    } else {
+      winner = sorted[0][0];
     }
-    return { consensus: sorted[0][0], sources };
+    if (winner === "pass" && (counts.pass || 0) < quorum) {
+      return { consensus: "fail", sources };
+    }
+    return { consensus: winner, sources };
+  }
+  if (results.every((r) => r === results[0])) {
+    if (results[0] === "pass" && results.length < quorum) {
+      return { consensus: "fail", sources };
+    }
+    return { consensus: results[0], sources };
   }
   return { consensus: results[0], sources };
 }

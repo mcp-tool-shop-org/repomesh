@@ -1251,10 +1251,21 @@ export async function computeVerifyResult({
       for (const t of types) {
         let attResult = "unknown";
         for (const line of noteLines) {
-          const noteMatch = line.match(/^([^:]+):\s*(pass|warn|fail)/);
+          const noteMatch = line.match(/^([^:]+):\s*(pass|warn|fail|unscored)\b/);
           if (noteMatch && noteMatch[1].trim() === t) {
             attResult = noteMatch[2];
             break;
+          }
+        }
+        if (attResult === "unknown") {
+          for (const a of (att.attestations || [])) {
+            if (a?.type === t && typeof a.uri === "string") {
+              const uriMatch = a.uri.match(/^repomesh:attestor:([^:]+):(pass|warn|fail|unscored)$/);
+              if (uriMatch && uriMatch[1] === t) {
+                attResult = uriMatch[2];
+                break;
+              }
+            }
           }
         }
         if (!sigOk.ok || !signerNode) {
@@ -1339,11 +1350,15 @@ export async function computeVerifyResult({
       let passCount = 0;
       let warnCount = 0;
       let failCount = 0;
+      let unscoredCount = 0;
+      let otherCount = 0;
       for (const sel of relevant) {
         if (!sel.signatureValid) { failCount++; continue; }
         if (sel.result === "fail") { failCount++; continue; }
         if (sel.result === "pass") passCount++;
         else if (sel.result === "warn") warnCount++;
+        else if (sel.result === "unscored") unscoredCount++;
+        else otherCount++;
       }
       if (conflictPolicy === "quorum-pass") {
         if (passCount >= quorum) {
@@ -1355,20 +1370,31 @@ export async function computeVerifyResult({
           gate.failures.push({ check: type, type, reason, hint: hintForFailure({ type, reason }) });
         }
       } else if (conflictPolicy === "majority") {
-        if (passCount > failCount && passCount > warnCount && passCount >= quorum) {
+        const nonPassMax = Math.max(failCount, warnCount, unscoredCount, otherCount);
+        if (passCount > nonPassMax && passCount >= quorum) {
           gate.satisfied.push(type);
         } else {
-          const reason = failCount > 0
+          const reason = failCount > 0 && failCount >= passCount
             ? "selected attestation failed or has invalid signature"
-            : passCount > 0 && passCount < quorum
-              ? `quorum not met (${passCount}/${quorum} passing attestations)`
-              : "no passing attestation (warn/unknown only)";
+            : unscoredCount > 0 && unscoredCount >= passCount
+              ? "selected attestation is unscored (verifier could not certify)"
+              : warnCount > 0 && warnCount >= passCount
+                ? "no passing attestation (warn/unknown only)"
+                : passCount > 0 && passCount < quorum
+                  ? `quorum not met (${passCount}/${quorum} passing attestations)`
+                  : "no passing attestation (warn/unknown only)";
           gate.failures.push({ check: type, type, reason, hint: hintForFailure({ type, reason }) });
         }
       } else {
-        // Default: fail-wins
+        // Default: fail-wins (matches build-trust.mjs: fail > unscored > warn > pass)
         if (failCount > 0) {
           const reason = "selected attestation failed or has invalid signature";
+          gate.failures.push({ check: type, type, reason, hint: hintForFailure({ type, reason }) });
+        } else if (unscoredCount > 0) {
+          const reason = "selected attestation is unscored (verifier could not certify)";
+          gate.failures.push({ check: type, type, reason, hint: hintForFailure({ type, reason }) });
+        } else if (warnCount > 0) {
+          const reason = "selected attestation reported warn (mixed pass/warn does not pass under fail-wins)";
           gate.failures.push({ check: type, type, reason, hint: hintForFailure({ type, reason }) });
         } else if (passCount >= quorum) {
           gate.satisfied.push(type);
