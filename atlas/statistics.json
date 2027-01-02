@@ -37,7 +37,7 @@
       "confidence": "low",
       "highWater": null,
       "name": "anchor",
-      "qualifyingSourceCommits": 1,
+      "qualifyingSourceCommits": 2,
       "rebaseline": null
     },
     {
@@ -204,7 +204,7 @@
       "confidence": "low",
       "highWater": null,
       "name": "repomesh-cli",
-      "qualifyingSourceCommits": 10,
+      "qualifyingSourceCommits": 11,
       "rebaseline": null
     },
     {
@@ -305,7 +305,7 @@
       "confidence": "low",
       "highWater": null,
       "name": "tools",
-      "qualifyingSourceCommits": 9,
+      "qualifyingSourceCommits": 10,
       "rebaseline": null
     },
     {
@@ -552,8 +552,8 @@
         "path": "anchor/xrpl/scripts/compute-root.mjs"
       },
       {
-        "commits": 2,
-        "lines": 245,
+        "commits": 3,
+        "lines": 248,
         "path": "anchor/xrpl/scripts/emit-anchor-event.mjs"
       },
       {
@@ -577,8 +577,8 @@
         "path": "anchor/xrpl/scripts/verify-anchor.mjs"
       },
       {
-        "commits": 2,
-        "lines": 290,
+        "commits": 3,
+        "lines": 329,
         "path": "anchor/xrpl/scripts/watch.mjs"
       },
       {
@@ -595,6 +595,11 @@
         "commits": 2,
         "lines": 50,
         "path": "anchor/xrpl/tests/docker-image.test.mjs"
+      },
+      {
+        "commits": 1,
+        "lines": 316,
+        "path": "anchor/xrpl/tests/emit-and-watch-runtime.test.mjs"
       },
       {
         "commits": 2,
@@ -652,8 +657,8 @@
         "path": "anchor/xrpl/watch-baseline.json"
       },
       {
-        "commits": 24,
-        "lines": 1186,
+        "commits": 25,
+        "lines": 1214,
         "path": "atlas/README.md"
       },
       {
@@ -662,18 +667,18 @@
         "path": "atlas/boundaries.yaml"
       },
       {
-        "commits": 24,
-        "lines": 5871,
+        "commits": 25,
+        "lines": 5940,
         "path": "atlas/page.json"
       },
       {
-        "commits": 24,
-        "lines": 10456,
+        "commits": 25,
+        "lines": 10582,
         "path": "atlas/statistics.json"
       },
       {
-        "commits": 24,
-        "lines": 54583,
+        "commits": 25,
+        "lines": 54755,
         "path": "atlas/structure.json"
       },
       {
@@ -1222,6 +1227,11 @@
         "path": "packages/repomesh-cli/tests/verify-context-perf.test.mjs"
       },
       {
+        "commits": 1,
+        "lines": 578,
+        "path": "packages/repomesh-cli/tests/verify-error-branches.test.mjs"
+      },
+      {
         "commits": 5,
         "lines": 511,
         "path": "packages/repomesh-cli/tests/verify-gate.test.mjs"
@@ -1637,8 +1647,8 @@
         "path": "tools/keygen.mjs"
       },
       {
-        "commits": 3,
-        "lines": 556,
+        "commits": 4,
+        "lines": 591,
         "path": "tools/register-node.mjs"
       },
       {
@@ -1690,6 +1700,11 @@
         "commits": 1,
         "lines": 84,
         "path": "tools/tests/r01-r26-tools-hardening.test.mjs"
+      },
+      {
+        "commits": 1,
+        "lines": 340,
+        "path": "tools/tests/register-node-runtime.test.mjs"
       },
       {
         "commits": 3,
@@ -1972,9 +1987,9 @@
     "level": "low",
     "reason": "fewer than 25 source files reach 10 revisions in the window"
   },
-  "generatedAt": "2027-01-02T14:40:30.459Z",
+  "generatedAt": "2027-01-02T15:54:13.408Z",
   "generatedFrom": {
-    "commit": "e8654a54e139bfd0760844138d68c459db043cc5"
+    "commit": "b35512f80bea7ceb575c00e9525935336c71e6cb"
   },
   "packageImports": {
     "filesWithLeftOutImports": 0,
@@ -2107,43 +2122,43 @@
     {
       "a": "atlas/README.md",
       "b": "atlas/page.json",
-      "either": 18,
-      "shared": 18,
+      "either": 19,
+      "shared": 19,
       "strength": 1
     },
     {
       "a": "atlas/README.md",
       "b": "atlas/statistics.json",
-      "either": 18,
-      "shared": 18,
+      "either": 19,
+      "shared": 19,
       "strength": 1
     },
     {
       "a": "atlas/README.md",
       "b": "atlas/structure.json",
-      "either": 18,
-      "shared": 18,
+      "either": 19,
+      "shared": 19,
       "strength": 1
     },
     {
       "a": "atlas/page.json",
       "b": "atlas/statistics.json",
-      "either": 18,
-      "shared": 18,
+      "either": 19,
+      "shared": 19,
       "strength": 1
     },
     {
       "a": "atlas/page.json",
       "b": "atlas/structure.json",
-      "either": 18,
-      "shared": 18,
+      "either": 19,
+      "shared": 19,
       "strength": 1
     },
     {
       "a": "atlas/statistics.json",
       "b": "atlas/structure.json",
-      "either": 18,
-      "shared": 18,
+      "either": 19,
+      "shared": 19,
       "strength": 1
     },
     {
@@ -2290,16 +2305,16 @@
     "floor": "fallen",
     "floorHeld": false,
     "floorTrigger": "revision-depth",
-    "headDate": "2027-01-02T09:23:44-05:00",
-    "inScopeFiles": 370,
+    "headDate": "2027-01-02T09:45:33-05:00",
+    "inScopeFiles": 371,
     "pinnedStart": null,
     "priorFloor": "fallen",
-    "qualifyingCommits": 99,
+    "qualifyingCommits": 100,
     "qualifyingMinimum": 30,
     "revisions": 5,
     "shared": 10,
     "sharedFloorUsed": 3,
-    "since": "2026-07-06T14:23:44.000Z",
+    "since": "2026-07-06T14:45:33.000Z",
     "sourceExtensions": [
       ".js",
       ".mjs",

@@ -223,4 +223,215 @@ describe("Wave Q 4d1b0166 — buildTrust startup manifest cache and O(1) key loo
       fs.rmSync(tmpRoot, { recursive: true, force: true });
     }
   });
+
+  it("reads each node.json at most once across many releases, attestations, and key events", () => {
+    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "rm-wbg-trust-reads-"));
+    const origReadFileSync = fs.readFileSync;
+    try {
+      const appAK1 = genKeypair();
+      const appAK2 = genKeypair();
+      const appBK1 = genKeypair();
+      const attK1 = genKeypair();
+      const polK1 = genKeypair();
+
+      writeNode(tmpRoot, "org/app-a", {
+        id: "org/app-a",
+        kind: "compute",
+        maintainers: [
+          { name: "a1", keyId: "app-a-k1", publicKey: appAK1.publicPem, contact: "a@x" },
+          { name: "a2", keyId: "app-a-k2", publicKey: appAK2.publicPem, contact: "a@x" },
+        ],
+      });
+      writeNode(tmpRoot, "org/app-b", {
+        id: "org/app-b",
+        kind: "compute",
+        maintainers: [
+          { name: "b1", keyId: "app-b-k1", publicKey: appBK1.publicPem, contact: "b@x" },
+        ],
+      });
+      writeNode(tmpRoot, "org/att", {
+        id: "org/att",
+        kind: "attestor",
+        maintainers: [
+          { name: "att", keyId: "att-k1", publicKey: attK1.publicPem, contact: "att@x" },
+        ],
+      });
+      writeNode(tmpRoot, "org/pol", {
+        id: "org/pol",
+        kind: "policy",
+        maintainers: [
+          { name: "pol", keyId: "pol-k1", publicKey: polK1.publicPem, contact: "pol@x" },
+        ],
+      });
+
+      writePolicy(tmpRoot, {
+        v: 2,
+        trustedAttestors: ["org/att"],
+        trustedPolicy: ["org/pol"],
+        checks: {
+          "license.audit": { mode: "trusted-set", trustedNodes: ["org/att"] },
+          "security.scan": { mode: "trusted-set", trustedNodes: ["org/att"] },
+        },
+      });
+
+      const events = [];
+      // Key rotation + revocation on org/app-a (triggers deriveKeyWindowConstraints + getMaintainerFor).
+      events.push(
+        signEvent(
+          {
+            type: "KeyRotation",
+            repo: "org/app-a",
+            timestamp: "2026-05-01T00:00:00.000Z",
+            key: { action: "rotate", oldKeyId: "app-a-k1", newKeyId: "app-a-k2", graceUntil: "2026-05-05T00:00:00.000Z" },
+          },
+          "app-a-k1",
+          appAK1.privateKey,
+        ),
+      );
+      events.push(
+        signEvent(
+          {
+            type: "KeyRevocation",
+            repo: "org/app-a",
+            timestamp: "2026-05-06T00:00:00.000Z",
+            key: { action: "revoke", revokedKeyId: "app-a-k1", reason: "compromise", invalidAfter: "2026-05-05T00:00:00.000Z" },
+          },
+          "app-a-k2",
+          appAK2.privateKey,
+        ),
+      );
+
+      // 4 releases for org/app-a (3 valid with app-a-k2, 1 post-revocation with app-a-k1 dropped)
+      // + 2 releases for org/app-b, each with multiple third-party attestations.
+      for (let i = 1; i <= 3; i++) {
+        const version = `1.${i}.0`;
+        events.push(
+          signEvent(
+            {
+              type: "ReleasePublished",
+              repo: "org/app-a",
+              version,
+              commit: String(i).repeat(40),
+              timestamp: `2026-05-1${i}T00:00:00.000Z`,
+              artifacts: [{ name: `pkg-${i}.tgz`, sha256: String(i).repeat(64), uri: `https://example.com/${i}.tgz` }],
+              attestations: [],
+            },
+            "app-a-k2",
+            appAK2.privateKey,
+          ),
+        );
+        events.push(
+          signEvent(
+            {
+              type: "AttestationPublished",
+              repo: "org/app-a",
+              version,
+              commit: String(i).repeat(40),
+              timestamp: `2026-05-1${i}T01:00:00.000Z`,
+              artifacts: [],
+              attestations: [
+                { type: "license.audit", uri: "repomesh:attestor:license.audit:pass" },
+                { type: "security.scan", uri: "repomesh:attestor:security.scan:pass" },
+              ],
+              notes: "license.audit: pass — MIT\nsecurity.scan: pass — 0 vulns",
+            },
+            "att-k1",
+            attK1.privateKey,
+          ),
+        );
+      }
+
+      // Post-revocation release signed by revoked app-a-k1 must be rejected.
+      events.push(
+        signEvent(
+          {
+            type: "ReleasePublished",
+            repo: "org/app-a",
+            version: "9.9.9",
+            commit: "f".repeat(40),
+            timestamp: "2026-05-20T00:00:00.000Z",
+            artifacts: [{ name: "bad.tgz", sha256: "e".repeat(64), uri: "https://example.com/bad.tgz" }],
+            attestations: [],
+          },
+          "app-a-k1",
+          appAK1.privateKey,
+        ),
+      );
+
+      for (let i = 1; i <= 2; i++) {
+        const version = `2.${i}.0`;
+        events.push(
+          signEvent(
+            {
+              type: "ReleasePublished",
+              repo: "org/app-b",
+              version,
+              commit: "b".repeat(40),
+              timestamp: `2026-05-1${i}T02:00:00.000Z`,
+              artifacts: [{ name: `b-${i}.tgz`, sha256: "c".repeat(64), uri: `https://example.com/b-${i}.tgz` }],
+              attestations: [],
+            },
+            "app-b-k1",
+            appBK1.privateKey,
+          ),
+        );
+        events.push(
+          signEvent(
+            {
+              type: "AttestationPublished",
+              repo: "org/app-b",
+              version,
+              commit: "b".repeat(40),
+              timestamp: `2026-05-1${i}T03:00:00.000Z`,
+              artifacts: [],
+              attestations: [{ type: "license.audit", uri: "repomesh:attestor:license.audit:pass" }],
+              notes: "license.audit: pass — Apache-2.0",
+            },
+            "att-k1",
+            attK1.privateKey,
+          ),
+        );
+      }
+
+      writeLedger(tmpRoot, events);
+
+      const nodeJsonReads = new Map();
+      fs.readFileSync = function patchedReadFileSync(filePath, ...rest) {
+        const normalized = String(filePath).replace(/\\/g, "/");
+        if (normalized.endsWith("/node.json")) {
+          nodeJsonReads.set(normalized, (nodeJsonReads.get(normalized) || 0) + 1);
+        }
+        return origReadFileSync.call(fs, filePath, ...rest);
+      };
+
+      const trust = buildTrust({ root: tmpRoot, write: false });
+
+      // Every registered node.json must have been read exactly ONCE (during startup enumeration).
+      assert.equal(nodeJsonReads.size, 4, "expected exactly 4 registered node.json files read at startup");
+      for (const [filePath, count] of nodeJsonReads.entries()) {
+        assert.equal(count, 1, `expected ${filePath} to be read once, got ${count}`);
+      }
+
+      // Verify identical trust index semantics: 3 valid org/app-a releases + 2 valid org/app-b releases;
+      // post-revocation 9.9.9 must be dropped.
+      assert.equal(trust.length, 5);
+      assert.equal(trust.find((e) => e.repo === "org/app-a" && e.version === "9.9.9"), undefined);
+      const a1 = trust.find((e) => e.repo === "org/app-a" && e.version === "1.1.0");
+      assert.ok(a1);
+      assert.equal(a1.integrityScore, 45); // signed (15) + hasArtifacts (15) + noPolicyViolations (15)
+      assert.equal(a1.assuranceScore, 70); // license.audit (30) + security.scan (40)
+      assert.equal(a1.verdict, "PARTIAL");
+      assert.equal(a1.attestationSources["license.audit"].consensus, "pass");
+      assert.equal(a1.attestationSources["security.scan"].consensus, "pass");
+
+      const b1 = trust.find((e) => e.repo === "org/app-b" && e.version === "2.1.0");
+      assert.ok(b1);
+      assert.equal(b1.integrityScore, 45);
+      assert.equal(b1.assuranceScore, 30); // license.audit (30)
+      assert.equal(b1.attestationSources["license.audit"].consensus, "pass");
+    } finally {
+      fs.readFileSync = origReadFileSync;
+      fs.rmSync(tmpRoot, { recursive: true, force: true });
+    }
+  });
 });

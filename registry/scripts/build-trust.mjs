@@ -220,12 +220,20 @@ function pemFor(manifest, keyId) {
 function indexNodeManifests(nodeManifests) {
   const manifestById = new Map();
   const nodesByKeyId = new Map();
+  const maintainersByRepo = new Map();
   for (const { id, manifest } of nodeManifests) {
     manifestById.set(id, manifest);
+    const repoMaintainers = new Map();
+    const seenPemKeys = new Set();
     for (const m of manifest.maintainers || []) {
-      if (!m || !m.keyId || !m.publicKey) continue;
+      if (!m || !m.keyId) continue;
+      if (!repoMaintainers.has(m.keyId)) {
+        repoMaintainers.set(m.keyId, m);
+      }
+      if (!m.publicKey || seenPemKeys.has(m.keyId)) continue;
       const pk = String(m.publicKey).trim();
       if (!pk.includes("BEGIN PUBLIC KEY")) continue;
+      seenPemKeys.add(m.keyId);
       let bucket = nodesByKeyId.get(m.keyId);
       if (!bucket) {
         bucket = [];
@@ -233,8 +241,9 @@ function indexNodeManifests(nodeManifests) {
       }
       bucket.push({ id, manifest, pem: pk, maintainer: m });
     }
+    maintainersByRepo.set(id, repoMaintainers);
   }
-  return { manifestById, nodesByKeyId };
+  return { manifestById, nodesByKeyId, maintainersByRepo };
 }
 
 // Look up a node manifest from the startup index first, falling back to a single cached disk
@@ -264,6 +273,15 @@ function loadCachedNodeManifest(nodesDir, repoId, ctx) {
     const manifest = JSON.parse(fs.readFileSync(nodePath, "utf8"));
     const res = { manifest };
     ctx?.nodeDiskCache?.set(repoId, res);
+    if (ctx?.maintainersByRepo && !ctx.maintainersByRepo.has(repoId)) {
+      const repoMaintainers = new Map();
+      for (const m of manifest.maintainers || []) {
+        if (m && m.keyId && !repoMaintainers.has(m.keyId)) {
+          repoMaintainers.set(m.keyId, m);
+        }
+      }
+      ctx.maintainersByRepo.set(repoId, repoMaintainers);
+    }
     return res;
   } catch (e) {
     const res = { error: `invalid node.json for ${repoId}: ${e.message}` };
@@ -283,7 +301,16 @@ function resolveRepoBoundKey(nodesDir, repoId, keyId, ctx = null) {
   if (manifest?.kind === "governance") {
     return { error: `governance node ${repoId} may only sign run attestation types, not releases` };
   }
-  const hit = pemFor(manifest, keyId);
+  const indexedMaintainer = ctx?.maintainersByRepo?.get(repoId)?.get(keyId);
+  let hit = null;
+  if (indexedMaintainer) {
+    if (indexedMaintainer.publicKey) {
+      const pk = String(indexedMaintainer.publicKey).trim();
+      if (pk.includes("BEGIN PUBLIC KEY")) hit = { pem: pk, maintainer: indexedMaintainer };
+    }
+  } else if (!ctx?.maintainersByRepo?.has(repoId)) {
+    hit = pemFor(manifest, keyId);
+  }
   if (!hit) return { error: `no maintainer with keyId=${keyId} in ${repoId} node.json` };
   return { pem: hit.pem, maintainer: hit.maintainer, signerNode: repoId };
 }
@@ -459,9 +486,13 @@ function verifyKeyEventSignature(ev, ctx) {
 // node's repo). Uses the startup manifest cache instead of re-reading disk on every key event.
 function getMaintainerFor(keyId, nodeRepo, ctx) {
   if (typeof nodeRepo !== "string" || !isValidRepoId(nodeRepo)) return null;
+  const indexed = ctx?.maintainersByRepo?.get(nodeRepo);
+  if (indexed) return indexed.get(keyId) || null;
   const loaded = loadCachedNodeManifest(ctx.nodesDir, nodeRepo, ctx);
   if (loaded.error || !loaded.manifest) return null;
-  return (loaded.manifest.maintainers || []).find((m) => m.keyId === keyId) || null;
+  return ctx?.maintainersByRepo?.get(nodeRepo)?.get(keyId)
+    || (loaded.manifest.maintainers || []).find((m) => m.keyId === keyId)
+    || null;
 }
 
 // --- OFFLINE trusted-time ctx (contract §5.2, R03) --------------------------------------------
@@ -646,7 +677,7 @@ export function buildTrust(opts = {}) {
   const events = readEvents(ledgerPath);
   const verifierPolicy = loadVerifierPolicy(policyPath);
   const nodeManifests = listNodeManifests(nodesDir);
-  const { manifestById, nodesByKeyId } = indexNodeManifests(nodeManifests);
+  const { manifestById, nodesByKeyId, maintainersByRepo } = indexNodeManifests(nodeManifests);
 
   // #7 verifier-plugin contract — resolve the check-kinds registry + node-kinds permission map ONCE from
   // verifier.policy.json (v2), each field falling back to the historical hardcoded default (v1). These
@@ -669,6 +700,7 @@ export function buildTrust(opts = {}) {
     nodeManifests,
     manifestById,
     nodesByKeyId,
+    maintainersByRepo,
     nodeDiskCache: new Map(),
     verifierPolicy,
     trustedAttestors: new Set(verifierPolicy?.trustedAttestors || []),
