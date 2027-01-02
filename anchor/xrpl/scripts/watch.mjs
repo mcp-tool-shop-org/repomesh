@@ -29,8 +29,8 @@ export function watchDiff(baseline, live) {
   return { reasons, buildWarning };
 }
 
-async function fetchJson(url) {
-  const response = await fetch(url, {
+export async function fetchJson(url, fetchImpl = fetch) {
+  const response = await fetchImpl(url, {
     headers: {
       accept: "application/json",
       "user-agent": "repomesh-xrpl-watch",
@@ -40,9 +40,10 @@ async function fetchJson(url) {
   return response.json();
 }
 
-async function readBuildVersion(wsUrl) {
-  const xrpl = (await import("xrpl")).default;
-  const client = new xrpl.Client(wsUrl);
+export async function readBuildVersion(wsUrl, clientFactory = null) {
+  const client = clientFactory
+    ? await clientFactory(wsUrl)
+    : new ((await import("xrpl")).default).Client(wsUrl);
   try {
     await client.connect();
     return { buildVersion: client.buildVersion ?? null, error: null };
@@ -53,21 +54,27 @@ async function readBuildVersion(wsUrl) {
   }
 }
 
-async function main() {
-  const baseline = JSON.parse(fs.readFileSync(BASELINE_PATH, "utf8"));
-  const config = JSON.parse(fs.readFileSync(CONFIG_PATH, "utf8"));
-  const wsUrl = process.env.XRPL_WS_URL || config.rippledUrl;
+export async function runWatch({
+  baselinePath = BASELINE_PATH,
+  configPath = CONFIG_PATH,
+  wsUrl: wsUrlOverride = undefined,
+  fetchImpl = fetch,
+  clientFactory = null,
+} = {}) {
+  const baseline = JSON.parse(fs.readFileSync(baselinePath, "utf8"));
+  const config = JSON.parse(fs.readFileSync(configPath, "utf8"));
+  const wsUrl = wsUrlOverride || process.env.XRPL_WS_URL || config.rippledUrl;
 
   const [release, batch, sponsor] = await Promise.all([
-    fetchJson("https://api.github.com/repos/XRPLF/rippled/releases/latest"),
-    fetchJson("https://api.xrpscan.com/api/v1/amendment/BatchV1_1"),
-    fetchJson("https://api.xrpscan.com/api/v1/amendment/Sponsor"),
+    fetchJson("https://api.github.com/repos/XRPLF/rippled/releases/latest", fetchImpl),
+    fetchJson("https://api.xrpscan.com/api/v1/amendment/BatchV1_1", fetchImpl),
+    fetchJson("https://api.xrpscan.com/api/v1/amendment/Sponsor", fetchImpl),
   ]);
   if (typeof batch.enabled !== "boolean" || typeof sponsor.enabled !== "boolean") {
     throw new Error("amendment payload did not include an enabled boolean");
   }
 
-  const server = await readBuildVersion(wsUrl);
+  const server = await readBuildVersion(wsUrl, clientFactory);
   const live = {
     rippledLatest: normalizeReleaseTag(release.tag_name),
     batchEnabled: batch.enabled,
@@ -77,12 +84,16 @@ async function main() {
     wsUrl,
   };
   const { reasons, buildWarning } = watchDiff(baseline, live);
-  const output = {
+  return {
     changed: reasons.length > 0,
     reasons,
     buildWarning,
     live,
   };
+}
+
+async function main() {
+  const output = await runWatch();
   process.stdout.write(JSON.stringify(output, null, 2) + "\n");
 }
 

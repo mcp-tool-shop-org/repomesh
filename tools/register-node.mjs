@@ -36,18 +36,23 @@ function sleepSync(ms) {
 }
 
 // Retry wrapper for GitHub API calls (gh CLI)
-function retryExec(cmd, args, opts, maxRetries = 3) {
+function retryExec(cmd, args, opts, maxRetries = 3, deps = {}) {
+  const runFile = deps.execFileSync || execFileSync;
+  const sleep = deps.sleepSync || sleepSync;
   for (let i = 0; i < maxRetries; i++) {
-    try { return execFileSync(cmd, args, opts); } catch(e) {
+    try { return runFile(cmd, args, opts); } catch (e) {
       if (i === maxRetries - 1) throw e;
-      console.error(`[${i+1}/${maxRetries}] Retrying after error: ${e.message}`);
+      console.error(`[${i + 1}/${maxRetries}] Retrying after error: ${e.message}`);
       // Exponential-ish backoff, blocking without burning CPU (SB-TOOLS-02).
-      sleepSync(2000 * (i + 1));
+      sleep(2000 * (i + 1));
     }
   }
 }
 
-export function registerNode({ repoId, nodeJsonPath, profileJsonPath, overridesJsonPath, ledgerRepo, noPr, targetDir }) {
+export function registerNode({ repoId, nodeJsonPath, profileJsonPath, overridesJsonPath, ledgerRepo, noPr, targetDir, _deps = {} }) {
+  const runExecSync = _deps.execSync || execSync;
+  const runExecFileSync = _deps.execFileSync || execFileSync;
+  const retryDeps = { execFileSync: runExecFileSync, sleepSync: _deps.sleepSync || sleepSync };
   const TOTAL_STEPS = 5;
   let step = 0;
   const progress = (msg) => console.error(`[${++step}/${TOTAL_STEPS}] ${msg}`);
@@ -100,7 +105,7 @@ export function registerNode({ repoId, nodeJsonPath, profileJsonPath, overridesJ
   // Check prerequisites
   progress("Checking prerequisites...");
   try {
-    execFileSync("git", ["--version"], { stdio: "pipe" });
+    runExecFileSync("git", ["--version"], { stdio: "pipe" });
   } catch {
     console.error("\u274C git not found. Install Git: https://git-scm.com/downloads");
     process.exit(1);
@@ -108,7 +113,7 @@ export function registerNode({ repoId, nodeJsonPath, profileJsonPath, overridesJ
 
   let hasGh = false;
   try {
-    execSync("gh auth status", { stdio: "pipe" });
+    runExecSync("gh auth status", { stdio: "pipe" });
     hasGh = true;
   } catch {
     hasGh = false;
@@ -153,7 +158,7 @@ export function registerNode({ repoId, nodeJsonPath, profileJsonPath, overridesJ
     }
     console.log(`Cloning ${ledger}...`);
     try {
-      retryExec('gh', ['repo', 'clone', ledger, tmpDir, '--', '--depth', '1'], { stdio: "pipe", timeout: 30000 });
+      retryExec('gh', ['repo', 'clone', ledger, tmpDir, '--', '--depth', '1'], { stdio: "pipe", timeout: 30000 }, 3, retryDeps);
     } catch (cloneErr) {
       const isTimeout = cloneErr.killed || (cloneErr.signal === "SIGTERM");
       if (isTimeout) {
@@ -167,7 +172,7 @@ export function registerNode({ repoId, nodeJsonPath, profileJsonPath, overridesJ
 
     // Create branch
     progress("Creating branch and writing files...");
-    execFileSync('git', ['checkout', '-b', branch], { cwd: tmpDir, stdio: "pipe" });
+    runExecFileSync('git', ['checkout', '-b', branch], { cwd: tmpDir, stdio: "pipe" });
 
     // Write files (R26: containment-checked under ledger/nodes).
     const destDir = resolveNodeDir(path.join(tmpDir, "ledger", "nodes"), repoId);
@@ -182,15 +187,15 @@ export function registerNode({ repoId, nodeJsonPath, profileJsonPath, overridesJ
 
     // Commit and push
     progress("Committing and pushing...");
-    execFileSync('git', ['config', 'user.name', 'repomesh-bot'], { cwd: tmpDir, stdio: "pipe" });
-    execFileSync('git', ['config', 'user.email', 'repomesh-bot@users.noreply.github.com'], { cwd: tmpDir, stdio: "pipe" });
-    execFileSync("git", ["add", `ledger/nodes/${org}/${repo}/`], { cwd: tmpDir, stdio: "pipe" });
+    runExecFileSync('git', ['config', 'user.name', 'repomesh-bot'], { cwd: tmpDir, stdio: "pipe" });
+    runExecFileSync('git', ['config', 'user.email', 'repomesh-bot@users.noreply.github.com'], { cwd: tmpDir, stdio: "pipe" });
+    runExecFileSync("git", ["add", `ledger/nodes/${org}/${repo}/`], { cwd: tmpDir, stdio: "pipe" });
 
     const SAFE_KIND = /^[a-zA-Z0-9_.-]+$/;
     const kind = SAFE_KIND.test(nodeJson.kind) ? nodeJson.kind : "unknown";
     const commitMsg = `register: ${org}/${repo} as ${kind} node`;
-    execFileSync("git", ["commit", "-m", commitMsg], { cwd: tmpDir, stdio: "pipe" });
-    execFileSync("git", ["push", "origin", branch], { cwd: tmpDir, stdio: "pipe" });
+    runExecFileSync("git", ["commit", "-m", commitMsg], { cwd: tmpDir, stdio: "pipe" });
+    runExecFileSync("git", ["push", "origin", branch], { cwd: tmpDir, stdio: "pipe" });
 
     // Create PR
     progress("Creating PR...");
@@ -218,7 +223,7 @@ export function registerNode({ repoId, nodeJsonPath, profileJsonPath, overridesJ
       "--head", branch,
       "--title", `register: ${org}/${repo}`,
       "--body", prBody,
-    ], { cwd: tmpDir, encoding: "utf8", timeout: 30000 }).toString().trim();
+    ], { cwd: tmpDir, encoding: "utf8", timeout: 30000 }, 3, retryDeps).toString().trim();
 
     console.log(`\u2705 Registration PR created: ${prUrl}`);
 

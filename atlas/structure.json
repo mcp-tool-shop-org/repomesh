@@ -170,25 +170,25 @@
             {
               "in": "main",
               "kind": "catch",
-              "line": 56
-            },
-            {
-              "in": "main",
-              "kind": "catch",
               "line": 57
             },
             {
               "in": "main",
               "kind": "catch",
-              "line": 90
+              "line": 58
+            },
+            {
+              "in": "main",
+              "kind": "catch",
+              "line": 91
             },
             {
               "in": "fileURLToPathSafe",
               "kind": "catch",
-              "line": 107
+              "line": 108
             }
           ],
-          "hash": "27d21ed60ea433241b330fdc0ba0346ca72a9341e3a07a0ca6d4b037cfd160cb",
+          "hash": "925c0b8287a036a27faed99e5ce59b9e29cef9f3bf365df8e6046dfbe007c7b6",
           "importsFiles": [
             "anchor/xrpl/scripts/explorer.mjs",
             "verifiers/lib/common.mjs"
@@ -198,35 +198,35 @@
             {
               "calls": [
                 {
-                  "line": 69,
+                  "line": 70,
                   "name": "explorerTxUri",
                   "target": {
                     "file": "anchor/xrpl/scripts/explorer.mjs"
                   }
                 },
                 {
-                  "line": 75,
+                  "line": 76,
                   "name": "buildAttestationEvent",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
                   }
                 },
                 {
-                  "line": 89,
+                  "line": 90,
                   "name": "loadSigningKeyFromEnvOrFile",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
                   }
                 },
                 {
-                  "line": 89,
+                  "line": 90,
                   "name": "signEvent",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
                   }
                 },
                 {
-                  "line": 97,
+                  "line": 98,
                   "name": "writeJsonlLine",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -440,7 +440,10 @@
           "entry": "main",
           "entryRule": 1,
           "exports": [
+            "fetchJson",
             "normalizeReleaseTag",
+            "readBuildVersion",
+            "runWatch",
             "watchDiff"
           ],
           "failurePaths": [
@@ -452,29 +455,29 @@
             {
               "in": "readBuildVersion",
               "kind": "catch",
-              "line": 49
+              "line": 50
             },
             {
               "in": "readBuildVersion",
               "kind": "catch",
-              "line": 52
+              "line": 53
             },
             {
-              "in": "main",
+              "in": "runWatch",
               "kind": "throw",
-              "line": 67
+              "line": 74
             },
             {
               "in": "fileURLToPathSafe",
               "kind": "catch",
-              "line": 91
+              "line": 102
             }
           ],
-          "hash": "7a80406cd2fcd6e189539a61e41bb54798b5f81f63c9059a4eef9a9746dc5b0a",
+          "hash": "edcb3f9ba0b4bba8950b31932be01405c53d8e382cba6dc8717b907273cbfe24",
           "importNames": [
             {
               "form": "dynamic",
-              "line": 44,
+              "line": 46,
               "names": [
                 {
                   "name": "*"
@@ -510,6 +513,22 @@
               "invokedAtTopLevel": false,
               "isDefaultExport": false,
               "name": "watchDiff"
+            },
+            {
+              "calls": [
+                {
+                  "line": 28,
+                  "name": "rippledBuildWarning",
+                  "target": {
+                    "file": "packages/repomesh-cli/src/trusted-anchor-accounts.mjs"
+                  },
+                  "via": "watchDiff"
+                }
+              ],
+              "exported": true,
+              "invokedAtTopLevel": false,
+              "isDefaultExport": false,
+              "name": "runWatch"
             },
             {
               "calls": [
@@ -572,6 +591,17 @@
         {
           "hash": "2358c0eb46485871eeca363e69849395697c227c546ea0d26c5b5e3a050af178",
           "path": "anchor/xrpl/tests/docker-image.test.mjs",
+          "testFramework": "node --test"
+        },
+        {
+          "hash": "da321f65c715cf1739f72c38a49d939a688fdd75e7a281aaf18a84832cc03950",
+          "importsFiles": [
+            "anchor/xrpl/scripts/watch.mjs"
+          ],
+          "path": "anchor/xrpl/tests/emit-and-watch-runtime.test.mjs",
+          "spawns": [
+            "anchor/xrpl/scripts/emit-anchor-event.mjs"
+          ],
           "testFramework": "node --test"
         },
         {
@@ -685,19 +715,19 @@
       "origin": "mixed",
       "outsidePlaces": [
         {
-          "reads": 3,
+          "reads": 7,
           "where": [
             "caller"
           ],
           "writes": 0
         }
       ],
-      "outsideReads": 3,
+      "outsideReads": 7,
       "role": "code",
       "testRunners": [
         "node --test"
       ],
-      "testedBy": 26,
+      "testedBy": 27,
       "unresolvedSites": 0
     },
     {
@@ -5580,6 +5610,27 @@
           "testFramework": "node --test"
         },
         {
+          "hash": "624d39c3902f5347dac230447ce1210b69ca1a0fa0abffbfc74a97bd3ebc78fe",
+          "importOrder": [
+            "packages/repomesh-cli/src/verify/canonicalize.mjs",
+            "packages/repomesh-cli/src/verify/merkle.mjs",
+            "packages/repomesh-cli/src/verify/verify-context.mjs",
+            "packages/repomesh-cli/src/verify/verify-anchor.mjs",
+            "packages/repomesh-cli/src/verify/verify-all.mjs",
+            "packages/repomesh-cli/src/remote-defaults.mjs"
+          ],
+          "importsFiles": [
+            "packages/repomesh-cli/src/remote-defaults.mjs",
+            "packages/repomesh-cli/src/verify/canonicalize.mjs",
+            "packages/repomesh-cli/src/verify/merkle.mjs",
+            "packages/repomesh-cli/src/verify/verify-all.mjs",
+            "packages/repomesh-cli/src/verify/verify-anchor.mjs",
+            "packages/repomesh-cli/src/verify/verify-context.mjs"
+          ],
+          "path": "packages/repomesh-cli/tests/verify-error-branches.test.mjs",
+          "testFramework": "node --test"
+        },
+        {
           "hash": "c4d5e7d97062e8ef786be77c619c4545543f51a655fe53ba810ed671b5596785",
           "names": [
             "packages/repomesh-cli/src/remote-defaults.mjs"
@@ -5678,7 +5729,7 @@
       "testRunners": [
         "node --test"
       ],
-      "testedBy": 41,
+      "testedBy": 43,
       "unresolvedNamed": [
         {
           "path": "packages/repomesh-cli/tests/anchor-leaf-window.test.mjs",
@@ -6514,17 +6565,12 @@
             {
               "in": "retryExec",
               "kind": "catch",
-              "line": 41
+              "line": 43
             },
             {
               "in": "retryExec",
               "kind": "throw",
-              "line": 42
-            },
-            {
-              "in": "registerNode",
-              "kind": "throw",
-              "line": 57
+              "line": 44
             },
             {
               "in": "registerNode",
@@ -6533,51 +6579,56 @@
             },
             {
               "in": "registerNode",
-              "kind": "catch",
-              "line": 75
+              "kind": "throw",
+              "line": 67
             },
             {
               "in": "registerNode",
               "kind": "catch",
-              "line": 84
+              "line": 80
             },
             {
               "in": "registerNode",
               "kind": "catch",
-              "line": 94
+              "line": 89
             },
             {
               "in": "registerNode",
               "kind": "catch",
-              "line": 104
+              "line": 99
             },
             {
               "in": "registerNode",
               "kind": "catch",
-              "line": 113
+              "line": 109
             },
             {
               "in": "registerNode",
               "kind": "catch",
-              "line": 157
+              "line": 118
             },
             {
               "in": "registerNode",
               "kind": "catch",
-              "line": 164
+              "line": 162
             },
             {
               "in": "registerNode",
               "kind": "catch",
-              "line": 230
+              "line": 169
             },
             {
               "in": "registerNode",
               "kind": "catch",
-              "line": 240
+              "line": 235
+            },
+            {
+              "in": "registerNode",
+              "kind": "catch",
+              "line": 245
             }
           ],
-          "hash": "cf5f37dca38e1b1942ba723c221748dee6239e9ee00ffefba97f09cb79159c54",
+          "hash": "1a7c99799e4ba18ac4876bcefb7653992a6c284517de147b73bf2ec1455139eb",
           "importsFiles": [
             "verifiers/lib/path-safety.mjs"
           ],
@@ -6764,6 +6815,17 @@
             "registry/scripts/build-registry.mjs",
             "registry/scripts/build-snippets.mjs",
             "tools/repomesh.mjs"
+          ],
+          "testFramework": "node --test"
+        },
+        {
+          "hash": "2f95edd544414815b531357e6fda04c28130fa7a58659c86842a1a18a279b0e7",
+          "importsFiles": [
+            "tools/register-node.mjs"
+          ],
+          "path": "tools/tests/register-node-runtime.test.mjs",
+          "spawns": [
+            "tools/register-node.mjs"
           ],
           "testFramework": "node --test"
         },
@@ -7106,7 +7168,7 @@
       "testRunners": [
         "node --test"
       ],
-      "testedBy": 20,
+      "testedBy": 21,
       "unresolvedNamed": [
         {
           "path": "tools/init-node.mjs",
@@ -11058,7 +11120,7 @@
       "testRunners": [
         "node --test"
       ],
-      "testedBy": 91,
+      "testedBy": 93,
       "unresolvedSites": 0
     }
   ],
@@ -11278,7 +11340,7 @@
         {
           "boundary": "repomesh-cli",
           "depth": 0,
-          "files": 69
+          "files": 70
         },
         {
           "boundary": "root",
@@ -13755,7 +13817,7 @@
         {
           "boundary": "anchor",
           "depth": 0,
-          "files": 20
+          "files": 21
         },
         {
           "boundary": "attestor",
@@ -13785,7 +13847,7 @@
         {
           "boundary": "repomesh-cli",
           "depth": 0,
-          "files": 68
+          "files": 69
         },
         {
           "boundary": "root",
@@ -13800,7 +13862,7 @@
         {
           "boundary": "tools",
           "depth": 0,
-          "files": 20
+          "files": 21
         },
         {
           "boundary": "verifiers",
@@ -14678,7 +14740,7 @@
       "tests": [
         {
           "coverage": true,
-          "files": 147,
+          "files": 150,
           "job": "test",
           "runner": "node --test",
           "step": "Run tests with coverage floor",
@@ -16201,7 +16263,7 @@
         {
           "boundary": "repomesh-cli",
           "depth": 0,
-          "files": 69
+          "files": 70
         },
         {
           "boundary": "root",
@@ -16726,7 +16788,7 @@
       "tests": [
         {
           "dir": "packages/repomesh-cli",
-          "files": 45,
+          "files": 46,
           "job": "publish",
           "runner": "node --test",
           "step": "Test"
@@ -17500,8 +17562,8 @@
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "6dd020fd9dbf32ccbeb44f281471eca45147b8fe",
-    "tracked": 362
+    "commit": "e8654a54e139bfd0760844138d68c459db043cc5",
+    "tracked": 365
   },
   "landings": [
     {
@@ -17753,7 +17815,7 @@
         },
         {
           "by": "anchor/xrpl/scripts/watch.mjs",
-          "call": "readFileSync",
+          "call": "literal",
           "confidence": "ast"
         },
         {
@@ -18024,6 +18086,12 @@
           "call": "readFileSync",
           "confidence": "ast",
           "fromTests": true
+        },
+        {
+          "by": "anchor/xrpl/tests/emit-and-watch-runtime.test.mjs",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
         }
       ],
       "target": "anchor/xrpl/scripts/emit-anchor-event.mjs",
@@ -18097,7 +18165,7 @@
         },
         {
           "by": "anchor/xrpl/scripts/watch.mjs",
-          "call": "readFileSync",
+          "call": "literal",
           "confidence": "ast"
         }
       ],
@@ -21578,6 +21646,12 @@
     {
       "readers": [
         {
+          "by": "tools/tests/register-node-runtime.test.mjs",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
+        },
+        {
           "by": "tools/tests/tools.test.mjs",
           "call": "readFileSync",
           "confidence": "ast",
@@ -22338,7 +22412,7 @@
   ],
   "submodules": [],
   "symlinks": [],
-  "testFiles": 147,
+  "testFiles": 150,
   "unassigned": [],
   "workspaces": [
     "packages/repomesh-cli"
