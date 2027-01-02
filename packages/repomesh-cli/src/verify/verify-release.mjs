@@ -327,10 +327,14 @@ async function buildKeyWindowCtx(ev, events, opts, { online } = {}) {
   // The leaf is the event's own canonicalHash (the same leaf the Merkle tree commits to).
   const leaf = ev?.signature?.canonicalHash;
   let anchorEvent = null;
+  let anchorManifest = null;
+  let anchorLeaves = null;
   if (typeof leaf === "string" && /^[0-9a-fA-F]{64}$/.test(leaf) && Array.isArray(events)) {
     try {
-      const found = await findAnchorForHash(events, leaf, opts);
+      const found = await findAnchorForHash(events, leaf, opts, { verifiedOnly: true });
       anchorEvent = found?.anchor || null;
+      anchorManifest = found?.manifest || null;
+      anchorLeaves = found?.leaves || null;
     } catch (e) { debugLog(`key-window anchor lookup failed: ${e.message}`); }
   }
   // Rung-2 trust gate (§5.2): precompute the trust decision for the resolved anchor via the
@@ -351,14 +355,20 @@ async function buildKeyWindowCtx(ev, events, opts, { online } = {}) {
   if (online) {
     // Rung-1 'xrpl': fetch the anchor tx's ledger close-time. Only consulted for a TRUSTED anchor
     // (the resolver applies the rung-2 gate before ever asking). Parses txHash/network from the
-    // anchor event's notes meta. Returns null on any miss/offline => resolver falls back.
+    // anchor event's notes meta and binds expected root/manifestHash/count to the verified
+    // manifest so a mismatched on-chain tx cannot supply a close-time.
     ctx.anchorCloseTime = async (_txHash, _network) => {
       const meta = parseAnchorMeta(anchorEvent);
-      if (!meta?.txHash) return null;
+      if (!meta?.txHash || !anchorManifest || !Array.isArray(anchorLeaves)) return null;
       try {
         const r = await verifyAnchorTx({
           tx: meta.txHash,
-          network: meta.network || "testnet",
+          network: meta.network || anchorManifest.network || "testnet",
+          expect: {
+            r: anchorManifest.root,
+            h: anchorManifest.manifestHash,
+            c: anchorLeaves.length,
+          },
           opts,
         });
         return r?.ok ? (r.closeTime ?? null) : null;
@@ -758,10 +768,50 @@ function resolveLeavesForManifest(events, manifest, precomputedHashes = null) {
     .filter(h => typeof h === "string" && /^[0-9a-fA-F]{64}$/.test(h));
 }
 
-async function getAnchorLeafIndex(events, opts) {
+// Verify that a loaded anchor manifest cryptographically binds to the resolved leaf slice and
+// to any root/manifestHash/count claims carried in the signed anchor event's notes metadata.
+// Used by key-window trusted-time resolution so a tampered manifest can never assign an earlier
+// provable timestamp to a compromise-revoked signature.
+export function isVerifiedAnchorManifest(manifest, meta, leaves) {
+  if (!manifest || typeof manifest !== "object" || !Array.isArray(leaves) || leaves.length === 0) {
+    return false;
+  }
+  if (!Number.isInteger(manifest.count) || manifest.count !== leaves.length) {
+    return false;
+  }
+  if (Number.isInteger(meta?.count) && meta.count !== leaves.length) {
+    return false;
+  }
+  if (Number.isInteger(meta?.eventCount) && meta.eventCount !== leaves.length) {
+    return false;
+  }
+  const algo = manifest.algo || "sha256-merkle-v1";
+  if (!isSupportedMerkleAlgo(algo)) return false;
+  if (typeof manifest.root !== "string" || !manifest.root) return false;
+  let recomputedRoot;
+  try {
+    recomputedRoot = merkleRootForAlgo(leaves, algo);
+  } catch {
+    return false;
+  }
+  if (recomputedRoot !== manifest.root) return false;
+
+  const { manifestHash: mh, ...base } = manifest;
+  if (typeof mh !== "string" || !mh) return false;
+  const recomputedMh = crypto.createHash("sha256").update(canonicalize(base), "utf8").digest("hex");
+  if (recomputedMh !== mh) return false;
+
+  if (typeof meta?.merkleRoot === "string" && meta.merkleRoot !== manifest.root) return false;
+  if (typeof meta?.root === "string" && meta.root !== manifest.root) return false;
+  if (typeof meta?.manifestHash === "string" && meta.manifestHash !== mh) return false;
+  return true;
+}
+
+async function getAnchorLeafIndex(events, opts, { verifiedOnly = false } = {}) {
   const indexCache = opts?.ctx?.anchorIndexCache;
   if (indexCache && indexCache.has(events)) {
-    return indexCache.get(events);
+    const cached = await indexCache.get(events);
+    return verifiedOnly ? cached.verified : cached.raw;
   }
   const buildPromise = (async () => {
     const anchors = [];
@@ -774,8 +824,9 @@ async function getAnchorLeafIndex(events, opts) {
         if (meta) anchors.push({ anchor: ev, meta });
       }
     }
-    const leafMap = new Map();
-    if (anchors.length === 0) return leafMap;
+    const raw = new Map();
+    const verified = new Map();
+    if (anchors.length === 0) return { raw, verified };
 
     const loaded = await mapBounded(
       anchors,
@@ -792,18 +843,21 @@ async function getAnchorLeafIndex(events, opts) {
       const leaves = resolveLeavesForManifest(events, manifest, hashes);
       if (!leaves) continue;
       const entry = { anchor, manifest, meta, leaves };
+      const manifestOk = isVerifiedAnchorManifest(manifest, meta, leaves);
       for (const leaf of leaves) {
-        if (!leafMap.has(leaf)) leafMap.set(leaf, entry);
+        if (!raw.has(leaf)) raw.set(leaf, entry);
+        if (manifestOk && !verified.has(leaf)) verified.set(leaf, entry);
       }
     }
-    return leafMap;
+    return { raw, verified };
   })();
   if (indexCache) indexCache.set(events, buildPromise);
-  return buildPromise;
+  const built = await buildPromise;
+  return verifiedOnly ? built.verified : built.raw;
 }
 
-async function findAnchorForHash(events, canonicalHash, opts) {
-  const leafMap = await getAnchorLeafIndex(events, opts);
+async function findAnchorForHash(events, canonicalHash, opts, { verifiedOnly = false } = {}) {
+  const leafMap = await getAnchorLeafIndex(events, opts, { verifiedOnly });
   return leafMap.get(canonicalHash) || null;
 }
 

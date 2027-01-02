@@ -6,11 +6,57 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
+import Ajv2020 from "ajv/dist/2020.js";
+import addFormats from "ajv-formats";
 import { clean } from "./log.mjs";
 import { isSafeRepoId } from "./remote-defaults.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PKG_ROOT = path.resolve(__dirname, "..");
+const NODE_SCHEMA_PATH = path.join(PKG_ROOT, "schemas", "node.schema.json");
+const KEY_ID_PATTERN = /^[a-z0-9][a-z0-9._-]{0,118}[a-z0-9]$/;
+const CAPABILITY_PATTERN = "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)*\\.v[0-9]+$";
+
+// Normalize an arbitrary repo name into a schema-valid capability id matching
+// ^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*\.v[0-9]+$ (mirrors tools/init-node.mjs).
+export function normalizeCapability(repoName, version = 1) {
+  let slug = String(repoName || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  if (!slug || !/^[a-z]/.test(slug)) slug = `node-${slug}`.replace(/-+$/g, "");
+  const v = Number.isInteger(version) && version >= 0 ? version : 1;
+  return `${slug}.v${v}`;
+}
+
+// Normalize the default maintainer keyId derived from repoName so mixed-case or
+// punctuation-heavy repo names still match node.schema.json's maintainer.keyId pattern.
+export function normalizeDefaultKeyId(repoName, year = new Date().getFullYear()) {
+  const keyIdSlug = String(repoName || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, "-")
+    .replace(/^[-_.]+|[-_.]+$/g, "") || "node";
+  return `ci-${keyIdSlug}-${year}`;
+}
+
+// Validate a node manifest against the packaged node.schema.json. Returns null when valid,
+// or a human-readable error string describing schema violations.
+export function validateNodeJson(nodeJson) {
+  let schema;
+  try {
+    schema = JSON.parse(fs.readFileSync(NODE_SCHEMA_PATH, "utf8"));
+  } catch (e) {
+    console.error(`Warning: could not load node schema for validation (${e.message}); skipping schema check.`);
+    return null;
+  }
+  const ajv = new Ajv2020({ allErrors: true, strict: false });
+  addFormats(ajv);
+  const validate = ajv.compile(schema);
+  if (validate(nodeJson)) return null;
+  return (validate.errors || [])
+    .map(e => `${e.instancePath || "/"} ${e.message}`)
+    .join("; ");
+}
 
 // Wrap console output through clean() for --no-color / NO_COLOR support.
 function out(msg) { console.log(clean(msg)); }
@@ -55,8 +101,16 @@ export async function init({ repo, profile, dir, keyId, secondKey, secondKeyId, 
   }
 
   const target = dir || ".";
-  const resolvedKeyId = keyId || `ci-${repoName}-${new Date().getFullYear()}`;
+  const resolvedKeyId = keyId || normalizeDefaultKeyId(repoName);
   const ledger = "mcp-tool-shop-org/repomesh";
+
+  if (!KEY_ID_PATTERN.test(resolvedKeyId)) {
+    console.error(
+      `Error: Invalid --key-id "${resolvedKeyId}". Must match ${KEY_ID_PATTERN} ` +
+      `(lowercase alphanumerics plus . _ -, 2-120 chars, e.g. ${normalizeDefaultKeyId(repoName)}).`
+    );
+    process.exit(1);
+  }
 
   if (!json) {
     out(`\nRepoMesh Init`);
@@ -108,19 +162,29 @@ export async function init({ repo, profile, dir, keyId, secondKey, secondKeyId, 
       if (!json) out(`  Added maintainer with keyId=${resolvedKeyId}`);
     }
   } else {
+    const capability = normalizeCapability(repoName, 1);
+    const schemaSlug = capability.replace(/\.v\d+$/, "");
     nodeJson = {
       id: repo,
       kind: "compute",
-      description: "",
-      provides: [`${repoName.replace(/[^a-z0-9]/g, "-")}.v1`],
+      description: `${repo} \u2014 RepoMesh node (edit this description)`,
+      provides: [capability],
       consumes: [],
-      interfaces: [{ name: `${repoName}-cli`, version: "v1", schemaPath: `./schemas/${repoName}.v1.json` }],
+      interfaces: [{ name: `${repoName}-cli`, version: "v1", schemaPath: `./schemas/${schemaSlug}.v1.json` }],
       invariants: { deterministicBuild: true, signedReleases: true, semver: true, changelog: true },
       maintainers: [{ name: org, keyId: resolvedKeyId, publicKey: publicKeyPem, contact: "" }],
     };
+    const validationError = validateNodeJson(nodeJson);
+    if (validationError) {
+      console.error(
+        `Error: Generated node.json is schema-invalid and was NOT written: ${validationError}\n` +
+        `  Hint: capability ids must match ${CAPABILITY_PATTERN}.`
+      );
+      process.exit(1);
+    }
     fs.writeFileSync(nodeJsonPath, JSON.stringify(nodeJson, null, 2) + "\n", "utf8");
     if (!json) {
-      out(`\u2705 Created node.json`);
+      out(`\u2705 Created node.json (schema-valid)`);
       out(`  \u2192 Edit the "description", "provides", and "interfaces" fields`);
     }
   }
@@ -189,8 +253,8 @@ export async function init({ repo, profile, dir, keyId, secondKey, secondKeyId, 
   let workflowContent;
   if (fs.existsSync(templatePath)) {
     workflowContent = fs.readFileSync(templatePath, "utf8");
-    workflowContent = workflowContent.replace(/REPOMESH_KEY_ID:\s*"[^"]*"/, `REPOMESH_KEY_ID: "${resolvedKeyId}"`);
-    workflowContent = workflowContent.replace(/REPOMESH_LEDGER_REPO:\s*"[^"]*"/, `REPOMESH_LEDGER_REPO: "${ledger}"`);
+    workflowContent = workflowContent.replace(/REPOMESH_KEY_ID:\s*"[^"]*"/, () => `REPOMESH_KEY_ID: "${resolvedKeyId}"`);
+    workflowContent = workflowContent.replace(/REPOMESH_LEDGER_REPO:\s*"[^"]*"/, () => `REPOMESH_LEDGER_REPO: "${ledger}"`);
   } else {
     workflowContent = generateMinimalBroadcast(resolvedKeyId, ledger);
   }

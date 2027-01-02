@@ -418,12 +418,27 @@ export function deriveKeyWindowConstraints(events, repo, opts) {
       ? opts.trustedPolicy
       : new Set();
 
-  // Single FORWARD PASS in ledger (array) order. `out` IS the derivedSoFar map: when we authorize
-  // event E we consult `out` for the SIGNER's window — i.e. the merged state from STRICTLY-EARLIER
-  // events only, because E's own constraint is not applied until AFTER it is authorized. No
-  // recursion, no fixpoint: every event's authorization depends only on events before it.
+  // Single FORWARD PASS in ledger (array) order. Track derived constraints per repo in
+  // `derivedByRepo` for BOTH the target `repo` AND any `trustedPolicy` governance repo so an
+  // earlier revocation/rotation of a cross-repo governance signer is enforced when that signer
+  // later attempts to authorize a key-lifecycle event for `repo`. `out` holds only the target
+  // `repo`'s constraints (preserving the return contract). Every event's authorization depends
+  // strictly on earlier events — single pass, no recursion, no fixpoint loop.
+  const derivedByRepo = new Map();
+  const constraintsForRepo = (nodeRepo) => {
+    let m = derivedByRepo.get(nodeRepo);
+    if (!m) {
+      m = new Map();
+      derivedByRepo.set(nodeRepo, m);
+    }
+    return m;
+  };
+
   for (const ev of events) {
-    if (!isKeyEvent(ev) || !repoMatches(ev, repo)) continue;
+    if (!isKeyEvent(ev)) continue;
+    const isTargetRepo = repoMatches(ev, repo);
+    const isPolicyRepo = typeof ev.repo === "string" && trustedPolicy.has(ev.repo);
+    if (!isTargetRepo && !isPolicyRepo) continue;
 
     // (a) the signature must verify.
     const vs = verifySignature(ev) || {};
@@ -448,17 +463,27 @@ export function deriveKeyWindowConstraints(events, repo, opts) {
     const governance = signerNodeRepo !== null && trustedPolicy.has(signerNodeRepo);
     if (!sameNodeAuthorized && !governance) continue;
 
-    // (c) SIGNER VALIDITY (the ③ fix): the signer must be VALID at timeOf(ev) per the SAME
-    //     derive-stricter predicate, evaluated against node.json merged with derivedSoFar (out) —
-    //     i.e. the window state from STRICTLY-EARLIER events. A signer whose own compromise-revocation
-    //     appears earlier in the ledger is invalid here and cannot authorize this event.
+    // (c) SIGNER VALIDITY (the ③ fix + cross-repo governance revocation): the signer must be VALID
+    //     at timeOf(ev) per the SAME derive-stricter predicate, evaluated against node.json merged
+    //     with strictly-earlier derived constraints for `signerNodeRepo`. A signer (same-node OR
+    //     cross-repo trustedPolicy) whose own compromise-revocation appears earlier in the ledger
+    //     is invalid here and cannot authorize this event.
     const signerMaintainer = getMaintainer(signerKeyId, signerNodeRepo);
-    const signerEff = mergeStricterWindow(signerMaintainer, out.get(signerKeyId));
+    const priorSignerConstraint =
+      signerNodeRepo !== null
+        ? derivedByRepo.get(signerNodeRepo)?.get(signerKeyId)
+        : out.get(signerKeyId);
+    const signerEff = mergeStricterWindow(signerMaintainer, priorSignerConstraint);
     const dec = isKeyValidForSignature(signerEff, timeOf(ev));
     if (!dec.valid) continue;
 
-    // Authorized + valid => apply E's constraint into derivedSoFar (rotate/revoke shapes as before).
-    applyEventConstraint(out, ev);
+    // Authorized + valid => apply E's constraint into derivedByRepo (and into `out` when target).
+    if (typeof ev.repo === "string" && ev.repo !== "") {
+      applyEventConstraint(constraintsForRepo(ev.repo), ev);
+    }
+    if (isTargetRepo) {
+      applyEventConstraint(out, ev);
+    }
   }
   return out;
 }
@@ -696,7 +721,7 @@ export function isBundledTrustedAnchorEvent(anchorEvent, opts = {}) {
           continue;
         }
       }
-      eff = mergeStricterWindow(m, priorConstraints.get(keyId));
+      eff = mergeStricterWindow(m, allConstraints.get(keyId));
     }
     if (!isKeyValidForSignature(eff, anchorTrustedTime).valid) continue;
     if (verifySignature(pem, anchorEvent)) {

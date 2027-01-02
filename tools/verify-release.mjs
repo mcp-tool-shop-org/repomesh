@@ -40,6 +40,7 @@ import {
   resolveTrustedSignatureTimeSync,
   deriveKeyWindowConstraints,
   mergeStricterWindow,
+  isBundledTrustedAnchorEvent,
   isSignerTrustedForCheck,
   selectLatestVerdictPerSigner,
 } from "../verifiers/lib/key-window.mjs";
@@ -378,24 +379,95 @@ function gateKeyByWindow(key, keyCtx) {
   return key;
 }
 
+function loadNodeManifestSync(orgRepo) {
+  if (!isValidRepoId(orgRepo)) return null;
+  let nodePath;
+  try {
+    nodePath = resolveNodeFile(NODES_DIR, orgRepo, "node.json");
+  } catch { return null; }
+  if (!fs.existsSync(nodePath)) return null;
+  try { return JSON.parse(fs.readFileSync(nodePath, "utf8")); } catch { return null; }
+}
+
+function readTrustedRunAttestors() {
+  const out = new Set(["mcp-tool-shop-org/cognate"]);
+  const policyPath = resolveVerifierPolicyPath();
+  if (fs.existsSync(policyPath)) {
+    try {
+      const policy = JSON.parse(fs.readFileSync(policyPath, "utf8"));
+      const shapeCheck = validateVerifierPolicyShape(policy);
+      if (shapeCheck.ok && Array.isArray(policy?.trustedRunAttestors)) {
+        for (const id of policy.trustedRunAttestors) {
+          if (typeof id === "string") out.add(id);
+        }
+      }
+    } catch { /* ignore */ }
+  }
+  return out;
+}
+
+// Verify anchor event trust using the shared ledger-order key-window check (isBundledTrustedAnchorEvent)
+// so a revoked/rotated anchor key cannot supply a provable clock or witness.
+function isTrustedAnchorEvent(anchorEvent, events) {
+  if (!anchorEvent || !Array.isArray(events) || events.length === 0) return false;
+  return isBundledTrustedAnchorEvent(anchorEvent, {
+    trustedAttestors: effectiveTrustedAttestors(),
+    trustedRunAttestors: readTrustedRunAttestors(),
+    trustedPolicy: readTrustedPolicyNodes(),
+    events,
+    loadNode: loadNodeManifestSync,
+    verifySignature: (pem, targetEv) => verifyKeyEventSig(targetEv, pem),
+  });
+}
+
+// Verify that a loaded anchor manifest cryptographically binds to the resolved leaf slice and
+// to any root/manifestHash/count claims carried in the signed anchor event's notes metadata.
+function isVerifiedAnchorManifest(manifest, meta, leaves) {
+  if (!manifest || typeof manifest !== "object" || !Array.isArray(leaves) || leaves.length === 0) {
+    return false;
+  }
+  if (!Number.isInteger(manifest.count) || manifest.count !== leaves.length) {
+    return false;
+  }
+  if (Number.isInteger(meta?.count) && meta.count !== leaves.length) {
+    return false;
+  }
+  if (Number.isInteger(meta?.eventCount) && meta.eventCount !== leaves.length) {
+    return false;
+  }
+  const algo = manifest.algo || "sha256-merkle-v1";
+  if (typeof manifest.root !== "string" || !manifest.root) return false;
+  let recomputedRoot;
+  try {
+    recomputedRoot = merkleRootForAlgo(leaves, algo);
+  } catch {
+    return false;
+  }
+  if (recomputedRoot !== manifest.root) return false;
+
+  const { manifestHash: mh, ...base } = manifest;
+  if (typeof mh !== "string" || !mh) return false;
+  const recomputedMh = crypto.createHash("sha256").update(canonicalize(base), "utf8").digest("hex");
+  if (recomputedMh !== mh) return false;
+
+  if (typeof meta?.merkleRoot === "string" && meta.merkleRoot !== manifest.root) return false;
+  if (typeof meta?.root === "string" && meta.root !== manifest.root) return false;
+  if (typeof meta?.manifestHash === "string" && meta.manifestHash !== mh) return false;
+  return true;
+}
+
 // Build the SYNC resolver ctx for the event being verified (contract §5.2). tools/ is offline-only,
 // so the ctx exposes findEarliestAnchorForLeaf + isBundledTrustedAnchor (both sync) and NO
-// anchorCloseTime (no rung-1). The anchor lookup + the rung-2 trust check use the local ledger.
+// anchorCloseTime (no rung-1). Only cryptographically verified manifests and ledger-order-valid
+// trusted anchor events qualify as provable clocks.
 function buildKeyWindowCtxSync(ev, events) {
   const leaf = ev?.signature?.canonicalHash;
   let anchorEvent = null;
   if (typeof leaf === "string" && /^[0-9a-fA-F]{64}$/.test(leaf) && Array.isArray(events)) {
-    const found = findAnchorForHash(events, leaf);
+    const found = findAnchorForHash(events, leaf, { verifiedOnly: true });
     anchorEvent = found?.anchor || null;
   }
-  // Rung-2 trust gate (§5.2): the anchor EVENT must be signed by a bundled trusted attestor/anchor
-  // node, else its timestamp is not a trusted clock. verifySignature is sync here; the recursion
-  // guard (no events threaded into the inner call) keeps it bounded.
-  let anchorTrusted = false;
-  if (anchorEvent) {
-    const anchorSig = verifySignature(anchorEvent);
-    anchorTrusted = anchorSig.ok && BUNDLED_TRUSTED_ATTESTORS.includes(anchorSig.nodeId);
-  }
+  const anchorTrusted = anchorEvent ? isTrustedAnchorEvent(anchorEvent, events) : false;
   return {
     findEarliestAnchorForLeaf: (l) => (anchorEvent && l === leaf ? { anchor: anchorEvent } : null),
     isBundledTrustedAnchor: () => anchorTrusted,
@@ -453,7 +525,7 @@ function verifySignature(event, events) {
   }
 }
 
-function findAnchorForHash(events, canonicalHash) {
+function findAnchorForHash(events, canonicalHash, { verifiedOnly = false } = {}) {
   const anchors = events.filter(ev =>
     ev.type === "AttestationPublished" &&
     (ev.attestations || []).some(a => a.type === "ledger.anchor")
@@ -479,6 +551,7 @@ function findAnchorForHash(events, canonicalHash) {
 
       const leaves = resolveLeavesForManifest(events, manifest);
       if (leaves && leaves.includes(canonicalHash)) {
+        if (verifiedOnly && !isVerifiedAnchorManifest(manifest, meta, leaves)) continue;
         return { anchor, manifest, meta, leaves };
       }
     } catch {}
@@ -952,7 +1025,10 @@ export async function verifyRelease({ repo, version, anchored, anchoredOrLocal, 
     // NOTE: no `events` threaded — the anchor signer's trust is the D18 concern, not the key-window
     // gate (the gate's own ctx separately trust-checks the anchor); this also bounds the recursion.
     const anchorSig = verifySignature(anchorEvent);
-    anchorSignerTrusted = anchorSig.ok && BUNDLED_TRUSTED_ATTESTORS.includes(anchorSig.nodeId);
+    anchorSignerTrusted =
+      anchorSig.ok &&
+      BUNDLED_TRUSTED_ATTESTORS.includes(anchorSig.nodeId) &&
+      isTrustedAnchorEvent(anchorEvent, events);
 
     // Verify the manifestHash binds to the manifest body.
     const { manifestHash: mh, ...base } = manifest;
