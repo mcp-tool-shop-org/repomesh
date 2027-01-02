@@ -7,42 +7,48 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import {
-  isValidProfileId,
-  isValidRepoId,
-  resolveNodeFile,
-  resolveProfileFile,
-} from "../../verifiers/lib/path-safety.mjs";
+import { assuranceWeights } from "../../verifiers/lib/policy.mjs";
+import { buildTrust } from "./build-trust.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
 
-// Known assurance check types (per-release coverage table).
-// TODO: Eventually make this config-driven (e.g. loaded from a verifier-registry.json)
-// so new check types can be added without code changes.
+// Default assurance check types (v1 fallback when verifier.policy.json omits v2 check definitions).
 export const ASSURANCE_CHECKS = Object.freeze(["license.audit", "security.scan", "repro.build"]);
 
 // Verifier check kinds tracked for node capabilities and lastRun attribution (includes ledger.anchor
 // for the XRPL anchor attestor node, which does not score per-release assurance coverage).
 export const VERIFIER_CHECKS = Object.freeze([...ASSURANCE_CHECKS, "ledger.anchor"]);
 
-export function checksForNode(node) {
+function resolveAssuranceCheckList(root) {
+  const policyPath = path.join(root, "verifier.policy.json");
+  if (!fs.existsSync(policyPath)) return [...ASSURANCE_CHECKS];
+  try {
+    const policy = JSON.parse(fs.readFileSync(policyPath, "utf8"));
+    const keys = Object.keys(assuranceWeights(policy));
+    return keys.length > 0 ? keys : [...ASSURANCE_CHECKS];
+  } catch {
+    return [...ASSURANCE_CHECKS];
+  }
+}
+
+export function checksForNode(node, checkList = VERIFIER_CHECKS) {
   const checks = [];
   for (const cap of node.provides || []) {
-    for (const check of VERIFIER_CHECKS) {
+    for (const check of checkList) {
       if (cap.startsWith(check)) checks.push(check);
     }
   }
   return [...new Set(checks)];
 }
 
-export function lastRunForVerifier(node, events) {
+export function lastRunForVerifier(node, events, checkList = VERIFIER_CHECKS) {
   const keyIds = new Set((node.maintainers || []).map(m => m.keyId).filter(Boolean));
+  const nodeChecks = checksForNode(node, checkList);
   let last = null;
   for (const ev of events) {
     if (ev?.type !== "AttestationPublished") continue;
     if (!keyIds.has(ev?.signature?.keyId)) continue;
     // Check that this event contains attestation types the verifier provides
-    const nodeChecks = checksForNode(node);
     const evTypes = (ev.attestations || []).map(a => a.type);
     const isRelevant = nodeChecks.some(c => evTypes.includes(c));
     if (!isRelevant) continue;
@@ -56,7 +62,6 @@ export function lastRunForVerifier(node, events) {
 export function buildVerifiers({ root = ROOT, write = true } = {}) {
   const nodesDir = path.join(root, "ledger", "nodes");
   const ledgerPath = path.join(root, "ledger", "events", "events.jsonl");
-  const profilesDir = path.join(root, "profiles");
   const registryDir = path.join(root, "registry");
 
   const readEvents = () => {
@@ -86,82 +91,35 @@ export function buildVerifiers({ root = ROOT, write = true } = {}) {
     return nodes;
   };
 
-  const loadRepoProfile = (repoId) => {
-    if (!isValidRepoId(repoId)) return null;
-    let profilePath;
-    try {
-      profilePath = resolveNodeFile(nodesDir, repoId, "repomesh.profile.json");
-    } catch { return null; }
-    if (!fs.existsSync(profilePath)) return null;
-    try {
-      return JSON.parse(fs.readFileSync(profilePath, "utf8"));
-    } catch { return null; }
-  };
-
-  const loadProfileDef = (profileId) => {
-    if (!isValidProfileId(profileId)) return null;
-    let p;
-    try {
-      p = resolveProfileFile(profilesDir, profileId);
-    } catch { return null; }
-    if (!fs.existsSync(p)) return null;
-    try {
-      return JSON.parse(fs.readFileSync(p, "utf8"));
-    } catch { return null; }
-  };
-
   const allNodes = walkNodes();
   const events = readEvents();
+  const assuranceChecks = resolveAssuranceCheckList(root);
+  const assuranceCheckSet = new Set(assuranceChecks);
+  const verifierCheckList = [...new Set([...assuranceChecks, "ledger.anchor"])];
 
   // Only attestor nodes
   const verifierNodes = allNodes.filter(n => n.kind === "attestor");
 
-  // Build coverage map: per (repo, version), which assurance checks completed
+  // Derive release assurance coverage directly from buildTrust() so verifiers.json strictly
+  // agrees with trust.json: only actual ReleasePublished entries appear (no non-release anchor
+  // versions), and only signature-verified, policy-trusted, scoreable checks count as completed
+  // (excluding unscored and untrusted attestations).
+  const trustEntries = buildTrust({ root, write: false });
   const coverage = {};
-  for (const ev of events) {
-    if (ev?.type !== "AttestationPublished") continue;
-    const repo = ev.repo;
-    const version = ev.version;
-    const ats = Array.isArray(ev.attestations) ? ev.attestations : [];
-    const types = ats.map(a => a?.type).filter(Boolean);
-
-    if (!coverage[repo]) coverage[repo] = {};
-    if (!coverage[repo][version]) coverage[repo][version] = { completed: [], expected: [], missing: [] };
-
-    for (const t of types) {
-      if (ASSURANCE_CHECKS.includes(t) && !coverage[repo][version].completed.includes(t)) {
-        coverage[repo][version].completed.push(t);
-      }
-    }
-  }
-
-  // Add expected/missing from profiles
-  const reposSeen = new Set();
-  for (const ev of events) {
-    if (ev?.type !== "ReleasePublished") continue;
-    const key = `${ev.repo}|${ev.version}`;
-    if (reposSeen.has(key)) continue;
-    reposSeen.add(key);
-
-    if (!coverage[ev.repo]) coverage[ev.repo] = {};
-    if (!coverage[ev.repo][ev.version]) coverage[ev.repo][ev.version] = { completed: [], expected: [], missing: [] };
-
-    const repoProfile = loadRepoProfile(ev.repo);
-    const profileDef = repoProfile?.profileId ? loadProfileDef(repoProfile.profileId) : null;
-    const expected = profileDef?.requiredChecks?.assurance || [];
-
-    coverage[ev.repo][ev.version].expected = expected;
-    coverage[ev.repo][ev.version].missing = expected.filter(
-      c => !coverage[ev.repo][ev.version].completed.includes(c)
-    );
+  for (const entry of trustEntries) {
+    if (!coverage[entry.repo]) coverage[entry.repo] = {};
+    const expected = (entry.expectedChecks || []).filter(c => assuranceCheckSet.has(c));
+    const completed = (entry.completedChecks || []).filter(c => assuranceCheckSet.has(c));
+    const missing = expected.filter(c => !completed.includes(c));
+    coverage[entry.repo][entry.version] = { completed, expected, missing };
   }
 
   const output = {
     verifiers: verifierNodes.map(n => ({
       id: n.id,
       description: n.description || "",
-      checks: checksForNode(n),
-      lastRun: lastRunForVerifier(n, events)
+      checks: checksForNode(n, verifierCheckList),
+      lastRun: lastRunForVerifier(n, events, verifierCheckList)
     })),
     coverage
   };

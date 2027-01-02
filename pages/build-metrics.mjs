@@ -62,7 +62,7 @@ const anchors = { partitions: asArray(anchorsRaw.partitions), releaseAnchors: as
 
 // Current snapshot
 const repos = [...new Set(trust.map(t => t.repo))];
-const anchoredCount = Object.keys(anchors.releaseAnchors || {}).length;
+const anchoredCount = Object.values(anchors.releaseAnchors || {}).filter(r => Boolean(r && r.txHash)).length;
 const anchorCoverage = trust.length > 0 ? Math.round((anchoredCount / trust.length) * 100) : 0;
 // STGB-SP-003: NaN-guarded averages — a release missing a score is excluded, not summed as NaN.
 const avgIntegrity = averageScore(trust, "integrityScore");

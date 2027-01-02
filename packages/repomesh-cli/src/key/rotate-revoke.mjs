@@ -71,15 +71,17 @@ export function buildKeyRotationEvent({ repo, retiringKeyId, newKeyId, newPublic
 }
 
 export function buildKeyRevocationEvent({ repo, revokedKeyId, reason, invalidAfter, timestamp }) {
+  const ts = timestamp || new Date().toISOString();
   const key = { action: "revoke", revokedKeyId, reason };
   // invalidAfter is the RFC 5280 §5.3.2 invalidity date; carried only for compromise (it may
   // precede revokedAt). For rotation/retirement reasons it is omitted (validate-ledger §8.2
-  // requires it ONLY when reason === "compromise").
-  if (reason === "compromise" && invalidAfter) key.invalidAfter = invalidAfter;
+  // requires it ONLY when reason === "compromise"). Default to the event timestamp when omitted
+  // so the emitted KeyRevocation event always satisfies validate-ledger §8.2 and matches node.json.
+  if (reason === "compromise") key.invalidAfter = invalidAfter || ts;
   return {
     type: "KeyRevocation",
     repo,
-    timestamp: timestamp || new Date().toISOString(),
+    timestamp: ts,
     key,
     signature: { alg: "ed25519", keyId: "", value: "", canonicalHash: "" },
   };
@@ -246,12 +248,9 @@ export function keyCommand(opts) {
     if (!["rotation", "compromise", "retirement"].includes(reason)) {
       throw new KeyCmdError(`Invalid --reason "${reason}" (expected rotation|compromise|retirement).`, { code: "REPOMESH_KEY_BAD_REASON" });
     }
-    if (reason === "compromise" && !opts.invalidAfter) {
-      // Permitted but defaulted: validate-ledger §8.2 wants invalidAfter present for compromise.
-      // We default it to the revocation timestamp so the emitted event is self-consistent.
-    }
-    unsigned = buildKeyRevocationEvent({ repo, revokedKeyId: opts.revokedKeyId, reason, invalidAfter: opts.invalidAfter, timestamp: now });
-    editedNode = applyRevocationToNode(node, { revokedKeyId: opts.revokedKeyId, reason, invalidAfter: opts.invalidAfter, revokedAt: now });
+    const effectiveInvalidAfter = reason === "compromise" ? (opts.invalidAfter || now) : undefined;
+    unsigned = buildKeyRevocationEvent({ repo, revokedKeyId: opts.revokedKeyId, reason, invalidAfter: effectiveInvalidAfter, timestamp: now });
+    editedNode = applyRevocationToNode(node, { revokedKeyId: opts.revokedKeyId, reason, invalidAfter: effectiveInvalidAfter, revokedAt: now });
   }
 
   const signingKey = loadSigningKey(opts);

@@ -158,6 +158,31 @@ describe("CLI init.mjs single-key, --second-key, profiles, and error branches", 
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   });
+
+  it("[e6db880c] writes primary private.pem with owner-only mode 0600 and keysDir with mode 0700", async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "rm-cli-init-perms-"));
+    const origLog = console.log;
+    const origErr = console.error;
+    console.log = () => {};
+    console.error = () => {};
+    try {
+      await init({ repo: "acme/perm-app", profile: "open-source", dir: tmpDir, noPr: true, json: true });
+      const keysDir = path.join(tmpDir, "repomesh-keys", "acme-perm-app");
+      const privPath = path.join(keysDir, "private.pem");
+      assert.ok(fs.existsSync(privPath));
+      if (process.platform !== "win32") {
+        assert.equal(fs.statSync(privPath).mode & 0o777, 0o600, "primary private.pem must be mode 0600");
+        assert.equal(fs.statSync(keysDir).mode & 0o777, 0o700, "keysDir must be mode 0700");
+      }
+      const initSrc = fs.readFileSync(path.join(REPO_ROOT, "packages", "repomesh-cli", "src", "init.mjs"), "utf8");
+      assert.match(initSrc, /writeFileSync\(privatePath,\s*privatePem,\s*\{\s*encoding:\s*"utf8",\s*mode:\s*0o600\s*\}\)/);
+      assert.match(initSrc, /mkdirSync\(keysDir,\s*\{\s*recursive:\s*true,\s*mode:\s*0o700\s*\}\)/);
+    } finally {
+      console.log = origLog;
+      console.error = origErr;
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe("watch.mjs all drift branches (rippled, BatchV1_1, Sponsor)", () => {
