@@ -146,7 +146,7 @@ function readVerifierPolicy() {
 // A resolved third-party signer is trusted for release verification iff its node id is in the
 // effective allowlist AND its node kind is in BUNDLED_ATTESTOR_KINDS, excluding `governance`
 // on non-run events (`governance` nodes may only sign run attestation types, never releases).
-function isTrustedAttestorNode(key, allowlist, event = null) {
+export function isTrustedAttestorNode(key, allowlist, event = null) {
   if (!key || !key.nodeId) return false;
   if (!allowlist.has(key.nodeId)) return false;
   if (!BUNDLED_ATTESTOR_KINDS.has(key.kind)) return false;
@@ -422,7 +422,7 @@ function isTrustedAnchorEvent(anchorEvent, events) {
 
 // Verify that a loaded anchor manifest cryptographically binds to the resolved leaf slice and
 // to any root/manifestHash/count claims carried in the signed anchor event's notes metadata.
-function isVerifiedAnchorManifest(manifest, meta, leaves) {
+export function isVerifiedAnchorManifest(manifest, meta, leaves) {
   if (!manifest || typeof manifest !== "object" || !Array.isArray(leaves) || leaves.length === 0) {
     return false;
   }
@@ -564,7 +564,7 @@ function findAnchorForHash(events, canonicalHash, { verifiedOnly = false } = {})
 // ledger/scripts/validate-ledger.mjs verifyAnchorManifests, which slices
 // hashes.slice(start, start+count) rather than re-filtering by date/partition).
 // Falls back to the partition-id resolver only for legacy manifests with no range.
-function resolveLeavesForManifest(events, manifest) {
+export function resolveLeavesForManifest(events, manifest) {
   const hashes = events
     .map(ev => ev.signature?.canonicalHash)
     .filter(h => typeof h === "string" && /^[0-9a-fA-F]{64}$/.test(h));
@@ -662,11 +662,11 @@ function loadProfileForRepo(repoId) {
 //     per-release anchor path when that path will run (--anchored / --anchored-or-local), so its richer
 //     verdict shape is preserved; otherwise still a hard FAIL.
 // Absence of manifests => ok:true (nothing pinned to check).
-function checkLedgerImmutability(events) {
+export function checkLedgerImmutability(events, manifestsDir = MANIFESTS_DIR) {
   let manifestFiles;
   try {
-    if (!fs.existsSync(MANIFESTS_DIR)) return { ok: true };
-    manifestFiles = fs.readdirSync(MANIFESTS_DIR).filter(f => f.endsWith(".json"));
+    if (!fs.existsSync(manifestsDir)) return { ok: true };
+    manifestFiles = fs.readdirSync(manifestsDir).filter(f => f.endsWith(".json"));
   } catch (_e) {
     return { ok: true }; // no readable manifests dir => nothing pinned (matches validate-ledger warn)
   }
@@ -676,7 +676,7 @@ function checkLedgerImmutability(events) {
   for (const file of manifestFiles) {
     let manifest;
     try {
-      manifest = JSON.parse(fs.readFileSync(path.join(MANIFESTS_DIR, file), "utf8"));
+      manifest = JSON.parse(fs.readFileSync(path.join(manifestsDir, file), "utf8"));
     } catch (e) {
       // A committed manifest that cannot be parsed is itself a corruption => fail closed.
       return { ok: false, file, category: "manifest-issue",
