@@ -37,7 +37,7 @@ Accepted by all `repomesh` subcommands:
 |------|-------|-------------|
 | `--cli-version` | `-V` | Print the CLI version |
 | `--quiet` | `-q` | Suppress informational output |
-| `--verbose` | | Show verbose output |
+| `--verbose` | `-v` | Show verbose output |
 | `--debug` | | Show debug output with stack traces |
 | `--no-color` | | Disable ANSI colors and emoji (also respects `NO_COLOR`) |
 
@@ -106,6 +106,8 @@ The ledger is loaded exactly once; each release reuses the same `verify-release`
 | `--local [dir]` | Verify against a local ledger checkout. |
 | `--fail-on <level>` | `unverified` (default) or `fail`. |
 | `--format <fmt>` | `text` (default), `json`, `sarif`, `markdown`. |
+| `--json` | Alias for `--format json`. |
+| `--ledger-url` / `--nodes-url` / `--manifests-url` / `--policy-url` / `--trust-url` | Override remote ledger, node, manifest, policy, or registry trust URLs. |
 
 > **Merkle algorithm note (v1 → v2).** Anchors record which Merkle algorithm pinned their root. Historical partitions use `sha256-merkle-v1` (no domain separation, lone odd node duplicated). Newer anchors use `sha256-merkle-v2` (RFC-6962 / Certificate Transparency domain separation, lone odd node carried up unchanged — closes CVE-2012-2459). The CLI recomputes the root with the algorithm the anchor declares, so both verify correctly. If an anchor pins a **future** algorithm this build does not implement, verification fails with `unsupported merkle algo … — upgrade CLI` (distinct from a tamper `MISMATCH`); upgrade with `npm install -g @mcptoolshop/repomesh@latest`.
 
@@ -114,7 +116,7 @@ The ledger is loaded exactly once; each release reuses the same `verify-release`
 Verify an XRPL anchor transaction by recomputing the Merkle root from ledger data.
 
 ```bash
-repomesh verify-anchor --tx <hash> [--network testnet] [--json]
+repomesh verify-anchor --tx <hash> [--network testnet|mainnet|devnet] [--ws-url <url>] [--local [dir]] [--json]
 ```
 
 ### `init`
@@ -170,7 +172,7 @@ repomesh key revoke --repo your-org/your-repo \
   --local ./repomesh
 ```
 
-Shared key-lifecycle flags: `--signing-key-id <id>` (required), `--signing-key-file <path>` / `--signing-key <pem>` (or `REPOMESH_SIGNING_KEY` env var), `--local [dir]` / `--dir <path>`, `--timestamp <iso>`, `--dry-run`, `--json`. `key rotate` also accepts `--new-public-key <pem>` and `--effective-at <iso>`. `key revoke` accepts `--reason <rotation|compromise|retirement>` and `--invalid-after <iso>`.
+Shared key-lifecycle flags: `--signing-key-id <id>` (required for `key revoke`; defaults to the retiring key for `key rotate`), `--signing-key-file <path>` / `--signing-key <pem>` (or `REPOMESH_SIGNING_KEY` env var), `--local [dir]` / `--dir <path>`, `--timestamp <iso>`, `--dry-run`, `--json`. `key rotate` also accepts `--new-public-key <pem>`, `--effective-at <iso>`, and aliases `--retiring`, `--new-key`, `--public-key <pemOrPath>`. `key revoke` accepts `--reason <rotation|compromise|retirement>`, `--invalid-after <iso>`, and alias `--key`.
 
 ### `doctor`
 
@@ -193,32 +195,42 @@ repomesh completion --shell zsh >> ~/.zshrc
 
 ## Programmatic Library API
 
-Import the verification engine directly instead of shelling out to the CLI:
+Import the verification engine directly instead of shelling out to the CLI. Bundled TypeScript declarations (`dist/index.d.ts`) are included in the package.
 
 ```js
 import {
   computeVerifyResult,
   computeVerifyAllResult,
+  createVerifyContext,
   buildSarif,
   exitCodeForStatus,
 } from "@mcptoolshop/repomesh";
 
-// Single release (never calls process.exit)
-const { result, status } = await computeVerifyResult({
-  repo: "org/repo",
-  version: "1.0.0",
-  local: true,
-  localDir: "./repomesh",
-});
-const sarif = buildSarif(result);
-process.exitCode = exitCodeForStatus(status);
+// Optional shared context: pools XRPL WebSocket connections and hoists
+// ledger immutability / key-window caches across multiple calls
+const ctx = createVerifyContext();
+try {
+  // Single release (never calls process.exit)
+  const { result, status } = await computeVerifyResult({
+    repo: "org/repo",
+    version: "1.0.0",
+    local: true,
+    localDir: "./repomesh",
+    ctx,
+  });
+  const sarif = buildSarif(result);
+  process.exitCode = exitCodeForStatus(status);
 
-// Batch verification (returns aggregate result without exiting)
-const batch = await computeVerifyAllResult({
-  fromRegistry: true,
-  local: true,
-  localDir: "./repomesh",
-});
+  // Batch verification (returns aggregate result without exiting)
+  const batch = await computeVerifyAllResult({
+    fromRegistry: true,
+    local: true,
+    localDir: "./repomesh",
+    ctx,
+  });
+} finally {
+  await ctx.close();
+}
 ```
 
 Additional pure/non-exiting exports: `isKeyValidForSignature`, `keyWindow`, and `verifyAnchorTx`. Note that `verifyRelease` and `verifyAll` are CLI command wrappers that print formatted output and call `process.exit()` — use `computeVerifyResult` / `computeVerifyAllResult` in library callers.

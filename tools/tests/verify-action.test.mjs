@@ -121,8 +121,8 @@ describe("FC8 — composite verify Action", () => {
     assert.ok(doc.inputs && doc.inputs["cli-version"], "must declare a cli-version input");
     assert.match(String(doc.inputs["cli-version"].default), /^\d+\.\d+\.\d+$/,
       "cli-version default must be a concrete pinned X.Y.Z");
-    assert.equal(String(doc.inputs["cli-version"].default), "2.5.4",
-      "cli-version default must be the published pin (2.5.4)");
+    assert.equal(String(doc.inputs["cli-version"].default), "2.6.0",
+      "cli-version default must be the published pin (2.6.0)");
     assert.doesNotMatch(src, /node\s+tools\/repomesh\.mjs/, "must NOT re-implement via node tools/");
   });
 

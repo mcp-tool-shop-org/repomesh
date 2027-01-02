@@ -40,7 +40,7 @@ inputs:
       Pinned @mcptoolshop/repomesh version this action shells. Override only to test a
       different release; the default is pinned for byte-for-byte replayability (PIN_PER_STEP).
     required: false
-    default: "2.5.4"
+    default: "2.6.0"
   sarif:
     description: "When 'true', also write a SARIF report and upload it to the GitHub Security tab."
     required: false

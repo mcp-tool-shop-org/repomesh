@@ -21,15 +21,26 @@ Every event written to the ledger must satisfy five rules. Violation of any rule
 
 ## Event types
 
+The ledger currently emits the **live** event types below; the remaining schema types are **reserved / planned (not yet emitted)**.
+
+**Live (emitted today):**
+
 | Event type | Emitted by | Payload summary |
 |---|---|---|
-| `ReleasePublished` | Compute node | Repo, version, commit SHA, artifact checksums |
-| `AttestationPublished` | Attestor node | Repo, version, verifier results (sbom.present, provenance.present, signature.chain, etc.) |
-| `BreakingChangeDetected` | Policy node | Repo, version pair, interface diff summary |
-| `HealthCheckFailed` | Oracle node | Repo, check type, failure details, severity |
-| `DependencyVulnFound` | Oracle node | Repo, dependency, CVE ID, severity, fix available |
-| `InterfaceUpdated` | Compute node | Repo, version, schema diff, backward-compatible flag |
-| `PolicyViolation` | Policy node | Repo, rule ID, violation details, suggested action |
+| `ReleasePublished` | Non-governance node | Repo, version, commit SHA, artifact checksums |
+| `AttestationPublished` | Attestor, registry, or governance node | Repo, version, verifier results (`sbom.present`, `provenance.present`, `signature.chain`, `license.audit`, `security.scan`, `repro.build`, `ledger.anchor`, `attestation.dispute`, and Cognate run attestations) |
+| `KeyRotation` | Retiring key, surviving same-node key, or `trustedPolicy` node | Prospective maintainer key rotation (`key.retiringKeyId`, `key.newKeyId`, `key.effectiveAt`) |
+| `KeyRevocation` | Surviving same-node key or `trustedPolicy` node | Maintainer key revocation (`key.revokedKeyId`, `key.reason`, optional `key.invalidAfter`) |
+
+**Reserved / planned (not yet emitted):**
+
+| Event type | Intended emitter | Payload summary |
+|---|---|---|
+| `BreakingChangeDetected` | Repo or policy node | Repo, version pair, interface diff summary |
+| `HealthCheckFailed` | Failing node | Repo, check type, failure details, severity |
+| `DependencyVulnFound` | Security verifier | Repo, dependency, CVE ID, severity, fix available |
+| `InterfaceUpdated` | Repo maintainer | Repo, version, schema diff, backward-compatible flag |
+| `PolicyViolation` | Policy or registry node | Repo, rule ID, violation details (`policy/scripts/check-policy.mjs` can build and sign `error`-severity violations; none is on the ledger yet) |
 
 All event types are defined in the single schema at `schemas/event.schema.json`.
 

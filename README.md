@@ -83,7 +83,7 @@ Cut a release. Trust converges automatically.
 
 ### CLI Flags
 
-Global flags accepted by all commands: `-q`/`--quiet`, `--verbose`, `--debug`, `--no-color`, `-V`/`--cli-version`. Most commands also accept `--json` for machine-readable output.
+Global flags accepted by all commands: `-q`/`--quiet`, `-v`/`--verbose`, `--debug`, `--no-color`, `-V`/`--cli-version`. Most commands also accept `--json` for machine-readable output.
 
 Shell completions are available:
 
@@ -400,11 +400,11 @@ See [docs/verification.md](docs/verification.md) for the full verification guide
 
 ### Use it as a library
 
-The verification engine is exported as a stable programmatic API — embed it in your own tooling
+The verification engine is exported as a stable programmatic API with bundled TypeScript declarations (`dist/index.d.ts`) — embed it in your own tooling
 instead of shelling out to the CLI:
 
 ```js
-import { computeVerifyResult, buildSarif, exitCodeForStatus } from "@mcptoolshop/repomesh";
+import { computeVerifyResult, computeVerifyAllResult, createVerifyContext, buildSarif, exitCodeForStatus } from "@mcptoolshop/repomesh";
 
 const { result, status } = await computeVerifyResult({
   repo: "org/repo",
@@ -416,7 +416,7 @@ const sarif = buildSarif(result);
 process.exitCode = exitCodeForStatus(status);
 ```
 
-`computeVerifyResult` returns `{ result, status }` without terminating the host process. `verifyRelease`
+`computeVerifyResult` and `computeVerifyAllResult` return structured results without terminating the host process, and `createVerifyContext()` shares caches and a pooled XRPL client across calls (call `await ctx.close()` in `finally`). `verifyRelease`
 and `verifyAll` are the CLI command wrappers (they print formatted output and call `process.exit()`).
 
 ### Network status endpoint
@@ -479,7 +479,7 @@ RepoMesh touches **ledger events** (signed JSON), **node manifests** (public key
 Hardening:
 
 - Child-process calls that interpolate variable data use `execFileSync` with array arguments; the remaining `execSync` calls use static, constant command strings — no shell-injection vectors.
-- Ledger and registry JSON is parsed inside `try`/`catch` with structured, line-numbered errors; a malformed line is skipped and surfaced, never crashes the tool with a raw stack.
+- Ledger and registry JSON is parsed inside `try`/`catch` with structured, line-numbered errors; `verifiers/lib/common.mjs#readEvents` fails closed with `REPOMESH_LEDGER_PARSE_ERROR` so a corrupt ledger is never silently truncated.
 - Path traversal is prevented on all file operations (resolve + boundary check).
 - ReDoS-safe parsing throughout (no unbounded regex).
 - PEM private keys are excluded via `.gitignore`, never printed to stdout or CI logs, and written with owner-only (`0600`) permissions.

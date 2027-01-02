@@ -34,15 +34,16 @@ releases from the effective time onward.
 ```bash
 npx @mcptoolshop/repomesh key rotate \
   --repo your-org/your-repo \
-  --retiring mike-2026-01 \
-  --new-key mike-2026-06 \
-  --public-key ./mike-2026-06.pub.pem \
-  --effective-at 2026-06-14T12:00:00Z
+  --retiring-key-id maint-2026-01 \
+  --new-key-id maint-2026-06 \
+  --new-public-key-file ./maint-2026-06.pub.pem \
+  --effective-at 2026-06-14T12:00:00Z \
+  --signing-key-id maint-2026-01 \
+  --signing-key-file ./maint-2026-01.priv.pem \
+  --local ./repomesh
 ```
 
-This builds and signs a `KeyRotation` event (signed by the retiring key, which proves possession),
-appends it to the ledger, and edits `node.json` so the retiring key gets `validUntil = effectiveAt` and
-the new key is added with `validFrom = effectiveAt`. Pass `--dry-run` to preview without writing.
+This builds and signs a `KeyRotation` event (signed by the retiring key, which proves possession — `--signing-key-id` defaults to the retiring key on `rotate`, and the private PEM can also be supplied via `REPOMESH_SIGNING_KEY`), appends it to the local ledger checkout, and edits `node.json` so the retiring key gets `validUntil = effectiveAt` and the new key is added with `validFrom = effectiveAt`. Short aliases (`--retiring`, `--new-key`, `--public-key`) are also accepted. Pass `--dry-run` to preview without writing.
 
 ## Revoke a key
 
@@ -54,13 +55,18 @@ an anchored time is trusted).
 ```bash
 npx @mcptoolshop/repomesh key revoke \
   --repo your-org/your-repo \
-  --key mike-2026-01 \
+  --revoked-key-id maint-2026-01 \
   --reason compromise \
-  --invalid-after 2026-06-18T00:00:00Z
+  --invalid-after 2026-06-18T00:00:00Z \
+  --signing-key-id maint-2026-02 \
+  --signing-key-file ./maint-2026-02.priv.pem \
+  --local ./repomesh
 ```
 
 A `KeyRevocation` must be signed by a **surviving** key of the same node (not the revoked key itself) or
-by a **governance** node listed in `verifier.policy.json` `trustedPolicy`.
+by a **governance** node listed in `verifier.policy.json` `trustedPolicy` (`--signing-key-id` is required
+on `key revoke`; the private PEM comes from `--signing-key-file`, `--signing-key`, or `REPOMESH_SIGNING_KEY`,
+and `--key` is accepted as an alias for `--revoked-key-id`).
 
 ### Single-key nodes
 
