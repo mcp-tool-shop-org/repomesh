@@ -34,189 +34,94 @@
     }
   ],
   "coverage": {
-    "mcp-tool-shop-org/shipcheck": {
-      "1.0.3": {
-        "completed": [
-          "license.audit",
-          "security.scan",
-          "repro.build"
-        ],
-        "expected": [
-          "license.audit",
-          "security.scan"
-        ],
-        "missing": []
-      },
-      "1.0.4": {
-        "completed": [
-          "license.audit",
-          "security.scan",
-          "repro.build"
-        ],
-        "expected": [
-          "license.audit",
-          "security.scan"
-        ],
-        "missing": []
-      }
-    },
     "mcp-tool-shop-org/repomesh": {
-      "0.0.0-genesis": {
-        "completed": [],
-        "expected": [],
-        "missing": []
-      },
-      "0.0.0-since-2026-04-11T02-39-19.624Z": {
-        "completed": [],
-        "expected": [],
-        "missing": []
-      },
-      "2.0.0": {
-        "completed": [
-          "license.audit",
-          "security.scan",
-          "repro.build"
-        ],
-        "expected": [],
-        "missing": []
-      },
-      "2.1.0": {
-        "completed": [
-          "license.audit",
-          "security.scan",
-          "repro.build"
-        ],
-        "expected": [],
-        "missing": []
-      },
-      "2.2.0": {
-        "completed": [
-          "license.audit",
-          "security.scan",
-          "repro.build"
-        ],
-        "expected": [],
-        "missing": []
-      },
-      "2.3.0": {
-        "completed": [
-          "license.audit",
-          "security.scan",
-          "repro.build"
-        ],
-        "expected": [],
-        "missing": []
-      },
-      "0.0.0-since-2026-06-21T01-13-55.605Z": {
-        "completed": [],
-        "expected": [],
-        "missing": []
-      },
-      "2.3.1": {
-        "completed": [
-          "license.audit",
-          "security.scan",
-          "repro.build"
-        ],
-        "expected": [],
-        "missing": []
-      },
-      "0.0.0-since-2026-06-22T01-13-38.818Z": {
-        "completed": [],
-        "expected": [],
-        "missing": []
-      },
-      "2.3.2": {
-        "completed": [
-          "license.audit",
-          "security.scan",
-          "repro.build"
-        ],
-        "expected": [],
-        "missing": []
-      },
-      "0.0.0-since-2026-09-24T03-56-02.711Z": {
-        "completed": [],
-        "expected": [],
-        "missing": []
-      },
-      "0.0.0-since-2026-10-02T04-50-16.447Z": {
-        "completed": [],
-        "expected": [],
-        "missing": []
-      },
-      "0.0.0-since-2026-10-15T03-54-15.564Z": {
-        "completed": [],
-        "expected": [],
-        "missing": []
-      },
-      "2.3.3": {
-        "completed": [
-          "license.audit",
-          "security.scan",
-          "repro.build"
-        ],
-        "expected": [],
-        "missing": []
-      },
-      "2.5.0": {
-        "completed": [
-          "license.audit",
-          "security.scan",
-          "repro.build"
-        ],
-        "expected": [],
-        "missing": []
-      },
-      "2.5.1": {
-        "completed": [
-          "license.audit",
-          "security.scan",
-          "repro.build"
-        ],
-        "expected": [],
-        "missing": []
-      },
-      "2.5.2": {
-        "completed": [
-          "license.audit",
-          "security.scan",
-          "repro.build"
-        ],
-        "expected": [],
-        "missing": []
-      },
-      "2.5.3": {
-        "completed": [
-          "license.audit",
-          "security.scan",
-          "repro.build"
-        ],
-        "expected": [],
-        "missing": []
-      },
-      "0.0.0-since-2026-11-26T00-26-38.871Z": {
+      "2.6.0": {
         "completed": [],
         "expected": [],
         "missing": []
       },
       "2.5.4": {
+        "completed": [],
+        "expected": [],
+        "missing": []
+      },
+      "2.5.3": {
+        "completed": [],
+        "expected": [],
+        "missing": []
+      },
+      "2.5.2": {
+        "completed": [],
+        "expected": [],
+        "missing": []
+      },
+      "2.5.1": {
+        "completed": [],
+        "expected": [],
+        "missing": []
+      },
+      "2.5.0": {
+        "completed": [],
+        "expected": [],
+        "missing": []
+      },
+      "2.3.3": {
+        "completed": [],
+        "expected": [],
+        "missing": []
+      },
+      "2.3.2": {
+        "completed": [],
+        "expected": [],
+        "missing": []
+      },
+      "2.3.1": {
+        "completed": [],
+        "expected": [],
+        "missing": []
+      },
+      "2.3.0": {
+        "completed": [],
+        "expected": [],
+        "missing": []
+      },
+      "2.2.0": {
+        "completed": [],
+        "expected": [],
+        "missing": []
+      },
+      "2.1.0": {
+        "completed": [],
+        "expected": [],
+        "missing": []
+      },
+      "2.0.0": {
+        "completed": [],
+        "expected": [],
+        "missing": []
+      }
+    },
+    "mcp-tool-shop-org/shipcheck": {
+      "1.0.4": {
         "completed": [
           "license.audit",
-          "security.scan",
-          "repro.build"
+          "security.scan"
         ],
-        "expected": [],
+        "expected": [
+          "license.audit",
+          "security.scan"
+        ],
         "missing": []
       },
-      "0.0.0-since-2026-12-10T16-00-43.431Z": {
-        "completed": [],
-        "expected": [],
-        "missing": []
-      },
-      "2.6.0": {
-        "completed": [],
-        "expected": [],
+      "1.0.3": {
+        "completed": [
+          "license.audit",
+          "security.scan"
+        ],
+        "expected": [
+          "license.audit",
+          "security.scan"
+        ],
         "missing": []
       }
     }
