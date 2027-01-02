@@ -78,12 +78,19 @@ jobs:
         with:
           subject-path: /tmp/repomesh/*.tgz
 
-      # Generate SBOM (npm built-in, CycloneDX format)
+      # Generate SBOM (npm built-in, CycloneDX format — scoped to published workspace package;
+      # never fabricate a synthetic empty SBOM on failure, because verifiers treat empty SBOMs
+      # as zero-dependency packages).
       - name: Generate SBOM
         run: |
-          npm sbom --sbom-format cyclonedx > /tmp/repomesh/sbom.json 2>/dev/null || echo '{"bomFormat":"CycloneDX","specVersion":"1.4","components":[]}' > /tmp/repomesh/sbom.json
-          sha256sum /tmp/repomesh/sbom.json | awk '{print $1}' > /tmp/repomesh/sbom-hash.txt
-          echo "SBOM generated ($(wc -c < /tmp/repomesh/sbom.json) bytes)"
+          rm -f /tmp/repomesh/sbom.json /tmp/repomesh/sbom-hash.txt
+          if npm sbom -w @mcptoolshop/repomesh --sbom-format cyclonedx > /tmp/repomesh/sbom.json && [ -s /tmp/repomesh/sbom.json ]; then
+            sha256sum /tmp/repomesh/sbom.json | awk '{print $1}' > /tmp/repomesh/sbom-hash.txt
+            echo "SBOM generated ($(wc -c < /tmp/repomesh/sbom.json) bytes)"
+          else
+            rm -f /tmp/repomesh/sbom.json /tmp/repomesh/sbom-hash.txt
+            echo "::warning::SBOM generation failed; omitting SBOM attestation instead of fabricating an empty SBOM." >&2
+          fi
 
       # Generate provenance statement (SLSA-style)
       - name: Generate provenance
@@ -134,7 +141,11 @@ jobs:
             echo "Invalid semver version: ${VERSION:-}" >&2
             exit 1
           fi
-          gh release upload --clobber -- "$VERSION" /tmp/repomesh/sbom.json 2>/dev/null || echo "SBOM upload skipped"
+          if [ -s /tmp/repomesh/sbom.json ]; then
+            gh release upload --clobber -- "$VERSION" /tmp/repomesh/sbom.json 2>/dev/null || echo "SBOM upload skipped"
+          else
+            echo "SBOM not generated; upload skipped"
+          fi
           gh release upload --clobber -- "$VERSION" /tmp/repomesh/provenance.json 2>/dev/null || echo "Provenance upload skipped"
           if [ -n "${BUNDLE_PATH:-}" ] && [ -s "$BUNDLE_PATH" ]; then
             cp "$BUNDLE_PATH" /tmp/repomesh/attestation.sigstore.json
@@ -199,13 +210,14 @@ jobs:
           };
 
           try {
-            fs.accessSync("/tmp/repomesh/sbom.json");
-            const sha256 = readSha("/tmp/repomesh/sbom-hash.txt");
-            attestations.push({
-              type: "sbom",
-              uri: `${releaseUrl}/sbom.json`,
-              ...(sha256 ? { sha256 } : {})
-            });
+            if (fs.statSync("/tmp/repomesh/sbom.json").size > 0) {
+              const sha256 = readSha("/tmp/repomesh/sbom-hash.txt");
+              attestations.push({
+                type: "sbom",
+                uri: `${releaseUrl}/sbom.json`,
+                ...(sha256 ? { sha256 } : {})
+              });
+            }
           } catch {}
 
           try {

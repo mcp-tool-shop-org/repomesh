@@ -304,13 +304,67 @@ export function isCommitMatching(attestedCommit, checkedOutCommit) {
   return actual.startsWith(expected);
 }
 
-// R13: hardened Docker invocation — non-root user, dropped capabilities, no-new-privileges,
-// read-only rootfs, bounded tmpfs, pids/memory/cpu limits, isolated IPC, digest-pinned image.
-export function buildDockerRunArgs({ cloneDir, dockerImage, buildCommand, workdir = null }) {
+function isPackageInstallStep(step) {
+  const tokens = step.split(/\s+/).filter(Boolean);
+  if (tokens.length < 2) return false;
+  const bin = tokens[0];
+  if (bin !== "npm" && bin !== "pnpm" && bin !== "yarn") return false;
+  const pos = [];
+  for (let i = 1; i < tokens.length; i++) {
+    const tok = tokens[i];
+    if (
+      (bin === "npm" && (tok === "-w" || tok === "--workspace")) ||
+      (bin === "pnpm" && (tok === "-F" || tok === "--filter" || tok === "-C" || tok === "--dir"))
+    ) {
+      i++;
+      continue;
+    }
+    if (tok.startsWith("-")) continue;
+    pos.push(tok);
+  }
+  const cmd = pos.join(" ");
+  if (bin === "npm") return cmd === "ci" || cmd === "install";
+  return cmd === "install";
+}
+
+// 355e4234: split a build command into a Phase 1 dependency-fetch step (with --ignore-scripts
+// so zero untrusted lifecycle scripts execute while online) and a Phase 2 hermetic build/pack
+// step executed under --network=none. Single-phase commands (no leading install step, or only
+// install steps) stay single-phase under --network=none.
+export function splitFetchAndHermeticSteps(buildCommand) {
+  if (typeof buildCommand !== "string") {
+    return { fetchCommand: null, hermeticCommand: buildCommand };
+  }
+  const steps = buildCommand.split("&&").map(s => s.trim()).filter(Boolean);
+  if (steps.length === 0) {
+    return { fetchCommand: null, hermeticCommand: buildCommand };
+  }
+  let splitIdx = 0;
+  while (splitIdx < steps.length && isPackageInstallStep(steps[splitIdx])) {
+    splitIdx++;
+  }
+  if (splitIdx === 0 || splitIdx === steps.length) {
+    return { fetchCommand: null, hermeticCommand: buildCommand };
+  }
+  const fetchSteps = steps.slice(0, splitIdx).map(step => {
+    const tokens = step.split(/\s+/).filter(Boolean);
+    return tokens.includes("--ignore-scripts") ? step : `${step} --ignore-scripts`;
+  });
+  return {
+    fetchCommand: fetchSteps.join(" && "),
+    hermeticCommand: steps.slice(splitIdx).join(" && "),
+  };
+}
+
+// R13: hardened Docker invocation — non-root user, network isolation (--network=none by default),
+// dropped capabilities, no-new-privileges, read-only rootfs, bounded tmpfs, pids/memory/cpu
+// limits, isolated IPC, digest-pinned image.
+export function buildDockerRunArgs({ cloneDir, dockerImage, buildCommand, workdir = null, network = "none" }) {
   const normalizedWorkdir = workdir ? normalizeRelativeSubdir(workdir) : null;
   const containerWorkdir = normalizedWorkdir ? `/w/${normalizedWorkdir}` : "/w";
   return [
     "run", "--rm",
+    ...(network === "none" ? ["--network=none"] : []),
     "--cap-drop=ALL",
     "--security-opt=no-new-privileges:true",
     "--pids-limit=256",
@@ -702,16 +756,31 @@ async function runOne({ repo, version, sign, keyId, signingKeyPath, out, deps = 
       );
     }
 
-    // Run build in a hardened Docker container (R13 / R-F-003).
+    // Run build in hardened Docker container(s) (R13 / R-F-003 / 355e4234):
+    // Phase 1 (if leading install steps exist): fetch dependencies with --ignore-scripts under
+    // bridged networking so zero untrusted lifecycle scripts execute while online.
+    // Phase 2: run untrusted build/pack steps under strict --network=none isolation.
+    const { fetchCommand, hermeticCommand } = splitFetchAndHermeticSteps(buildPlan.buildCommand);
     console.error(`[repro] Building in hardened Docker image ${cfg.dockerImage} (${buildPlan.source})...`);
-    const dockerArgs = buildDockerRunArgs({
-      cloneDir,
-      dockerImage: cfg.dockerImage,
-      buildCommand: buildPlan.buildCommand,
-      workdir: buildPlan.workdir,
-    });
     try {
-      execFile("docker", dockerArgs, { stdio: "pipe", timeout: 600000 });
+      if (fetchCommand) {
+        const fetchArgs = buildDockerRunArgs({
+          cloneDir,
+          dockerImage: cfg.dockerImage,
+          buildCommand: fetchCommand,
+          workdir: buildPlan.workdir,
+          network: "bridge",
+        });
+        execFile("docker", fetchArgs, { stdio: "pipe", timeout: 600000 });
+      }
+      const hermeticArgs = buildDockerRunArgs({
+        cloneDir,
+        dockerImage: cfg.dockerImage,
+        buildCommand: hermeticCommand,
+        workdir: buildPlan.workdir,
+        network: "none",
+      });
+      execFile("docker", hermeticArgs, { stdio: "pipe", timeout: 600000 });
     } catch (dockerErr) {
       const e = new Error(`Docker build failed for ${repo}@v${version} in ${cfg.dockerImage}: ${String(dockerErr.message || dockerErr).slice(0, 300)}`);
       e.nonScoring = true;
