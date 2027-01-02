@@ -135,31 +135,51 @@
     "fileCounts": {
       "added": 1,
       "assigned": 0,
-      "changed": 3,
+      "changed": 8,
       "moved": 0,
-      "parts": 3,
+      "parts": 5,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
         "kind": "landing",
-        "sentence": "packages/repomesh-cli/ is now also read by schemas/repomesh.overrides.schema.json and verifiers/tests/wave-au-repro-monorepo.test.mjs.",
+        "sentence": ".github/workflows/repomesh-broadcast.yml is now also read by verifiers/tests/wave-aw-repro-network-and-sbom.test.mjs.",
         "subjects": [
-          "packages/repomesh-cli/",
-          "schemas/repomesh.overrides.schema.json",
-          "verifiers/tests/wave-au-repro-monorepo.test.mjs"
+          ".github/workflows/repomesh-broadcast.yml",
+          "verifiers/tests/wave-aw-repro-network-and-sbom.test.mjs"
         ]
       },
       {
+        "kind": "landing",
+        "sentence": "packages/repomesh-cli/ is now also read by verifiers/tests/wave-aw-repro-network-and-sbom.test.mjs.",
+        "subjects": [
+          "packages/repomesh-cli/",
+          "verifiers/tests/wave-aw-repro-network-and-sbom.test.mjs"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": "packages/repomesh-cli/src/init.mjs is now also read by verifiers/tests/wave-aw-repro-network-and-sbom.test.mjs.",
+        "subjects": [
+          "packages/repomesh-cli/src/init.mjs",
+          "verifiers/tests/wave-aw-repro-network-and-sbom.test.mjs"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": "And 3 more new writers and readers of places.",
+        "subjects": []
+      },
+      {
         "kind": "counts",
-        "sentence": "1 file added and 3 changed content, across 3 parts.",
+        "sentence": "1 file added and 8 changed content, across 5 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "4272d2ae0d59d83967feaf8937b145234af341a8",
-      "generatedAt": "2027-01-02T13:39:52.434Z"
+      "commit": "63072cb1533479adca67df45967ba1ad7c2a31e6",
+      "generatedAt": "2027-01-02T13:55:29.181Z"
     },
     "unchanged": false
   },
@@ -245,9 +265,9 @@
     "Window: 180 days; a pair counts from 3 shared commits, since 0 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "63072cb1533479adca67df45967ba1ad7c2a31e6",
+  "commit": "6dd020fd9dbf32ccbeb44f281471eca45147b8fe",
   "defaultBranch": "main",
-  "derived": "18 parts, mostly JavaScript (220 files), Astro (3), CSS (3), TypeScript (3) and shell (1). Work enters through 12 doors; the busiest is ledger-ci, which reaches 11 parts. It publishes @mcptoolshop/repomesh to npm and a container image. It deploys a site to GitHub Pages. People run repomesh. People import @mcptoolshop/repomesh. Other repositories use the RepoMesh verify-release action.",
+  "derived": "18 parts, mostly JavaScript (221 files), Astro (3), CSS (3), TypeScript (3) and shell (1). Work enters through 12 doors; the busiest is ledger-ci, which reaches 11 parts. It publishes @mcptoolshop/repomesh to npm and a container image. It deploys a site to GitHub Pages. People run repomesh. People import @mcptoolshop/repomesh. Other repositories use the RepoMesh verify-release action.",
   "doors": [
     {
       "checks": [
@@ -264,7 +284,7 @@
         "verifiers/"
       ],
       "checksCount": 11,
-      "checksMore": 190,
+      "checksMore": 191,
       "file": ".github/workflows/ledger-ci.yml",
       "id": ".github/workflows/ledger-ci.yml",
       "landings": [
@@ -336,7 +356,7 @@
         {
           "boundary": "verifiers",
           "depth": 0,
-          "files": 45
+          "files": 46
         }
       ],
       "runs": [
@@ -355,7 +375,7 @@
         "verifiers/tests/"
       ],
       "runsCount": 13,
-      "runsMore": 146,
+      "runsMore": 147,
       "sends": [],
       "stages": [],
       "triggers": [
@@ -1162,7 +1182,7 @@
       ]
     }
   ],
-  "generatedAt": "2027-01-02T13:55:29.181Z",
+  "generatedAt": "2027-01-02T14:20:36.007Z",
   "limits": [
     "109 imports could not be resolved: `attestor/tests/emit-key-event.test.mjs` imports a path built at run time, twice; `packages/repomesh-cli/tests/anchor-leaf-window.test.mjs` imports a path built at run time; `packages/repomesh-cli/tests/anchor-prev-chain.test.mjs` imports a path built at run time, twice; and 104 more.",
     "8 writes and 40 reads use paths built at run time and are not named here.",
@@ -1171,7 +1191,7 @@
     "2 writes and 11 reads go to the directory the command is run in (.repomesh-tmp, anchor/ and ledger/) or a path their caller passes, not to this repository.",
     "10 reads go to the directory the command is run in, not to this repository.",
     "8 reads go to a temporary directory, not to this repository.",
-    "23 commands are built at run time and not followed, 22 of them in tests.",
+    "28 commands are built at run time and not followed, 26 of them in tests.",
     "Readers marked (found by text) come from scanning unparsed files.",
     "Statistics confidence is low: fewer than 25 source files reach 10 revisions in the window."
   ],
@@ -1219,7 +1239,7 @@
     {
       "readers": [],
       "target": "packages/repomesh-cli/",
-      "tests": 5
+      "tests": 6
     },
     {
       "readers": [
@@ -1266,7 +1286,7 @@
   ],
   "summary": null,
   "summaryFrom": null,
-  "testFiles": 146,
+  "testFiles": 147,
   "testedBy": {
     "anchor": 26,
     "attestor": 10,
@@ -1276,7 +1296,7 @@
     "registry": 34,
     "repomesh-cli": 41,
     "tools": 20,
-    "verifiers": 90
+    "verifiers": 91
   },
   "testedCodeParts": 9,
   "unnamedWrites": 8,

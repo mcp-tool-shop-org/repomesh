@@ -1,19 +1,22 @@
 # repomesh: how it works
 
-Mapped at 2027-01-02 from commit 63072cb by Atlas 1.28.0.
+Mapped at 2027-01-02 from commit 6dd020f by Atlas 1.28.0.
 
 ## What this is
 
-18 parts, mostly JavaScript (220 files), Astro (3), CSS (3), TypeScript (3) and shell (1). Work enters through 12 doors; the busiest is ledger-ci, which reaches 11 parts. It publishes @mcptoolshop/repomesh to npm and a container image. It deploys a site to GitHub Pages. People run repomesh. People import @mcptoolshop/repomesh. Other repositories use the RepoMesh verify-release action.
+18 parts, mostly JavaScript (221 files), Astro (3), CSS (3), TypeScript (3) and shell (1). Work enters through 12 doors; the busiest is ledger-ci, which reaches 11 parts. It publishes @mcptoolshop/repomesh to npm and a container image. It deploys a site to GitHub Pages. People run repomesh. People import @mcptoolshop/repomesh. Other repositories use the RepoMesh verify-release action.
 
-## What changed since 2027-01-02 (4272d2a)
+## What changed since 2027-01-02 (63072cb)
 
-- packages/repomesh-cli/ is now also read by schemas/repomesh.overrides.schema.json and verifiers/tests/wave-au-repro-monorepo.test.mjs.
-- 1 file added and 3 changed content, across 3 parts.
+- .github/workflows/repomesh-broadcast.yml is now also read by verifiers/tests/wave-aw-repro-network-and-sbom.test.mjs.
+- packages/repomesh-cli/ is now also read by verifiers/tests/wave-aw-repro-network-and-sbom.test.mjs.
+- packages/repomesh-cli/src/init.mjs is now also read by verifiers/tests/wave-aw-repro-network-and-sbom.test.mjs.
+- And 3 more new writers and readers of places.
+- 1 file added and 8 changed content, across 5 parts.
 
 ## What comes in
 
-1. **ledger-ci.** On a pull request; on a push to main touching 18 paths; or by hand. Runs ledger/scripts/validate-ledger.mjs, packages/repomesh-cli/scripts/build.mjs, scripts/check-spdx.mjs and 146 more; checks anchor/, attestor/, eslint.config.mjs and 190 more.
+1. **ledger-ci.** On a pull request; on a push to main touching 18 paths; or by hand. Runs ledger/scripts/validate-ledger.mjs, packages/repomesh-cli/scripts/build.mjs, scripts/check-spdx.mjs and 147 more; checks anchor/, attestor/, eslint.config.mjs and 191 more.
 2. **Release.** When a release is published; or by hand. Runs packages/repomesh-cli/scripts/build.mjs; packs anchor/xrpl/config.json, anchor/xrpl/package-lock.json, anchor/xrpl/package.json and 78 more into an image. On a release event, it also runs packages/repomesh-cli/tests/.
 3. **anchor-xrpl.** On a schedule (`0 0 * * 1`), Monday at 00:00 UTC; or by hand. Runs anchor/xrpl/scripts/compute-root.mjs, anchor/xrpl/scripts/emit-anchor-event.mjs, packages/repomesh-cli/scripts/build.mjs and 3 more; packs anchor/xrpl/config.json, anchor/xrpl/package-lock.json, anchor/xrpl/package.json and 78 more into an image.
 4. **attestor-ci.** On a schedule (`0 6 * * 1`), Monday at 06:00 UTC; or by hand. Runs anchor/xrpl/scripts/compute-root.mjs, attestor/scripts/attest-release.mjs, policy/scripts/check-policy.mjs and 5 more; checks LICENSE.
@@ -28,7 +31,7 @@ Mapped at 2027-01-02 from commit 63072cb by Atlas 1.28.0.
 
 ## What happens through ledger-ci
 
-1. The workflow runs ledger/scripts/validate-ledger.mjs and ledger/tests/ in ledger, packages/repomesh-cli/scripts/build.mjs and packages/repomesh-cli/tests/ in repomesh-cli, scripts/check-spdx.mjs and scripts/tests/ in scripts, anchor/xrpl/tests/ in anchor, attestor/tests/ in attestor, and 70 files in 5 more parts; it checks anchor/ in anchor, attestor/ in attestor, ledger/ in ledger, pages/ in pages, policy/ in policy, and 162 files in 6 more parts.
+1. The workflow runs ledger/scripts/validate-ledger.mjs and ledger/tests/ in ledger, packages/repomesh-cli/scripts/build.mjs and packages/repomesh-cli/tests/ in repomesh-cli, scripts/check-spdx.mjs and scripts/tests/ in scripts, anchor/xrpl/tests/ in anchor, attestor/tests/ in attestor, and 71 files in 5 more parts; it checks anchor/ in anchor, attestor/ in attestor, ledger/ in ledger, pages/ in pages, policy/ in policy, and 163 files in 6 more parts.
    1. Inside ledger/scripts/validate-ledger.mjs, `resolveTrustedKey` does, in order: `path-safety.mjs` (verifiers, 4 steps) and `canNodeSignAttestations`.
 2. It writes to ledger/events/events.jsonl, packages/repomesh-cli/profiles/, packages/repomesh-cli/schemas/, packages/repomesh-cli/templates/, registry/anchors.json, registry/capabilities.json, registry/nodes.json and registry/trust.json.
 3. It also writes to packages/repomesh-cli/dist/ and pages/out/, which are not tracked.
@@ -37,7 +40,7 @@ Mapped at 2027-01-02 from commit 63072cb by Atlas 1.28.0.
 ## Who reads the results
 
 - **ledger/events/events.jsonl** is read by .github/workflows/repomesh-broadcast.yml, anchor/xrpl/scripts/compute-root.mjs, anchor/xrpl/scripts/verify-anchor.mjs, attestor/scripts/attest-release.mjs, ledger/scripts/validate-ledger.mjs, ledger/scripts/verify-release.mjs, packages/repomesh-cli/src/verify/verify-all.mjs, pages/build-status.mjs, policy/scripts/check-policy.mjs, registry (4 files), scripts/ci/event-path-guard.mjs and tools/verify-release.mjs, and by 10 tests.
-- **packages/repomesh-cli/** is read by 5 tests.
+- **packages/repomesh-cli/** is read by 6 tests.
 - **registry/** is read by packages/repomesh-cli/src/verify/verify-all.mjs, pages (5 files), scripts/ci/event-path-guard.mjs and scripts/verify.sh (found by text), and by 3 tests.
 
 ## The other doors
@@ -142,7 +145,7 @@ Read those in order to follow one pull request end to end.
 - 2 writes and 11 reads go to the directory the command is run in (.repomesh-tmp, anchor/ and ledger/) or a path their caller passes, not to this repository.
 - 10 reads go to the directory the command is run in, not to this repository.
 - 8 reads go to a temporary directory, not to this repository.
-- 23 commands are built at run time and not followed, 22 of them in tests.
+- 28 commands are built at run time and not followed, 26 of them in tests.
 - Readers marked (found by text) come from scanning unparsed files.
 - Statistics confidence is low: fewer than 25 source files reach 10 revisions in the window.
 

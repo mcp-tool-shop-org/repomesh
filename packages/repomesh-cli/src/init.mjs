@@ -364,7 +364,14 @@ jobs:
           mkdir -p /tmp/repomesh
           sha256sum package.json > /tmp/repomesh/artifact-hashes.txt
       - name: Generate SBOM
-        run: npm sbom --sbom-format cyclonedx > /tmp/repomesh/sbom.json 2>/dev/null || echo '{"bomFormat":"CycloneDX","specVersion":"1.4","components":[]}' > /tmp/repomesh/sbom.json
+        run: |
+          rm -f /tmp/repomesh/sbom.json /tmp/repomesh/sbom-hash.txt
+          if (npm sbom --sbom-format cyclonedx > /tmp/repomesh/sbom.json && [ -s /tmp/repomesh/sbom.json ]) || (npm sbom --workspaces --sbom-format cyclonedx > /tmp/repomesh/sbom.json && [ -s /tmp/repomesh/sbom.json ]); then
+            sha256sum /tmp/repomesh/sbom.json | awk '{print $1}' > /tmp/repomesh/sbom-hash.txt
+          else
+            rm -f /tmp/repomesh/sbom.json /tmp/repomesh/sbom-hash.txt
+            echo "::warning::SBOM generation failed; omitting SBOM attestation instead of fabricating an empty SBOM." >&2
+          fi
       - name: Broadcast to ledger
         env:
           SIGNING_KEY: \${{ secrets.REPOMESH_SIGNING_KEY }}

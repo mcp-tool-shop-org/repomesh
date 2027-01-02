@@ -103,6 +103,7 @@ describe("R13/R32 pure helpers & live config digest pin", () => {
     });
     for (const required of [
       "--rm",
+      "--network=none",
       "--cap-drop=ALL",
       "--security-opt=no-new-privileges:true",
       "--pids-limit=256",
@@ -225,9 +226,13 @@ describe("R13/R37 verify-repro runOne — offline DI coverage of pass, fail, war
             if (cmd === "docker") {
               assert.ok(args.includes("--cap-drop=ALL"));
               assert.ok(args.includes("--read-only"));
-              const volIdx = args.indexOf("-v");
-              const cloneDir = args[volIdx + 1].replace(/:\/w$/, "");
-              fs.writeFileSync(path.join(cloneDir, "pkg-1.0.0.tgz"), tarball);
+              if (args.includes("--network=none")) {
+                const volIdx = args.indexOf("-v");
+                const cloneDir = args[volIdx + 1].replace(/:\/w$/, "");
+                fs.writeFileSync(path.join(cloneDir, "pkg-1.0.0.tgz"), tarball);
+              } else {
+                assert.match(args[args.length - 1], /--ignore-scripts/);
+              }
               return "";
             }
             throw new Error(`unexpected command: ${cmd}`);
@@ -237,7 +242,7 @@ describe("R13/R37 verify-repro runOne — offline DI coverage of pass, fail, war
       assert.equal(r.result, "pass");
       assert.equal(r.details.reasonCode, "all-match");
       assert.equal(r.details.commitVerified, COMMIT_40);
-      assert.equal(calls.length, 3);
+      assert.equal(calls.length, 4);
       const ev = JSON.parse(fs.readFileSync(outPath, "utf8").trim());
       assert.equal(ev.attestations[0].uri, "repomesh:attestor:repro.build:pass");
     } finally {
@@ -403,8 +408,10 @@ describe("R13/R37 verify-repro runOne — offline DI coverage of pass, fail, war
             if (cmd === "git" && args[0] === "clone") { fs.mkdirSync(args[args.length - 1], { recursive: true }); return ""; }
             if (cmd === "git" && args.includes("rev-parse")) return `${COMMIT_40}\n`;
             if (cmd === "docker") {
-              const cloneDir = args[args.indexOf("-v") + 1].replace(/:\/w$/, "");
-              fs.symlinkSync(canaryFile, path.join(cloneDir, "evil.tgz"), "file");
+              if (args.includes("--network=none")) {
+                const cloneDir = args[args.indexOf("-v") + 1].replace(/:\/w$/, "");
+                fs.symlinkSync(canaryFile, path.join(cloneDir, "evil.tgz"), "file");
+              }
               return "";
             }
             return "";

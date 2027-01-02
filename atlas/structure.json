@@ -45,7 +45,7 @@
           "path": ".github/workflows/release.yml"
         },
         {
-          "hash": "73893e23d487387c3f66102cea2b1374f9e8cdda9c869d291686dbbf836ae3ef",
+          "hash": "1f7ef3865381084ac7af116d23887e09ded033d286cad22f2860d4c2719cab85",
           "path": ".github/workflows/repomesh-broadcast.yml"
         },
         {
@@ -4376,7 +4376,7 @@
               "line": 212
             }
           ],
-          "hash": "89a24ecadd481a0d630c0b8c80057b1bdf31e79481afc2353c11acb3e3c57adf",
+          "hash": "581ee7911595fd94df4e865e76f4c3445f0e76b69efccfc03d26e1ec151cfc42",
           "importNames": [
             {
               "form": "import",
@@ -5164,7 +5164,7 @@
           "path": "packages/repomesh-cli/src/verify/verify-release.mjs"
         },
         {
-          "hash": "07cb43a4263c4aaae2468f2e8f1942de9327e82b0eaa8cd2dc3210346b3d4cb2",
+          "hash": "5252ffa0af50ea3ee7ea225044dc8d07e4c63125780a6687f7e9b36cec037479",
           "path": "packages/repomesh-cli/templates/repomesh-broadcast.yml"
         },
         {
@@ -6315,7 +6315,7 @@
       "externals": 0,
       "files": [
         {
-          "hash": "07cb43a4263c4aaae2468f2e8f1942de9327e82b0eaa8cd2dc3210346b3d4cb2",
+          "hash": "5252ffa0af50ea3ee7ea225044dc8d07e4c63125780a6687f7e9b36cec037479",
           "path": "templates/repomesh-broadcast.yml"
         },
         {
@@ -6363,7 +6363,7 @@
               "line": 177
             }
           ],
-          "hash": "4aadf993cb67bafbf9548e679e1cd8c921bfc47f451547942a4484806f1c9a60",
+          "hash": "58a585d81c8657f83a36e56f8ad547bfcba176ff10d280307ad50d9936fac183",
           "importNames": [
             {
               "form": "import",
@@ -7128,8 +7128,8 @@
     },
     {
       "dynamicReads": 10,
-      "dynamicSpawns": 2,
-      "dynamicSpawnsInTests": 1,
+      "dynamicSpawns": 7,
+      "dynamicSpawnsInTests": 5,
       "dynamicWrites": 0,
       "entryPoints": [],
       "externals": 0,
@@ -9116,7 +9116,8 @@
             "isPinnedDockerImage",
             "normalizeRelativeSubdir",
             "runOne",
-            "scanNew"
+            "scanNew",
+            "splitFetchAndHermeticSteps"
           ],
           "failurePaths": [
             {
@@ -9127,105 +9128,105 @@
             {
               "in": "isDockerAvailable",
               "kind": "catch",
-              "line": 337
+              "line": 391
             },
             {
               "in": "hashFileSafe",
               "kind": "throw",
-              "line": 356
+              "line": 410
             },
             {
               "in": "hashFileSafe",
               "kind": "throw",
-              "line": 367
+              "line": 421
             },
             {
               "in": "hashFileSafe",
               "kind": "throw",
-              "line": 379
+              "line": 433
             },
             {
               "in": "scanDir",
               "kind": "throw",
-              "line": 428
+              "line": 482
             },
             {
               "in": "scanDir",
               "kind": "throw",
-              "line": 448
+              "line": 502
             },
             {
               "in": "runOne",
               "kind": "throw",
-              "line": 488
+              "line": 542
             },
             {
               "in": "runOne",
               "kind": "throw",
-              "line": 491
+              "line": 545
             },
             {
               "in": "runOne",
               "kind": "throw",
-              "line": 496
+              "line": 550
             },
             {
               "in": "runOne",
               "kind": "catch",
-              "line": 562
+              "line": 616
             },
             {
               "in": "runOne",
               "kind": "catch",
-              "line": 657
+              "line": 711
             },
             {
               "in": "runOne",
               "kind": "throw",
-              "line": 660
+              "line": 714
             },
             {
               "in": "runOne",
               "kind": "catch",
-              "line": 674
+              "line": 728
             },
             {
               "in": "runOne",
               "kind": "throw",
-              "line": 677
+              "line": 731
             },
             {
               "in": "runOne",
               "kind": "throw",
-              "line": 681
+              "line": 735
             },
             {
               "in": "runOne",
               "kind": "throw",
-              "line": 698
+              "line": 752
             },
             {
               "in": "runOne",
               "kind": "catch",
-              "line": 715
+              "line": 784
             },
             {
               "in": "runOne",
               "kind": "throw",
-              "line": 718
+              "line": 787
             },
             {
               "in": "runOne",
               "kind": "catch",
-              "line": 816
+              "line": 885
             },
             {
               "in": "runOne",
               "kind": "catch",
-              "line": 841
+              "line": 910
             }
           ],
-          "hash": "af068299d8044180772c0abb8f7d86e999568f787cc76fa618a32d8c077d7d38",
+          "hash": "774d5e4421f9ce0e6ad65ba12813816e2e3460e49480651653ac93d464ebefa5",
           "importsFiles": [
             "verifiers/lib/common.mjs",
             "verifiers/lib/load-overrides.mjs",
@@ -9251,7 +9252,7 @@
             {
               "calls": [
                 {
-                  "line": 466,
+                  "line": 520,
                   "name": "resolveContainedPath",
                   "target": {
                     "file": "verifiers/lib/path-safety.mjs"
@@ -9266,28 +9267,28 @@
             {
               "calls": [
                 {
-                  "line": 487,
+                  "line": 541,
                   "name": "isValidRepoId",
                   "target": {
                     "file": "verifiers/lib/path-safety.mjs"
                   }
                 },
                 {
-                  "line": 494,
+                  "line": 548,
                   "name": "readEvents",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
                   }
                 },
                 {
-                  "line": 495,
+                  "line": 549,
                   "name": "findReleaseEvent",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
                   }
                 },
                 {
-                  "line": 498,
+                  "line": 552,
                   "name": "hasAttestationEvent",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9295,7 +9296,7 @@
                 },
                 {
                   "branch": "releaseArtifacts.length === 0",
-                  "line": 507,
+                  "line": 561,
                   "name": "buildAttestationEvent",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9303,7 +9304,7 @@
                 },
                 {
                   "branch": "releaseArtifacts.length === 0",
-                  "line": 515,
+                  "line": 569,
                   "name": "loadSigningKeyFromEnvOrFile",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9311,7 +9312,7 @@
                 },
                 {
                   "branch": "releaseArtifacts.length === 0",
-                  "line": 515,
+                  "line": 569,
                   "name": "signEvent",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9319,7 +9320,7 @@
                 },
                 {
                   "branch": "releaseArtifacts.length === 0",
-                  "line": 516,
+                  "line": 570,
                   "name": "writeJsonlLine",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9327,7 +9328,7 @@
                 },
                 {
                   "branch": "!checkDocker()",
-                  "line": 524,
+                  "line": 578,
                   "name": "buildAttestationEvent",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9335,7 +9336,7 @@
                 },
                 {
                   "branch": "!checkDocker()",
-                  "line": 532,
+                  "line": 586,
                   "name": "loadSigningKeyFromEnvOrFile",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9343,7 +9344,7 @@
                 },
                 {
                   "branch": "!checkDocker()",
-                  "line": 532,
+                  "line": 586,
                   "name": "signEvent",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9351,7 +9352,7 @@
                 },
                 {
                   "branch": "!checkDocker()",
-                  "line": 533,
+                  "line": 587,
                   "name": "writeJsonlLine",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9359,7 +9360,7 @@
                 },
                 {
                   "branch": "!isPinnedDockerImage(cfg.dockerImage)",
-                  "line": 546,
+                  "line": 600,
                   "name": "buildAttestationEvent",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9367,7 +9368,7 @@
                 },
                 {
                   "branch": "!isPinnedDockerImage(cfg.dockerImage)",
-                  "line": 552,
+                  "line": 606,
                   "name": "loadSigningKeyFromEnvOrFile",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9375,7 +9376,7 @@
                 },
                 {
                   "branch": "!isPinnedDockerImage(cfg.dockerImage)",
-                  "line": 552,
+                  "line": 606,
                   "name": "signEvent",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9383,14 +9384,14 @@
                 },
                 {
                   "branch": "!isPinnedDockerImage(cfg.dockerImage)",
-                  "line": 553,
+                  "line": 607,
                   "name": "writeJsonlLine",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
                   }
                 },
                 {
-                  "line": 485,
+                  "line": 539,
                   "name": "loadValidatedOverrides",
                   "target": {
                     "file": "verifiers/lib/load-overrides.mjs"
@@ -9398,28 +9399,28 @@
                   "via": "readReproOverrides"
                 },
                 {
-                  "line": 565,
+                  "line": 619,
                   "name": "buildAttestationEvent",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
                   }
                 },
                 {
-                  "line": 571,
+                  "line": 625,
                   "name": "loadSigningKeyFromEnvOrFile",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
                   }
                 },
                 {
-                  "line": 571,
+                  "line": 625,
                   "name": "signEvent",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
                   }
                 },
                 {
-                  "line": 572,
+                  "line": 626,
                   "name": "writeJsonlLine",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9427,7 +9428,7 @@
                 },
                 {
                   "branch": "reproOverride?.workdir !== undefined && !normalizeRelativeS…",
-                  "line": 580,
+                  "line": 634,
                   "name": "buildAttestationEvent",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9435,7 +9436,7 @@
                 },
                 {
                   "branch": "reproOverride?.workdir !== undefined && !normalizeRelativeS…",
-                  "line": 586,
+                  "line": 640,
                   "name": "loadSigningKeyFromEnvOrFile",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9443,7 +9444,7 @@
                 },
                 {
                   "branch": "reproOverride?.workdir !== undefined && !normalizeRelativeS…",
-                  "line": 586,
+                  "line": 640,
                   "name": "signEvent",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9459,21 +9460,21 @@
             {
               "calls": [
                 {
-                  "line": 863,
+                  "line": 932,
                   "name": "readEvents",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
                   }
                 },
                 {
-                  "line": 868,
+                  "line": 937,
                   "name": "hasAttestationEvent",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
                   }
                 },
                 {
-                  "line": 487,
+                  "line": 541,
                   "name": "isValidRepoId",
                   "target": {
                     "file": "verifiers/lib/path-safety.mjs"
@@ -9481,7 +9482,7 @@
                   "via": "runOne"
                 },
                 {
-                  "line": 494,
+                  "line": 548,
                   "name": "readEvents",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9489,7 +9490,7 @@
                   "via": "runOne"
                 },
                 {
-                  "line": 495,
+                  "line": 549,
                   "name": "findReleaseEvent",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9497,7 +9498,7 @@
                   "via": "runOne"
                 },
                 {
-                  "line": 498,
+                  "line": 552,
                   "name": "hasAttestationEvent",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9506,7 +9507,7 @@
                 },
                 {
                   "branch": "releaseArtifacts.length === 0",
-                  "line": 507,
+                  "line": 561,
                   "name": "buildAttestationEvent",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9515,7 +9516,7 @@
                 },
                 {
                   "branch": "releaseArtifacts.length === 0",
-                  "line": 515,
+                  "line": 569,
                   "name": "loadSigningKeyFromEnvOrFile",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9524,7 +9525,7 @@
                 },
                 {
                   "branch": "releaseArtifacts.length === 0",
-                  "line": 515,
+                  "line": 569,
                   "name": "signEvent",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9533,7 +9534,7 @@
                 },
                 {
                   "branch": "releaseArtifacts.length === 0",
-                  "line": 516,
+                  "line": 570,
                   "name": "writeJsonlLine",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9542,7 +9543,7 @@
                 },
                 {
                   "branch": "!checkDocker()",
-                  "line": 524,
+                  "line": 578,
                   "name": "buildAttestationEvent",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9551,7 +9552,7 @@
                 },
                 {
                   "branch": "!checkDocker()",
-                  "line": 532,
+                  "line": 586,
                   "name": "loadSigningKeyFromEnvOrFile",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9560,7 +9561,7 @@
                 },
                 {
                   "branch": "!checkDocker()",
-                  "line": 532,
+                  "line": 586,
                   "name": "signEvent",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9569,7 +9570,7 @@
                 },
                 {
                   "branch": "!checkDocker()",
-                  "line": 533,
+                  "line": 587,
                   "name": "writeJsonlLine",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9578,7 +9579,7 @@
                 },
                 {
                   "branch": "!isPinnedDockerImage(cfg.dockerImage)",
-                  "line": 546,
+                  "line": 600,
                   "name": "buildAttestationEvent",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9587,7 +9588,7 @@
                 },
                 {
                   "branch": "!isPinnedDockerImage(cfg.dockerImage)",
-                  "line": 552,
+                  "line": 606,
                   "name": "loadSigningKeyFromEnvOrFile",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9596,7 +9597,7 @@
                 },
                 {
                   "branch": "!isPinnedDockerImage(cfg.dockerImage)",
-                  "line": 552,
+                  "line": 606,
                   "name": "signEvent",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9605,7 +9606,7 @@
                 },
                 {
                   "branch": "!isPinnedDockerImage(cfg.dockerImage)",
-                  "line": 553,
+                  "line": 607,
                   "name": "writeJsonlLine",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9613,7 +9614,7 @@
                   "via": "runOne"
                 },
                 {
-                  "line": 485,
+                  "line": 539,
                   "name": "loadValidatedOverrides",
                   "target": {
                     "file": "verifiers/lib/load-overrides.mjs"
@@ -9621,7 +9622,7 @@
                   "via": "readReproOverrides"
                 },
                 {
-                  "line": 565,
+                  "line": 619,
                   "name": "buildAttestationEvent",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9629,7 +9630,7 @@
                   "via": "runOne"
                 },
                 {
-                  "line": 571,
+                  "line": 625,
                   "name": "loadSigningKeyFromEnvOrFile",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9637,7 +9638,7 @@
                   "via": "runOne"
                 },
                 {
-                  "line": 571,
+                  "line": 625,
                   "name": "signEvent",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9645,7 +9646,7 @@
                   "via": "runOne"
                 },
                 {
-                  "line": 572,
+                  "line": 626,
                   "name": "writeJsonlLine",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9654,7 +9655,7 @@
                 },
                 {
                   "branch": "reproOverride?.workdir !== undefined && !normalizeRelativeS…",
-                  "line": 580,
+                  "line": 634,
                   "name": "buildAttestationEvent",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9671,14 +9672,14 @@
             {
               "calls": [
                 {
-                  "line": 891,
+                  "line": 960,
                   "name": "parseArgs",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
                   }
                 },
                 {
-                  "line": 863,
+                  "line": 932,
                   "name": "readEvents",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9686,7 +9687,7 @@
                   "via": "scanNew"
                 },
                 {
-                  "line": 868,
+                  "line": 937,
                   "name": "hasAttestationEvent",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9694,7 +9695,7 @@
                   "via": "scanNew"
                 },
                 {
-                  "line": 487,
+                  "line": 541,
                   "name": "isValidRepoId",
                   "target": {
                     "file": "verifiers/lib/path-safety.mjs"
@@ -9702,7 +9703,7 @@
                   "via": "runOne"
                 },
                 {
-                  "line": 494,
+                  "line": 548,
                   "name": "readEvents",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9710,7 +9711,7 @@
                   "via": "runOne"
                 },
                 {
-                  "line": 495,
+                  "line": 549,
                   "name": "findReleaseEvent",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9718,7 +9719,7 @@
                   "via": "runOne"
                 },
                 {
-                  "line": 498,
+                  "line": 552,
                   "name": "hasAttestationEvent",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9727,7 +9728,7 @@
                 },
                 {
                   "branch": "releaseArtifacts.length === 0",
-                  "line": 507,
+                  "line": 561,
                   "name": "buildAttestationEvent",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9736,7 +9737,7 @@
                 },
                 {
                   "branch": "releaseArtifacts.length === 0",
-                  "line": 515,
+                  "line": 569,
                   "name": "loadSigningKeyFromEnvOrFile",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9745,7 +9746,7 @@
                 },
                 {
                   "branch": "releaseArtifacts.length === 0",
-                  "line": 515,
+                  "line": 569,
                   "name": "signEvent",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9754,7 +9755,7 @@
                 },
                 {
                   "branch": "releaseArtifacts.length === 0",
-                  "line": 516,
+                  "line": 570,
                   "name": "writeJsonlLine",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9763,7 +9764,7 @@
                 },
                 {
                   "branch": "!checkDocker()",
-                  "line": 524,
+                  "line": 578,
                   "name": "buildAttestationEvent",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9772,7 +9773,7 @@
                 },
                 {
                   "branch": "!checkDocker()",
-                  "line": 532,
+                  "line": 586,
                   "name": "loadSigningKeyFromEnvOrFile",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9781,7 +9782,7 @@
                 },
                 {
                   "branch": "!checkDocker()",
-                  "line": 532,
+                  "line": 586,
                   "name": "signEvent",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9790,7 +9791,7 @@
                 },
                 {
                   "branch": "!checkDocker()",
-                  "line": 533,
+                  "line": 587,
                   "name": "writeJsonlLine",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9799,7 +9800,7 @@
                 },
                 {
                   "branch": "!isPinnedDockerImage(cfg.dockerImage)",
-                  "line": 546,
+                  "line": 600,
                   "name": "buildAttestationEvent",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9808,7 +9809,7 @@
                 },
                 {
                   "branch": "!isPinnedDockerImage(cfg.dockerImage)",
-                  "line": 552,
+                  "line": 606,
                   "name": "loadSigningKeyFromEnvOrFile",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9817,7 +9818,7 @@
                 },
                 {
                   "branch": "!isPinnedDockerImage(cfg.dockerImage)",
-                  "line": 552,
+                  "line": 606,
                   "name": "signEvent",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9826,7 +9827,7 @@
                 },
                 {
                   "branch": "!isPinnedDockerImage(cfg.dockerImage)",
-                  "line": 553,
+                  "line": 607,
                   "name": "writeJsonlLine",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9874,7 +9875,7 @@
                       }
                     }
                   ],
-                  "line": 485,
+                  "line": 539,
                   "name": "loadValidatedOverrides",
                   "target": {
                     "file": "verifiers/lib/load-overrides.mjs"
@@ -9882,7 +9883,7 @@
                   "via": "readReproOverrides"
                 },
                 {
-                  "line": 565,
+                  "line": 619,
                   "name": "buildAttestationEvent",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9890,7 +9891,7 @@
                   "via": "runOne"
                 },
                 {
-                  "line": 571,
+                  "line": 625,
                   "name": "loadSigningKeyFromEnvOrFile",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9898,7 +9899,7 @@
                   "via": "runOne"
                 },
                 {
-                  "line": 571,
+                  "line": 625,
                   "name": "signEvent",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -9906,7 +9907,7 @@
                   "via": "runOne"
                 },
                 {
-                  "line": 572,
+                  "line": 626,
                   "name": "writeJsonlLine",
                   "target": {
                     "file": "verifiers/lib/common.mjs"
@@ -10855,7 +10856,7 @@
           "testFramework": "node --test"
         },
         {
-          "hash": "27bfab3920ad55fa3e3b7224974d08c60b3d400b954f9b1e88b7640ef0db74d1",
+          "hash": "5682d9718e9b017d0b09da1f0a1d9e438c12e38fba90565cd355d6de5bd7e368",
           "importsFiles": [
             "verifiers/repro/scripts/verify-repro.mjs"
           ],
@@ -10967,11 +10968,23 @@
           "testFramework": "node --test"
         },
         {
-          "hash": "99019e0be22e52ddcb3132644b5206630e88ffef5211167bc4d558969ff6c882",
+          "hash": "94caf11beb9e8fabb853fa90642e1299824e79b9d453f195fd540f555f961cdd",
           "importsFiles": [
             "verifiers/repro/scripts/verify-repro.mjs"
           ],
           "path": "verifiers/tests/wave-au-repro-monorepo.test.mjs",
+          "testFramework": "node --test"
+        },
+        {
+          "hash": "d9a37e237b81b23c2a9f93c20802503f2d6b52a7748d77770d1698ba81e6bb25",
+          "importsFiles": [
+            "verifiers/repro/scripts/verify-repro.mjs"
+          ],
+          "names": [
+            "packages/repomesh-cli/src/init.mjs",
+            "tools/init-node.mjs"
+          ],
+          "path": "verifiers/tests/wave-aw-repro-network-and-sbom.test.mjs",
           "testFramework": "node --test"
         },
         {
@@ -11045,7 +11058,7 @@
       "testRunners": [
         "node --test"
       ],
-      "testedBy": 90,
+      "testedBy": 91,
       "unresolvedSites": 0
     }
   ],
@@ -11832,6 +11845,13 @@
         {
           "by": "scripts/tests/event-path-guard.test.mjs",
           "call": "literal",
+          "confidence": "ast",
+          "fromTests": true,
+          "target": "packages/repomesh-cli/templates"
+        },
+        {
+          "by": "verifiers/tests/wave-aw-repro-network-and-sbom.test.mjs",
+          "call": "readFileSync",
           "confidence": "ast",
           "fromTests": true,
           "target": "packages/repomesh-cli/templates"
@@ -13785,7 +13805,7 @@
         {
           "boundary": "verifiers",
           "depth": 0,
-          "files": 45
+          "files": 46
         }
       ],
       "readers": [
@@ -14146,6 +14166,13 @@
         {
           "by": "scripts/tests/event-path-guard.test.mjs",
           "call": "literal",
+          "confidence": "ast",
+          "fromTests": true,
+          "target": "packages/repomesh-cli/templates"
+        },
+        {
+          "by": "verifiers/tests/wave-aw-repro-network-and-sbom.test.mjs",
+          "call": "readFileSync",
           "confidence": "ast",
           "fromTests": true,
           "target": "packages/repomesh-cli/templates"
@@ -14651,7 +14678,7 @@
       "tests": [
         {
           "coverage": true,
-          "files": 146,
+          "files": 147,
           "job": "test",
           "runner": "node --test",
           "step": "Run tests with coverage floor",
@@ -16588,6 +16615,13 @@
           "confidence": "ast",
           "fromTests": true,
           "target": "packages/repomesh-cli/templates"
+        },
+        {
+          "by": "verifiers/tests/wave-aw-repro-network-and-sbom.test.mjs",
+          "call": "readFileSync",
+          "confidence": "ast",
+          "fromTests": true,
+          "target": "packages/repomesh-cli/templates"
         }
       ],
       "runs": [
@@ -16753,9 +16787,11 @@
           "dir": "",
           "job": "broadcast",
           "programs": [
+            "2",
             "awk",
             "echo",
             "npm",
+            "rm",
             "sha256sum",
             "wc"
           ],
@@ -17002,6 +17038,13 @@
         {
           "by": "scripts/tests/event-path-guard.test.mjs",
           "call": "literal",
+          "confidence": "ast",
+          "fromTests": true,
+          "target": "packages/repomesh-cli/templates"
+        },
+        {
+          "by": "verifiers/tests/wave-aw-repro-network-and-sbom.test.mjs",
+          "call": "readFileSync",
           "confidence": "ast",
           "fromTests": true,
           "target": "packages/repomesh-cli/templates"
@@ -17457,8 +17500,8 @@
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "63072cb1533479adca67df45967ba1ad7c2a31e6",
-    "tracked": 361
+    "commit": "6dd020fd9dbf32ccbeb44f281471eca45147b8fe",
+    "tracked": 362
   },
   "landings": [
     {
@@ -17607,6 +17650,18 @@
           "by": "templates/repomesh-broadcast.yml",
           "call": "literal",
           "confidence": "text"
+        },
+        {
+          "by": "verifiers/tests/wave-aw-repro-network-and-sbom.test.mjs",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
+        },
+        {
+          "by": "verifiers/tests/wave-aw-repro-network-and-sbom.test.mjs",
+          "call": "readFileSync",
+          "confidence": "ast",
+          "fromTests": true
         }
       ],
       "target": ".github/workflows/repomesh-broadcast.yml",
@@ -18964,6 +19019,12 @@
           "call": "literal",
           "confidence": "ast",
           "fromTests": true
+        },
+        {
+          "by": "verifiers/tests/wave-aw-repro-network-and-sbom.test.mjs",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
         }
       ],
       "target": "packages/repomesh-cli",
@@ -19471,6 +19532,12 @@
           "call": "literal",
           "confidence": "ast",
           "fromTests": true
+        },
+        {
+          "by": "verifiers/tests/wave-aw-repro-network-and-sbom.test.mjs",
+          "call": "readFileSync",
+          "confidence": "ast",
+          "fromTests": true
         }
       ],
       "target": "packages/repomesh-cli/src/init.mjs",
@@ -19921,6 +19988,12 @@
         {
           "by": "scripts/tests/event-path-guard.test.mjs",
           "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
+        },
+        {
+          "by": "verifiers/tests/wave-aw-repro-network-and-sbom.test.mjs",
+          "call": "readFileSync",
           "confidence": "ast",
           "fromTests": true
         }
@@ -21473,9 +21546,33 @@
           "by": "tools/init-node.mjs",
           "call": "readFileSync",
           "confidence": "ast"
+        },
+        {
+          "by": "verifiers/tests/wave-aw-repro-network-and-sbom.test.mjs",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
+        },
+        {
+          "by": "verifiers/tests/wave-aw-repro-network-and-sbom.test.mjs",
+          "call": "readFileSync",
+          "confidence": "ast",
+          "fromTests": true
         }
       ],
       "target": "templates/repomesh-broadcast.yml",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
+          "by": "verifiers/tests/wave-aw-repro-network-and-sbom.test.mjs",
+          "call": "readFileSync",
+          "confidence": "ast",
+          "fromTests": true
+        }
+      ],
+      "target": "tools/init-node.mjs",
       "writers": []
     },
     {
@@ -22241,7 +22338,7 @@
   ],
   "submodules": [],
   "symlinks": [],
-  "testFiles": 146,
+  "testFiles": 147,
   "unassigned": [],
   "workspaces": [
     "packages/repomesh-cli"

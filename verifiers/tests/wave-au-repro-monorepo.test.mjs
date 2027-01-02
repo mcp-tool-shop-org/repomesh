@@ -283,7 +283,7 @@ describe("Wave AU b75a15cc — runOne offline DI end-to-end for monorepos and pe
       artifacts: [{ name: "mcptoolshop-repomesh-1.2.3.tgz", sha256, uri: "https://example.com/pkg.tgz" }],
     });
 
-    let capturedDockerCmd = "";
+    const capturedDockerCmds = [];
     const origCwd = process.cwd();
     process.chdir(fx.dir);
     try {
@@ -306,9 +306,11 @@ describe("Wave AU b75a15cc — runOne offline DI end-to-end for monorepos and pe
             }
             if (cmd === "git" && args.includes("rev-parse")) return `${COMMIT_40}\n`;
             if (cmd === "docker") {
-              capturedDockerCmd = args[args.length - 1];
-              const cloneDir = args[args.indexOf("-v") + 1].replace(/:\/w$/, "");
-              fs.writeFileSync(path.join(cloneDir, "packages", "repomesh-cli", "mcptoolshop-repomesh-1.2.3.tgz"), tarball);
+              capturedDockerCmds.push(args[args.length - 1]);
+              if (args.includes("--network=none")) {
+                const cloneDir = args[args.indexOf("-v") + 1].replace(/:\/w$/, "");
+                fs.writeFileSync(path.join(cloneDir, "packages", "repomesh-cli", "mcptoolshop-repomesh-1.2.3.tgz"), tarball);
+              }
               return "";
             }
             throw new Error(`unexpected cmd: ${cmd}`);
@@ -317,7 +319,10 @@ describe("Wave AU b75a15cc — runOne offline DI end-to-end for monorepos and pe
       });
       assert.equal(r.result, "pass");
       assert.equal(r.details.buildSource, "auto-npm-workspace");
-      assert.equal(capturedDockerCmd, "npm ci && npm run build --workspaces --if-present && npm pack --workspaces");
+      assert.deepEqual(capturedDockerCmds, [
+        "npm ci --ignore-scripts",
+        "npm run build --workspaces --if-present && npm pack --workspaces",
+      ]);
       assert.equal(r.details.matched, 1);
     } finally {
       process.chdir(origCwd);
